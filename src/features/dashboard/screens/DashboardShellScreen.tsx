@@ -33,6 +33,7 @@ import {
   LoadingState,
 } from '@/components';
 import { useActiveSessionQuery } from '@/features/auth/hooks/useAuth';
+import { APP_CONFIG } from '@/lib/constants/app';
 import { ROUTES } from '@/lib/constants/routes';
 import { getDatabase } from '@/lib/db/sqlite';
 import { useThemeStore } from '@/lib/stores/theme.store';
