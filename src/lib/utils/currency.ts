@@ -61,3 +61,35 @@ export function parseInputToPaisa(raw: string): number {
   const decimalValue = new Decimal(cleaned);
   return decimalValue.mul(100).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
 }
+
+export function formatCompactPaisa(paisa: number, bengaliDigits = true): string {
+  const safePaisa = Number.isFinite(paisa) ? Math.round(paisa) : 0;
+  const isNegative = safePaisa < 0;
+  const absTaka = new Decimal(Math.abs(safePaisa)).div(100);
+  const sign = isNegative ? '-' : '';
+
+  const formatPart = (divisor: number, suffix: string) => {
+    const val = absTaka
+      .div(divisor)
+      .toDecimalPlaces(1, Decimal.ROUND_HALF_UP)
+      .toString()
+      .replace(/\.0$/, '');
+    const localized = bengaliDigits ? toBengaliDigits(val) : val;
+    return `${sign}৳ ${localized} ${suffix}`;
+  };
+
+  if (absTaka.gte(10_000_000)) {
+    return formatPart(10_000_000, 'কোটি');
+  }
+  if (absTaka.gte(100_000)) {
+    return formatPart(100_000, 'লাখ');
+  }
+  if (absTaka.gte(1_000)) {
+    return formatPart(1_000, 'হা.');
+  }
+  return formatPaisa(safePaisa, {
+    showDecimals: false,
+    showSymbol: true,
+    bengaliDigits,
+  });
+}

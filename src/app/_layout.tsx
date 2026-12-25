@@ -14,6 +14,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppToastHost } from '@/components';
+import { ensureShopDataSeeded } from '@/lib/db/seedShopData';
 import { getDatabase } from '@/lib/db/sqlite';
 import { queryClient } from '@/lib/query/queryClient';
 import { AppThemeProvider, useAppTheme } from '@/lib/theme';
@@ -52,6 +53,7 @@ export default function RootLayout() {
   useEffect(() => {
     let active = true;
     getDatabase()
+      .then(() => ensureShopDataSeeded())
       .catch((error) => {
         console.error('SQLite bootstrap failed:', error);
       })
