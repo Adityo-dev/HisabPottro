@@ -61,7 +61,7 @@ export function FloatingTabBar({
           {
             backgroundColor: colors.dockBg,
             borderColor: colors.dockBorder,
-            borderRadius: radius.dock,
+            borderRadius: radius.md,
             paddingHorizontal: spacing.sm,
           },
           getElevation(colors.isDark, 'floating'),
@@ -105,7 +105,7 @@ export function FloatingTabBar({
                     styles.centerCircle,
                     {
                       backgroundColor: colors.dockActive,
-                      borderRadius: radius.full,
+                      borderRadius: radius.md,
                       borderColor: colors.dockBg,
                     },
                   ]}
@@ -130,7 +130,7 @@ export function FloatingTabBar({
               style={({ pressed }) => [
                 styles.tabButton,
                 {
-                  borderRadius: radius.xl,
+                  borderRadius: radius.sm,
                   opacity: pressed ? 0.78 : 1,
                 },
               ]}

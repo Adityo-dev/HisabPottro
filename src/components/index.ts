@@ -1,3 +1,5 @@
+export * from './brand/HisabPottroLogo';
+
 export * from './ui/AppBadge';
 export * from './ui/AppBottomSheet';
 export * from './ui/AppButton';

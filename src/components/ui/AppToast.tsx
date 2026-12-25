@@ -45,7 +45,7 @@ function ToastItem({ toast }: { readonly toast: ToastMessage }) {
         {
           backgroundColor: colors.surface,
           borderColor: colors.borderStrong,
-          borderRadius: radius.lg,
+          borderRadius: radius.md,
           paddingHorizontal: spacing.md,
           paddingVertical: spacing.md,
           gap: spacing.sm,

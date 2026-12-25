@@ -29,7 +29,7 @@ export function ErrorState({
           styles.iconBox,
           {
             backgroundColor: colors.negativeSubtle,
-            borderRadius: radius.lg,
+            borderRadius: radius.md,
           },
         ]}
       >

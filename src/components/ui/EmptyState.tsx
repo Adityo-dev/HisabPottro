@@ -31,7 +31,7 @@ export function EmptyState({
           styles.iconBox,
           {
             backgroundColor: colors.surfaceRaised,
-            borderRadius: radius.lg,
+            borderRadius: radius.md,
             borderColor: colors.border,
           },
         ]}

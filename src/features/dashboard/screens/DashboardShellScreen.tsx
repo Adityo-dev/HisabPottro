@@ -10,7 +10,6 @@ import {
   Plus,
   ReceiptText,
   SlidersHorizontal,
-  Store,
   Sun,
   Users,
   Wallet,
@@ -28,6 +27,7 @@ import {
   AppText,
   ArcGauge,
   CurrencyText,
+  HisabPottroMark,
   LoadingState,
 } from '@/components';
 import { APP_CONFIG } from '@/lib/constants/app';
@@ -128,11 +128,11 @@ export function DashboardShellScreen() {
                 {
                   backgroundColor: colors.heroSurface,
                   borderColor: colors.heroBorder,
-                  borderRadius: radius.full,
+                  borderRadius: radius.md,
                 },
               ]}
             >
-              <Store size={18} strokeWidth={1.6} color={colors.heroText} />
+              <HisabPottroMark size={36} variant="forest" />
             </View>
             <View>
               <AppText
@@ -270,7 +270,7 @@ export function DashboardShellScreen() {
             {
               backgroundColor: colors.heroSurface,
               borderColor: colors.heroBorder,
-              borderRadius: radius.lg,
+              borderRadius: radius.md,
               padding: spacing.md,
               gap: spacing.sm,
             },
@@ -324,8 +324,8 @@ export function DashboardShellScreen() {
           styles.bodySheet,
           {
             backgroundColor: colors.background,
-            borderTopLeftRadius: radius.sheet,
-            borderTopRightRadius: radius.sheet,
+            borderTopLeftRadius: radius.md,
+            borderTopRightRadius: radius.md,
             paddingHorizontal: spacing.lg,
             paddingTop: spacing.xl,
             gap: spacing.lg,
@@ -349,7 +349,7 @@ export function DashboardShellScreen() {
                   {
                     backgroundColor: colors.surface,
                     borderColor: colors.border,
-                    borderRadius: radius.full,
+                    borderRadius: radius.md,
                   },
                 ]}
               >
