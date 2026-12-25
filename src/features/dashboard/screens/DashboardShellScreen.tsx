@@ -33,7 +33,6 @@ import {
   LoadingState,
 } from '@/components';
 import { useActiveSessionQuery } from '@/features/auth/hooks/useAuth';
-import { APP_CONFIG, USER_ROLE_LABELS } from '@/lib/constants/app';
 import { ROUTES } from '@/lib/constants/routes';
 import { getDatabase } from '@/lib/db/sqlite';
 import { useThemeStore } from '@/lib/stores/theme.store';
@@ -57,10 +56,9 @@ export function DashboardShellScreen() {
 
   const [hideBalance, setHideBalance] = useState(false);
   const sessionQuery = useActiveSessionQuery();
-  const activeShopName = sessionQuery.data?.shop.name ?? APP_CONFIG.appNameBn;
-  const activeUserLabel = sessionQuery.data
-    ? `${sessionQuery.data.user.fullName} · ${USER_ROLE_LABELS[sessionQuery.data.user.role]}`
-    : 'দোকান ব্যবস্থাপনা · ফাউন্ডেশন';
+  const activeContextLabel = sessionQuery.data
+    ? `${sessionQuery.data.shop.name} · ${sessionQuery.data.user.fullName}`
+    : 'দোকান ও ব্যবসা খাতা';
 
   const dbStatusQuery = useQuery({
     queryKey: ['foundation', 'db-status'],
@@ -149,14 +147,14 @@ export function DashboardShellScreen() {
                 numberOfLines={1}
                 style={{ color: colors.heroText }}
               >
-                {activeShopName}
+                {APP_CONFIG.appNameBn}
               </AppText>
               <AppText
                 variant="caption"
                 numberOfLines={1}
                 style={{ color: colors.heroTextMuted }}
               >
-                {activeUserLabel}
+                {activeContextLabel}
               </AppText>
             </View>
           </View>
