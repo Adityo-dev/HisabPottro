@@ -1,0 +1,195 @@
+import type { Tabs } from 'expo-router';
+import {
+  LayoutGrid,
+  Package,
+  Plus,
+  SlidersHorizontal,
+  Users,
+} from 'lucide-react-native';
+import React from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { AppText } from '@/components/ui/AppText';
+import { useAppTheme } from '@/lib/theme';
+import { getElevation } from '@/lib/theme/shadows';
+
+export const FLOATING_DOCK_CLEARANCE = 96;
+
+export type FloatingTabBarProps = Parameters<
+  NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>
+>[0];
+
+export function FloatingTabBar({
+  state,
+  descriptors,
+  emitter,
+  navigateToTab,
+  insets,
+}: FloatingTabBarProps) {
+  const { colors, fonts, radius, spacing } = useAppTheme();
+
+  const renderIcon = (routeName: string, focused: boolean) => {
+    const color = focused ? colors.dockActive : colors.dockInactive;
+    switch (routeName) {
+      case 'index':
+        return <LayoutGrid size={18} strokeWidth={1.6} color={color} />;
+      case 'products/index':
+        return <Package size={18} strokeWidth={1.6} color={color} />;
+      case 'parties/index':
+        return <Users size={18} strokeWidth={1.6} color={color} />;
+      case 'more/index':
+        return <SlidersHorizontal size={18} strokeWidth={1.6} color={color} />;
+      default:
+        return <LayoutGrid size={18} strokeWidth={1.6} color={color} />;
+    }
+  };
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.outerContainer,
+        {
+          paddingHorizontal: spacing.lg,
+          paddingBottom: Math.max(insets.bottom, spacing.md),
+        },
+      ]}
+    >
+      <View
+        style={[
+          styles.dock,
+          {
+            backgroundColor: colors.dockBg,
+            borderColor: colors.dockBorder,
+            borderRadius: radius.dock,
+            paddingHorizontal: spacing.sm,
+          },
+          getElevation(colors.isDark, 'floating'),
+        ]}
+      >
+        {state.routes.map((route, index) => {
+          const descriptor = descriptors[route.key];
+          const label =
+            typeof descriptor?.options.title === 'string'
+              ? descriptor.options.title
+              : route.name;
+          const isFocused = state.index === index;
+          const isCenterAction = route.name === 'sales/index';
+
+          const onPress = () => {
+            const event = emitter.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
+            if (!isFocused && !event.defaultPrevented) {
+              navigateToTab(route.key);
+            }
+          };
+
+          if (isCenterAction) {
+            return (
+              <Pressable
+                key={route.key}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isFocused }}
+                accessibilityLabel="নতুন বিক্রি"
+                onPress={onPress}
+                style={({ pressed }) => [
+                  styles.centerSlot,
+                  { opacity: pressed ? 0.9 : 1 },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.centerCircle,
+                    {
+                      backgroundColor: colors.dockActive,
+                      borderRadius: radius.full,
+                      borderColor: colors.dockBg,
+                    },
+                  ]}
+                >
+                  <Plus
+                    size={22}
+                    strokeWidth={2.2}
+                    color={colors.dockActiveText}
+                  />
+                </View>
+              </Pressable>
+            );
+          }
+
+          return (
+            <Pressable
+              key={route.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isFocused }}
+              accessibilityLabel={label}
+              onPress={onPress}
+              style={({ pressed }) => [
+                styles.tabButton,
+                {
+                  borderRadius: radius.xl,
+                  opacity: pressed ? 0.78 : 1,
+                },
+              ]}
+            >
+              {renderIcon(route.name, isFocused)}
+              <AppText
+                variant="caption"
+                numberOfLines={1}
+                style={{
+                  fontFamily: isFocused ? fonts.semibold : fonts.regular,
+                  fontSize: 11,
+                  lineHeight: 15,
+                  color: isFocused ? colors.dockActive : colors.dockInactive,
+                }}
+              >
+                {label}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  outerContainer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+  },
+  dock: {
+    width: '100%',
+    maxWidth: 480,
+    height: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+  },
+  tabButton: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  centerSlot: {
+    width: 60,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  centerCircle: {
+    width: 48,
+    height: 48,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
