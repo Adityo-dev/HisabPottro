@@ -1,23 +1,34 @@
+import { useRouter } from 'expo-router';
 import {
   BarChart3,
   BookOpen,
+  LogOut,
   Mic,
   Printer,
   Settings,
   Shield,
+  User,
   Wallet,
 } from 'lucide-react-native';
-import React from 'react';
+import React, { useState } from 'react';
 import { View } from 'react-native';
 
 import {
+  AppBadge,
+  AppButton,
   AppCard,
   AppHeader,
   AppScreen,
   AppSectionHeader,
   AppSelect,
+  AppText,
+  ConfirmDialog,
   ListItem,
 } from '@/components';
+import { useActiveSessionQuery } from '@/features/auth/hooks/useAuth';
+import { USER_ROLE_LABELS } from '@/lib/constants/app';
+import { ROUTES } from '@/lib/constants/routes';
+import { useSessionStore } from '@/lib/stores/session.store';
 import { useThemeStore, type ThemeMode } from '@/lib/stores/theme.store';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
@@ -29,20 +40,71 @@ const THEME_OPTIONS = [
 ] as const;
 
 export function MoreShellScreen() {
+  const router = useRouter();
   const { colors, spacing } = useAppTheme();
   const mode = useThemeStore((state) => state.mode);
   const setMode = useThemeStore((state) => state.setMode);
+  const clearSession = useSessionStore((state) => state.clearSession);
   const showToast = useUiStore((state) => state.showToast);
+  const sessionQuery = useActiveSessionQuery();
+
+  const [logoutVisible, setLogoutVisible] = useState(false);
 
   const handleModulePress = (name: string) => {
     showToast(`${name} মডিউল পরবর্তী ধাপে যুক্ত হবে`, 'info');
   };
+
+  const handleConfirmLogout = () => {
+    setLogoutVisible(false);
+    clearSession();
+    showToast('অ্যাকাউন্ট থেকে লগআউট করা হয়েছে', 'info');
+    router.replace(ROUTES.auth.login);
+  };
+
+  const activeUser = sessionQuery.data?.user;
+  const activeShop = sessionQuery.data?.shop;
 
   return (
     <AppScreen
       hasTabBar
       header={<AppHeader title="আরও" subtitle="হিসাব, রিপোর্ট ও সেটিংস" />}
     >
+      {activeUser && activeShop ? (
+        <AppCard padding="md">
+          <View style={{ gap: spacing.sm }}>
+            <ListItem
+              title={activeUser.fullName}
+              subtitle={activeShop.name}
+              leftIcon={
+                <User size={18} strokeWidth={1.5} color={colors.accentText} />
+              }
+              rightContent={
+                <AppBadge
+                  label={USER_ROLE_LABELS[activeUser.role]}
+                  tone="accent"
+                />
+              }
+            />
+            <AppButton
+              label="লগআউট / অ্যাকাউন্ট পরিবর্তন"
+              variant="secondary"
+              size="sm"
+              leftIcon={
+                <LogOut size={16} strokeWidth={1.5} color={colors.textPrimary} />
+              }
+              onPress={() => setLogoutVisible(true)}
+              fullWidth
+            />
+          </View>
+        </AppCard>
+      ) : (
+        <AppCard padding="md">
+          <AppText variant="secondary" color="secondary">
+            অ্যাকাউন্ট তথ্য পাওয়া যায়নি
+          </AppText>
+        </AppCard>
+      )}
+
       <View style={{ gap: spacing.sm }}>
         <AppSectionHeader title="ব্যবসায়িক মডিউল" />
         <AppCard padding="none">
@@ -119,6 +181,17 @@ export function MoreShellScreen() {
           </View>
         </AppCard>
       </View>
+
+      <ConfirmDialog
+        visible={logoutVisible}
+        title="লগআউট করবেন?"
+        description="আপনার বর্তমান সেশন বন্ধ হবে এবং লগইন স্ক্রিনে ফিরে যাবেন।"
+        confirmLabel="লগআউট"
+        cancelLabel="থাকুন"
+        destructive
+        onConfirm={handleConfirmLogout}
+        onCancel={() => setLogoutVisible(false)}
+      />
     </AppScreen>
   );
 }

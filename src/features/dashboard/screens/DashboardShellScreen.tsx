@@ -30,7 +30,8 @@ import {
   HisabPottroMark,
   LoadingState,
 } from '@/components';
-import { APP_CONFIG } from '@/lib/constants/app';
+import { useActiveSessionQuery } from '@/features/auth/hooks/useAuth';
+import { APP_CONFIG, USER_ROLE_LABELS } from '@/lib/constants/app';
 import { ROUTES } from '@/lib/constants/routes';
 import { getDatabase } from '@/lib/db/sqlite';
 import { useThemeStore } from '@/lib/stores/theme.store';
@@ -53,6 +54,11 @@ export function DashboardShellScreen() {
   const showToast = useUiStore((state) => state.showToast);
 
   const [hideBalance, setHideBalance] = useState(false);
+  const sessionQuery = useActiveSessionQuery();
+  const activeShopName = sessionQuery.data?.shop.name ?? APP_CONFIG.appNameBn;
+  const activeUserLabel = sessionQuery.data
+    ? `${sessionQuery.data.user.fullName} · ${USER_ROLE_LABELS[sessionQuery.data.user.role]}`
+    : 'দোকান ব্যবস্থাপনা · ফাউন্ডেশন';
 
   const dbStatusQuery = useQuery({
     queryKey: ['foundation', 'db-status'],
@@ -140,10 +146,10 @@ export function DashboardShellScreen() {
                 weight="semibold"
                 style={{ color: colors.heroText }}
               >
-                {APP_CONFIG.appNameBn}
+                {activeShopName}
               </AppText>
               <AppText variant="caption" style={{ color: colors.heroTextMuted }}>
-                দোকান ব্যবস্থাপনা · ফাউন্ডেশন
+                {activeUserLabel}
               </AppText>
             </View>
           </View>
