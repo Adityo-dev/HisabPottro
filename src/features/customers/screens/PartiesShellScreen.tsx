@@ -1,12 +1,12 @@
 import { Users } from 'lucide-react-native';
-import React, { useState } from 'react';
+import { useState } from 'react';
 
 import {
   AppHeader,
   AppScreen,
   AppSearchInput,
+  AppSegmentedTabs,
   EmptyState,
-  FilterBar,
 } from '@/components';
 import { useAppTheme } from '@/lib/theme';
 
@@ -25,7 +25,7 @@ export function PartiesShellScreen() {
       hasTabBar
       header={<AppHeader title="বাকি-খাতা" subtitle="কাস্টমার ও সাপ্লায়ার লেজার" />}
     >
-      <FilterBar
+      <AppSegmentedTabs
         options={PARTY_TABS}
         selectedId={partyType}
         onSelect={setPartyType}

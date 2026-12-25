@@ -21,5 +21,5 @@ export const layout = {
   touchTarget: 44,
   controlHeightSm: 36,
   controlHeightMd: 44,
-  controlHeightLg: 52,
+  controlHeightLg: 48,
 } as const;

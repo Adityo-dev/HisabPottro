@@ -9,6 +9,7 @@ export * from './ui/AppIconButton';
 export * from './ui/AppInput';
 export * from './ui/AppModal';
 export * from './ui/AppSearchInput';
+export * from './ui/AppSegmentedTabs';
 export * from './ui/AppSelect';
 export * from './ui/AppSkeleton';
 export * from './ui/AppText';

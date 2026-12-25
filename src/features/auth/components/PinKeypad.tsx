@@ -2,7 +2,7 @@ import { Delete } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components';
+import { AppButton, AppText } from '@/components';
 import { useAppTheme } from '@/lib/theme';
 import { toBengaliDigits } from '@/lib/utils/digits';
 
@@ -28,7 +28,7 @@ export function PinKeypad({
   loading = false,
   errorText,
 }: PinKeypadProps) {
-  const { colors, radius, spacing } = useAppTheme();
+  const { colors, layout, radius, spacing } = useAppTheme();
 
   const handleKeyPress = (key: string) => {
     if (loading) return;
@@ -56,6 +56,7 @@ export function PinKeypad({
               style={[
                 styles.pinBox,
                 {
+                  height: layout.controlHeightLg,
                   borderRadius: radius.md,
                   backgroundColor: isFilled
                     ? colors.surfaceRaised
@@ -103,11 +104,12 @@ export function PinKeypad({
                   style={({ pressed }) => [
                     styles.keyButton,
                     {
+                      minHeight: layout.controlHeightLg,
                       borderRadius: radius.md,
                       backgroundColor: isAction
                         ? colors.surfaceRaised
                         : colors.surface,
-                      borderColor: colors.border,
+                      borderColor: colors.borderStrong,
                       opacity: pressed ? 0.78 : 1,
                     },
                   ]}
@@ -134,27 +136,15 @@ export function PinKeypad({
         ))}
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        disabled={loading || pin.length < 4}
+      <AppButton
+        label={loading ? 'যাচাই করা হচ্ছে' : 'পিন দিয়ে প্রবেশ করুন'}
+        variant="primary"
+        size="lg"
+        fullWidth
+        loading={loading}
+        disabled={pin.length < 4}
         onPress={onSubmit}
-        style={({ pressed }) => [
-          styles.submitPinBtn,
-          {
-            borderRadius: radius.md,
-            backgroundColor: colors.primaryActionBg,
-            opacity: loading || pin.length < 4 ? 0.45 : pressed ? 0.9 : 1,
-          },
-        ]}
-      >
-        <AppText
-          variant="body"
-          weight="medium"
-          style={{ color: colors.primaryActionText }}
-        >
-          {loading ? 'যাচাই করা হচ্ছে' : 'পিন দিয়ে প্রবেশ করুন'}
-        </AppText>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -165,8 +155,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pinBox: {
-    width: 52,
-    height: 52,
+    flex: 1,
+    maxWidth: 56,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -179,13 +169,7 @@ const styles = StyleSheet.create({
   },
   keyButton: {
     flex: 1,
-    minHeight: 48,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  submitPinBtn: {
-    minHeight: 46,
     alignItems: 'center',
     justifyContent: 'center',
   },

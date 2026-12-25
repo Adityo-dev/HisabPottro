@@ -1,34 +1,30 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
-import { Eye, EyeOff, Lock, Moon, Phone, Sun, UserCheck } from 'lucide-react-native';
-import React, { useState } from 'react';
+import { Eye, EyeOff, Lock, Moon, Phone, Sun } from 'lucide-react-native';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
-  AppBadge,
   AppButton,
   AppCard,
+  AppIconButton,
   AppInput,
   AppScreen,
-  AppSectionHeader,
+  AppSegmentedTabs,
   AppText,
-  FilterBar,
   FormField,
   HisabPottroMark,
-  LoadingState,
 } from '@/components';
-import { APP_CONFIG, USER_ROLE_LABELS } from '@/lib/constants/app';
+import { APP_CONFIG } from '@/lib/constants/app';
 import { ROUTES } from '@/lib/constants/routes';
 import { useThemeStore } from '@/lib/stores/theme.store';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import { ForgotPasswordSheet } from '../components/ForgotPasswordSheet';
 import { PinKeypad } from '../components/PinKeypad';
 import {
-  useDemoAccountsQuery,
   usePasswordLoginMutation,
   usePinLoginMutation,
 } from '../hooks/useAuth';
@@ -37,55 +33,54 @@ import {
   loginPinSchema,
   type LoginPasswordFormValues,
 } from '../schemas/auth.schema';
-import type { DemoAccountSummary } from '../types/auth.types';
 
 type LoginMethod = 'password' | 'pin';
 
 const LOGIN_METHODS = [
-  { id: 'password', label: 'পাসওয়ার্ড দিয়ে' },
+  { id: 'password', label: 'পাসওয়ার্ড' },
   { id: 'pin', label: '৪ সংখ্যার পিন' },
 ] as const;
 
 export function LoginScreen() {
   const router = useRouter();
-  const { colors, radius, resolvedScheme, spacing } = useAppTheme();
+  const { colors, resolvedScheme, spacing } = useAppTheme();
   const setThemeMode = useThemeStore((state) => state.setMode);
   const showToast = useUiStore((state) => state.showToast);
 
   const [method, setMethod] = useState<LoginMethod>('password');
   const [showPassword, setShowPassword] = useState(false);
-  const [pinPhone, setPinPhone] = useState('01711112233');
+  const [pinPhone, setPinPhone] = useState('');
   const [pinValue, setPinValue] = useState('');
   const [pinError, setPinError] = useState<string | undefined>(undefined);
   const [forgotVisible, setForgotVisible] = useState(false);
-  const [forgotPhone, setForgotPhone] = useState('01711112233');
+  const [forgotPhone, setForgotPhone] = useState('');
 
-  const demoAccountsQuery = useDemoAccountsQuery();
   const passwordLogin = usePasswordLoginMutation();
   const pinLogin = usePinLoginMutation();
 
   const {
     control,
     handleSubmit,
-    setValue,
     getValues,
+    reset,
     formState: { isSubmitting },
   } = useForm<LoginPasswordFormValues>({
     resolver: zodResolver(loginPasswordSchema),
     defaultValues: {
-      phone: '01711112233',
+      phone: '',
       password: '',
     },
   });
 
   const toggleTheme = () => {
-    const next = resolvedScheme === 'dark' ? 'light' : 'dark';
-    setThemeMode(next);
+    setThemeMode(resolvedScheme === 'dark' ? 'light' : 'dark');
   };
 
   const handlePasswordSubmit = handleSubmit(async (values) => {
     try {
       const session = await passwordLogin.mutateAsync(values);
+      reset({ phone: '', password: '' });
+      setPinValue('');
       showToast(`${session.shop.name}-এ প্রবেশ সম্পন্ন`, 'success');
       router.replace(ROUTES.tabs.dashboard);
     } catch (error) {
@@ -109,6 +104,9 @@ export function LoginScreen() {
     setPinError(undefined);
     try {
       const session = await pinLogin.mutateAsync(parsed.data);
+      setPinPhone('');
+      setPinValue('');
+      reset({ phone: '', password: '' });
       showToast(`${session.shop.name}-এ প্রবেশ সম্পন্ন`, 'success');
       router.replace(ROUTES.tabs.dashboard);
     } catch (error) {
@@ -119,270 +117,164 @@ export function LoginScreen() {
     }
   };
 
-  const handleSelectDemoAccount = (account: DemoAccountSummary) => {
-    setValue('phone', account.user.phone, { shouldValidate: true });
-    setValue('password', account.demoPassword, { shouldValidate: true });
-    setPinPhone(account.user.phone);
-    setPinValue(account.demoPin);
-    setPinError(undefined);
-    showToast(`${account.user.fullName}-এর তথ্য বসানো হয়েছে`, 'info');
-  };
-
   return (
-    <AppScreen
-      padded={false}
-      backgroundColor={colors.heroBg}
-      contentContainerStyle={styles.scrollContent}
-    >
-      <View
-        style={[
-          styles.heroBand,
-          {
-            backgroundColor: colors.heroBg,
-            paddingHorizontal: spacing.lg,
-            paddingTop: spacing.lg,
-            paddingBottom: spacing.xxl,
-            gap: spacing.md,
-          },
-        ]}
-      >
-        <View style={styles.topBar}>
-          <View style={[styles.brandRow, { gap: spacing.sm }]}>
-            <View
-              style={[
-                styles.logoFrame,
-                {
-                  backgroundColor: colors.heroSurface,
-                  borderColor: colors.heroBorder,
-                  borderRadius: radius.md,
-                },
-              ]}
-            >
-              <HisabPottroMark size={38} variant="forest" />
-            </View>
-            <View>
-              <AppText variant="title" style={{ color: colors.heroText }}>
-                {APP_CONFIG.appNameBn}
-              </AppText>
-              <AppText variant="caption" style={{ color: colors.heroTextMuted }}>
-                পারিবারিক দোকান ব্যবস্থাপনা
-              </AppText>
-            </View>
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="থিম পরিবর্তন করুন"
-            onPress={toggleTheme}
-            style={[
-              styles.themeBtn,
-              {
-                backgroundColor: colors.heroSurface,
-                borderColor: colors.heroBorder,
-                borderRadius: radius.md,
-              },
-            ]}
-          >
-            {resolvedScheme === 'dark' ? (
-              <Sun size={18} strokeWidth={1.6} color={colors.heroText} />
+    <AppScreen contentContainerStyle={styles.screenContent}>
+      <View style={styles.topActions}>
+        <AppIconButton
+          accessibilityLabel="থিম পরিবর্তন করুন"
+          variant="surface"
+          onPress={toggleTheme}
+          icon={
+            resolvedScheme === 'dark' ? (
+              <Sun size={18} strokeWidth={1.6} color={colors.textPrimary} />
             ) : (
-              <Moon size={18} strokeWidth={1.6} color={colors.heroText} />
-            )}
-          </Pressable>
-        </View>
-
-        <View style={{ gap: spacing.xs }}>
-          <AppText variant="pageTitle" style={{ color: colors.heroText }}>
-            অ্যাকাউন্টে প্রবেশ
-          </AppText>
-          <AppText variant="secondary" style={{ color: colors.heroTextMuted }}>
-            আপনার মোবাইল নম্বর অথবা ৪ সংখ্যার দ্রুত পিন ব্যবহার করুন
-          </AppText>
-        </View>
+              <Moon size={18} strokeWidth={1.6} color={colors.textPrimary} />
+            )
+          }
+        />
       </View>
 
-      <View
-        style={[
-          styles.sheetBody,
-          {
-            backgroundColor: colors.background,
-            borderTopLeftRadius: radius.md,
-            borderTopRightRadius: radius.md,
-            paddingHorizontal: spacing.lg,
-            paddingTop: spacing.xl,
-            paddingBottom: spacing.xxxl,
-            gap: spacing.lg,
-          },
-        ]}
-      >
-        <FilterBar<LoginMethod>
-          options={LOGIN_METHODS}
-          selectedId={method}
-          onSelect={(next) => {
-            setMethod(next);
-            setPinError(undefined);
-          }}
-        />
+      <View style={[styles.centerWrap, { gap: spacing.xl }]}>
+        <View style={[styles.brandHeader, { gap: spacing.sm }]}>
+          <HisabPottroMark size={52} variant="forest" />
+          <View style={[styles.brandTitles, { gap: spacing.xs }]}>
+            <AppText variant="pageTitle" align="center">
+              {APP_CONFIG.appNameBn}
+            </AppText>
+            <AppText variant="secondary" color="muted" align="center">
+              আপনার দোকানের হিসাব খাতায় প্রবেশ করুন
+            </AppText>
+          </View>
+        </View>
 
-        <AppCard padding="md">
-          {method === 'password' ? (
-            <View style={{ gap: spacing.md }}>
-              <FormField
-                control={control}
-                name="phone"
-                label="মোবাইল নম্বর"
-                placeholder="০১৭১১-১১২২৩৩"
-                keyboardType="phone-pad"
-                numericMode={{ allowDecimal: false, allowNegative: false }}
-                leftSlot={
-                  <Phone size={18} strokeWidth={1.5} color={colors.textMuted} />
-                }
-              />
+        <AppCard padding="lg" style={styles.authCard}>
+          <View style={{ gap: spacing.lg }}>
+            <AppSegmentedTabs<LoginMethod>
+              options={LOGIN_METHODS}
+              selectedId={method}
+              onSelect={(next) => {
+                setMethod(next);
+                setPinError(undefined);
+              }}
+            />
 
-              <FormField
-                control={control}
-                name="password"
-                label="পাসওয়ার্ড"
-                placeholder="পাসওয়ার্ড লিখুন"
-                secureTextEntry={!showPassword}
-                leftSlot={
-                  <Lock size={18} strokeWidth={1.5} color={colors.textMuted} />
-                }
-                rightSlot={
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'
-                    }
-                    onPress={() => setShowPassword((prev) => !prev)}
-                    hitSlop={8}
-                  >
-                    {showPassword ? (
-                      <EyeOff
-                        size={18}
-                        strokeWidth={1.5}
-                        color={colors.textMuted}
-                      />
-                    ) : (
-                      <Eye size={18} strokeWidth={1.5} color={colors.textMuted} />
-                    )}
-                  </Pressable>
-                }
-              />
+            {method === 'password' ? (
+              <View style={{ gap: spacing.md }}>
+                <FormField
+                  control={control}
+                  name="phone"
+                  label="মোবাইল নম্বর"
+                  placeholder="০১৭১১-১১২২৩৩"
+                  keyboardType="phone-pad"
+                  numericMode={{ allowDecimal: false, allowNegative: false }}
+                  leftSlot={
+                    <Phone
+                      size={18}
+                      strokeWidth={1.5}
+                      color={colors.textMuted}
+                    />
+                  }
+                />
 
-              <View style={styles.forgotRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setForgotPhone(getValues('phone'));
-                    setForgotVisible(true);
-                  }}
-                  hitSlop={8}
-                >
-                  <AppText variant="secondary" color="accent" weight="medium">
-                    পাসওয়ার্ড ভুলে গেছেন?
-                  </AppText>
-                </Pressable>
-              </View>
-
-              <AppButton
-                label="প্রবেশ করুন"
-                variant="primary"
-                size="lg"
-                fullWidth
-                loading={isSubmitting || passwordLogin.isPending}
-                onPress={handlePasswordSubmit}
-              />
-            </View>
-          ) : (
-            <View style={{ gap: spacing.md }}>
-              <FormFieldCompatPhone
-                value={pinPhone}
-                onChangeText={(text) => {
-                  setPinPhone(text);
-                  setPinError(undefined);
-                }}
-                iconColor={colors.textMuted}
-              />
-              <PinKeypad
-                pin={pinValue}
-                onPinChange={(next) => {
-                  setPinValue(next);
-                  setPinError(undefined);
-                }}
-                onSubmit={handlePinSubmit}
-                loading={pinLogin.isPending}
-                errorText={pinError}
-              />
-            </View>
-          )}
-        </AppCard>
-
-        <View style={{ gap: spacing.sm }}>
-          <AppSectionHeader title="ডেমো পারিবারিক অ্যাকাউন্ট" />
-          <AppCard padding="sm">
-            {demoAccountsQuery.isLoading ? (
-              <LoadingState label="ডেমো অ্যাকাউন্ট লোড হচ্ছে" />
-            ) : (
-              <View style={{ gap: spacing.xs }}>
-                {(demoAccountsQuery.data ?? []).map((account, index, list) => {
-                  const isLast = index === list.length - 1;
-                  const roleLabel = USER_ROLE_LABELS[account.user.role];
-                  return (
+                <FormField
+                  control={control}
+                  name="password"
+                  label="পাসওয়ার্ড"
+                  placeholder="পাসওয়ার্ড লিখুন"
+                  secureTextEntry={!showPassword}
+                  leftSlot={
+                    <Lock
+                      size={18}
+                      strokeWidth={1.5}
+                      color={colors.textMuted}
+                    />
+                  }
+                  rightSlot={
                     <Pressable
-                      key={account.user.id}
                       accessibilityRole="button"
-                      onPress={() => handleSelectDemoAccount(account)}
-                      style={({ pressed }) => [
-                        styles.demoRow,
-                        {
-                          padding: spacing.md,
-                          borderRadius: radius.sm,
-                          borderBottomWidth: isLast ? 0 : StyleSheet.hairlineWidth,
-                          borderBottomColor: colors.border,
-                          backgroundColor: pressed
-                            ? colors.surfaceRaised
-                            : 'transparent',
-                          gap: spacing.sm,
-                        },
-                      ]}
+                      accessibilityLabel={
+                        showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'
+                      }
+                      onPress={() => setShowPassword((prev) => !prev)}
+                      hitSlop={8}
                     >
-                      <View
-                        style={[
-                          styles.demoIcon,
-                          {
-                            backgroundColor: colors.surfaceRaised,
-                            borderRadius: radius.md,
-                          },
-                        ]}
-                      >
-                        <UserCheck
+                      {showPassword ? (
+                        <EyeOff
                           size={18}
                           strokeWidth={1.5}
-                          color={colors.accentText}
+                          color={colors.textMuted}
                         />
-                      </View>
-                      <View style={styles.demoInfo}>
-                        <View style={[styles.demoTop, { gap: spacing.sm }]}>
-                          <AppText variant="body" weight="medium" numberOfLines={1}>
-                            {account.user.fullName}
-                          </AppText>
-                          <AppBadge label={roleLabel} tone="accent" />
-                        </View>
-                        <AppText variant="caption" color="muted" numberOfLines={1}>
-                          {account.shop.name} · {toBengaliDigits(account.user.phone)}
-                        </AppText>
-                        <AppText variant="caption" color="secondary" tabular>
-                          পাসওয়ার্ড: {account.demoPassword} · পিন: {toBengaliDigits(account.demoPin)}
-                        </AppText>
-                      </View>
+                      ) : (
+                        <Eye
+                          size={18}
+                          strokeWidth={1.5}
+                          color={colors.textMuted}
+                        />
+                      )}
                     </Pressable>
-                  );
-                })}
+                  }
+                />
+
+                <View style={styles.forgotRow}>
+                  <AppButton
+                    label="পাসওয়ার্ড ভুলে গেছেন?"
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => {
+                      setForgotPhone(getValues('phone'));
+                      setForgotVisible(true);
+                    }}
+                  />
+                </View>
+
+                <AppButton
+                  label="প্রবেশ করুন"
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  loading={isSubmitting || passwordLogin.isPending}
+                  onPress={handlePasswordSubmit}
+                />
+              </View>
+            ) : (
+              <View style={{ gap: spacing.md }}>
+                <AppInput
+                  label="মোবাইল নম্বর"
+                  placeholder="০১৭১১-১১২২৩৩"
+                  value={pinPhone}
+                  onChangeText={(text) => {
+                    setPinPhone(text);
+                    setPinError(undefined);
+                  }}
+                  keyboardType="phone-pad"
+                  numericMode={{ allowDecimal: false, allowNegative: false }}
+                  leftSlot={
+                    <Phone
+                      size={18}
+                      strokeWidth={1.5}
+                      color={colors.textMuted}
+                    />
+                  }
+                />
+
+                <PinKeypad
+                  pin={pinValue}
+                  onPinChange={(next) => {
+                    setPinValue(next);
+                    setPinError(undefined);
+                  }}
+                  onSubmit={handlePinSubmit}
+                  loading={pinLogin.isPending}
+                  errorText={pinError}
+                />
               </View>
             )}
-          </AppCard>
-        </View>
+          </View>
+        </AppCard>
+
+        <AppText variant="caption" color="muted" align="center">
+          অ্যাকাউন্ট লগইন ছাড়া অ্যাপের ভেতরে যাওয়া যাবে না
+        </AppText>
       </View>
 
       <ForgotPasswordSheet
@@ -394,83 +286,33 @@ export function LoginScreen() {
   );
 }
 
-function FormFieldCompatPhone({
-  value,
-  onChangeText,
-  iconColor,
-}: {
-  readonly value: string;
-  readonly onChangeText: (text: string) => void;
-  readonly iconColor: string;
-}) {
-  return (
-    <AppInput
-      label="মোবাইল নম্বর"
-      placeholder="০১৭১১-১১২২৩৩"
-      value={value}
-      onChangeText={onChangeText}
-      keyboardType="phone-pad"
-      numericMode={{ allowDecimal: false, allowNegative: false }}
-      leftSlot={<Phone size={18} strokeWidth={1.5} color={iconColor} />}
-    />
-  );
-}
-
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingTop: 0,
-    gap: 0,
-  },
-  heroBand: {
-    width: '100%',
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  screenContent: {
+    flexGrow: 1,
     justifyContent: 'space-between',
   },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  topActions: {
+    alignItems: 'flex-end',
   },
-  logoFrame: {
-    width: 44,
-    height: 44,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  themeBtn: {
-    width: 40,
-    height: 40,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sheetBody: {
-    marginTop: -12,
+  centerWrap: {
     flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: '100%',
+  },
+  brandHeader: {
+    alignItems: 'center',
+    width: '100%',
+    maxWidth: 420,
+  },
+  brandTitles: {
+    alignItems: 'center',
+  },
+  authCard: {
+    width: '100%',
+    maxWidth: 420,
   },
   forgotRow: {
     alignItems: 'flex-end',
-  },
-  demoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  demoIcon: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  demoInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  demoTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
   },
 });

@@ -21,8 +21,10 @@ import {
   AppBadge,
   AppButton,
   AppCard,
+  AppIconButton,
   AppScreen,
   AppSectionHeader,
+  AppSegmentedTabs,
   AppStatCard,
   AppText,
   ArcGauge,
@@ -138,59 +140,48 @@ export function DashboardShellScreen() {
                 },
               ]}
             >
-              <HisabPottroMark size={36} variant="forest" />
+              <HisabPottroMark size={38} variant="forest" />
             </View>
-            <View>
+            <View style={styles.brandText}>
               <AppText
                 variant="subhead"
                 weight="semibold"
+                numberOfLines={1}
                 style={{ color: colors.heroText }}
               >
                 {activeShopName}
               </AppText>
-              <AppText variant="caption" style={{ color: colors.heroTextMuted }}>
+              <AppText
+                variant="caption"
+                numberOfLines={1}
+                style={{ color: colors.heroTextMuted }}
+              >
                 {activeUserLabel}
               </AppText>
             </View>
           </View>
 
           <View style={[styles.topActions, { gap: spacing.sm }]}>
-            <Pressable
-              accessibilityRole="button"
+            <AppIconButton
               accessibilityLabel="থিম পরিবর্তন করুন"
+              variant="hero"
               onPress={toggleTheme}
-              style={[
-                styles.heroIconBtn,
-                {
-                  backgroundColor: colors.heroSurface,
-                  borderColor: colors.heroBorder,
-                  borderRadius: radius.md,
-                },
-              ]}
-            >
-              {resolvedScheme === 'dark' ? (
-                <Sun size={18} strokeWidth={1.6} color={colors.heroText} />
-              ) : (
-                <Moon size={18} strokeWidth={1.6} color={colors.heroText} />
-              )}
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
+              icon={
+                resolvedScheme === 'dark' ? (
+                  <Sun size={18} strokeWidth={1.6} color={colors.heroText} />
+                ) : (
+                  <Moon size={18} strokeWidth={1.6} color={colors.heroText} />
+                )
+              }
+            />
+            <AppIconButton
               accessibilityLabel="নোটিফিকেশন"
+              variant="hero"
               onPress={() =>
                 showToast('নোটিফিকেশন মডিউল Phase 7-এ যুক্ত হবে', 'info')
               }
-              style={[
-                styles.heroIconBtn,
-                {
-                  backgroundColor: colors.heroSurface,
-                  borderColor: colors.heroBorder,
-                  borderRadius: radius.md,
-                },
-              ]}
-            >
-              <Bell size={18} strokeWidth={1.6} color={colors.heroText} />
-            </Pressable>
+              icon={<Bell size={18} strokeWidth={1.6} color={colors.heroText} />}
+            />
           </View>
         </View>
 
@@ -245,84 +236,25 @@ export function DashboardShellScreen() {
             />
           </View>
           <View style={styles.ctaItem}>
-            <Pressable
-              accessibilityRole="button"
+            <AppButton
+              label="বাকি আদায়"
+              variant="tonalDark"
+              size="md"
+              fullWidth
+              leftIcon={
+                <Wallet size={16} strokeWidth={1.6} color={colors.heroText} />
+              }
               onPress={() => router.push(ROUTES.tabs.parties)}
-              style={({ pressed }) => [
-                styles.heroSecondaryBtn,
-                {
-                  backgroundColor: colors.heroSurface,
-                  borderColor: colors.heroBorder,
-                  borderRadius: radius.md,
-                  opacity: pressed ? 0.85 : 1,
-                },
-              ]}
-            >
-              <Wallet size={16} strokeWidth={1.6} color={colors.heroText} />
-              <AppText
-                variant="body"
-                weight="medium"
-                style={{ color: colors.heroText }}
-              >
-                বাকি আদায়
-              </AppText>
-            </Pressable>
+            />
           </View>
         </View>
 
-        <View
-          style={[
-            styles.scopeTray,
-            {
-              backgroundColor: colors.heroSurface,
-              borderColor: colors.heroBorder,
-              borderRadius: radius.md,
-              padding: spacing.md,
-              gap: spacing.sm,
-            },
-          ]}
-        >
-          <AppText variant="caption" style={{ color: colors.heroTextMuted }}>
-            হিসাবের সময়কাল
-          </AppText>
-          <View style={[styles.scopeRow, { gap: spacing.sm }]}>
-            {DATE_SCOPES.map((scope) => {
-              const active = scope.id === datePreset;
-              return (
-                <Pressable
-                  key={scope.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => setDatePreset(scope.id)}
-                  style={[
-                    styles.scopePill,
-                    {
-                      borderRadius: radius.sm,
-                      backgroundColor: active
-                        ? colors.heroAccent
-                        : 'transparent',
-                      borderColor: active
-                        ? colors.heroAccent
-                        : colors.heroBorder,
-                    },
-                  ]}
-                >
-                  <AppText
-                    variant="caption"
-                    weight="medium"
-                    style={{
-                      color: active
-                        ? colors.heroAccentText
-                        : colors.heroTextMuted,
-                    }}
-                  >
-                    {scope.label}
-                  </AppText>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
+        <AppSegmentedTabs<DashboardDatePreset>
+          options={DATE_SCOPES}
+          selectedId={datePreset}
+          onSelect={setDatePreset}
+          tone="hero"
+        />
       </View>
 
       <View
@@ -351,10 +283,10 @@ export function DashboardShellScreen() {
             >
               <View
                 style={[
-                  styles.quickActionCircle,
+                  styles.quickActionTile,
                   {
                     backgroundColor: colors.surface,
-                    borderColor: colors.border,
+                    borderColor: colors.borderStrong,
                     borderRadius: radius.md,
                   },
                 ]}
@@ -419,7 +351,7 @@ export function DashboardShellScreen() {
                   <AppBadge label="সক্রিয়" tone="positive" />
                 </View>
                 <AppText variant="secondary" color="secondary">
-                  স্কিমা ভার্সন: {dbStatusQuery.data?.version ?? 1} (পয়সা-ভিত্তিক পূর্ণসংখ্যা হিসাব ও লেজার প্রস্তুত)
+                  স্কিমা ভার্সন: {dbStatusQuery.data?.version ?? 2} (পয়সা-ভিত্তিক পূর্ণসংখ্যা হিসাব ও লেজার প্রস্তুত)
                 </AppText>
                 <AppButton
                   label="টোস্ট ফিডব্যাক যাচাই করুন"
@@ -450,15 +382,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
   },
   brandCluster: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
   },
+  brandText: {
+    flex: 1,
+  },
   shopAvatar: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -466,13 +402,6 @@ const styles = StyleSheet.create({
   topActions: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  heroIconBtn: {
-    width: 40,
-    height: 40,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   balanceBlock: {
     alignItems: 'center',
@@ -489,29 +418,6 @@ const styles = StyleSheet.create({
   ctaItem: {
     flex: 1,
   },
-  heroSecondaryBtn: {
-    minHeight: 44,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-  },
-  scopeTray: {
-    borderWidth: 1,
-  },
-  scopeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  scopePill: {
-    flex: 1,
-    minHeight: 34,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   bodySheet: {
     marginTop: -12,
     flex: 1,
@@ -525,9 +431,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  quickActionCircle: {
-    width: 52,
-    height: 52,
+  quickActionTile: {
+    width: 48,
+    height: 48,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

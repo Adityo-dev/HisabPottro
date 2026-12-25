@@ -7,7 +7,7 @@ export interface AppIconButtonProps {
   readonly icon: React.ReactNode;
   readonly onPress?: () => void;
   readonly accessibilityLabel: string;
-  readonly variant?: 'surface' | 'ghost' | 'accent';
+  readonly variant?: 'surface' | 'ghost' | 'accent' | 'hero';
   readonly size?: number;
   readonly disabled?: boolean;
   readonly style?: ViewStyle;
@@ -19,19 +19,31 @@ export function AppIconButton({
   onPress,
   accessibilityLabel,
   variant = 'surface',
-  size = 44,
+  size,
   disabled = false,
   style,
   testID,
 }: AppIconButtonProps) {
-  const { colors, radius } = useAppTheme();
+  const { colors, layout, radius } = useAppTheme();
+  const buttonSize = size ?? layout.controlHeightMd;
 
   const backgroundColor =
-    variant === 'accent'
-      ? colors.accentMuted
+    variant === 'hero'
+      ? colors.heroSurface
+      : variant === 'accent'
+        ? colors.accentMuted
+        : variant === 'surface'
+          ? colors.surface
+          : 'transparent';
+
+  const borderColor =
+    variant === 'hero'
+      ? colors.heroBorder
       : variant === 'surface'
-        ? colors.surfaceRaised
+        ? colors.borderStrong
         : 'transparent';
+
+  const hasBorder = variant === 'surface' || variant === 'hero';
 
   return (
     <Pressable
@@ -44,12 +56,12 @@ export function AppIconButton({
       style={({ pressed }) => [
         styles.button,
         {
-          width: size,
-          height: size,
+          width: buttonSize,
+          height: buttonSize,
           borderRadius: radius.md,
           backgroundColor,
-          borderColor: variant === 'surface' ? colors.border : 'transparent',
-          borderWidth: variant === 'surface' ? 1 : 0,
+          borderColor,
+          borderWidth: hasBorder ? 1 : 0,
           opacity: disabled ? 0.45 : pressed ? 0.78 : 1,
         },
         style,

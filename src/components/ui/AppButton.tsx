@@ -11,7 +11,13 @@ import { useAppTheme } from '@/lib/theme';
 
 import { AppText } from './AppText';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'accent' | 'ghost' | 'danger';
+export type ButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'accent'
+  | 'tonalDark'
+  | 'ghost'
+  | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface AppButtonProps {
@@ -69,14 +75,16 @@ export function AppButton({
     primary: colors.primaryActionBg,
     secondary: colors.surfaceRaised,
     accent: colors.heroAccent,
+    tonalDark: colors.heroSurface,
     ghost: 'transparent',
     danger: colors.negative,
   };
 
   const borderMap: Record<ButtonVariant, string> = {
     primary: 'transparent',
-    secondary: colors.border,
+    secondary: colors.borderStrong,
     accent: 'transparent',
+    tonalDark: colors.heroBorder,
     ghost: 'transparent',
     danger: 'transparent',
   };
@@ -85,6 +93,7 @@ export function AppButton({
     primary: colors.primaryActionText,
     secondary: colors.textPrimary,
     accent: colors.heroAccentText,
+    tonalDark: colors.heroText,
     ghost: colors.accentText,
     danger: '#FDFBF7',
   };
@@ -112,7 +121,8 @@ export function AppButton({
             borderRadius: radius.md,
             backgroundColor: bgMap[variant],
             borderColor: borderMap[variant],
-            borderWidth: variant === 'secondary' ? 1 : 0,
+            borderWidth:
+              variant === 'secondary' || variant === 'tonalDark' ? 1 : 0,
             opacity: isDisabled ? 0.5 : pressed ? 0.92 : 1,
           },
           fullWidth && styles.fullWidth,

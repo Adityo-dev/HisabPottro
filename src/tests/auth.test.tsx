@@ -3,6 +3,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AppSegmentedTabs } from '@/components';
 import { PinKeypad } from '@/features/auth/components/PinKeypad';
 import {
   forgotPasswordSchema,
@@ -75,41 +76,61 @@ describe('Auth schemas with bilingual digits', () => {
   });
 });
 
-describe('LoginScreen and PinKeypad UI', () => {
-  it('allows entering 4 digits via PinKeypad and submitting', async () => {
-    const onPinChange = jest.fn();
-    const onSubmit = jest.fn();
+  describe('LoginScreen, PinKeypad, and AppSegmentedTabs', () => {
+    it('switches AppSegmentedTabs selections cleanly', async () => {
+      const onSelect = jest.fn();
+      const { getByRole } = await render(
+        <TestHost>
+          <AppSegmentedTabs
+            options={[
+              { id: 'password', label: 'পাসওয়ার্ড' },
+              { id: 'pin', label: '৪ সংখ্যার পিন' },
+            ]}
+            selectedId="password"
+            onSelect={onSelect}
+          />
+        </TestHost>
+      );
 
-    const { getByRole, rerender } = await render(
-      <TestHost>
-        <PinKeypad pin="" onPinChange={onPinChange} onSubmit={onSubmit} />
-      </TestHost>
-    );
+      await fireEvent.press(getByRole('button', { name: '৪ সংখ্যার পিন' }));
+      expect(onSelect).toHaveBeenCalledWith('pin');
+    });
 
-    await fireEvent.press(getByRole('button', { name: '১' }));
-    expect(onPinChange).toHaveBeenCalledWith('1');
+    it('allows entering 4 digits via PinKeypad and submitting', async () => {
+      const onPinChange = jest.fn();
+      const onSubmit = jest.fn();
 
-    await rerender(
-      <TestHost>
-        <PinKeypad pin="1234" onPinChange={onPinChange} onSubmit={onSubmit} />
-      </TestHost>
-    );
-    await fireEvent.press(getByRole('button', { name: 'পিন দিয়ে প্রবেশ করুন' }));
-    expect(onSubmit).toHaveBeenCalledTimes(1);
-  });
+      const { getByRole, rerender } = await render(
+        <TestHost>
+          <PinKeypad pin="" onPinChange={onPinChange} onSubmit={onSubmit} />
+        </TestHost>
+      );
 
-  it('renders LoginScreen and switches between password and PIN tabs', async () => {
-    const { getByText, getByRole, queryByText } = await render(
-      <TestHost>
-        <LoginScreen />
-      </TestHost>
-    );
+      await fireEvent.press(getByRole('button', { name: '১' }));
+      expect(onPinChange).toHaveBeenCalledWith('1');
 
-    expect(getByText('অ্যাকাউন্টে প্রবেশ')).toBeTruthy();
-    expect(getByText('পাসওয়ার্ড ভুলে গেছেন?')).toBeTruthy();
+      await rerender(
+        <TestHost>
+          <PinKeypad pin="1234" onPinChange={onPinChange} onSubmit={onSubmit} />
+        </TestHost>
+      );
+      await fireEvent.press(getByRole('button', { name: 'পিন দিয়ে প্রবেশ করুন' }));
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
 
-    await fireEvent.press(getByRole('button', { name: '৪ সংখ্যার পিন' }));
-    expect(getByText('পিন দিয়ে প্রবেশ করুন')).toBeTruthy();
-    expect(queryByText('পাসওয়ার্ড ভুলে গেছেন?')).toBeNull();
-  });
-});
+      it('renders clean LoginScreen without demo list and switches tabs', async () => {
+        const { getByText, getByRole, queryByText } = await render(
+          <TestHost>
+            <LoginScreen />
+          </TestHost>
+        );
+
+        expect(getByText('হিসাবপত্তর')).toBeTruthy();
+        expect(queryByText('ডেমো পারিবারিক অ্যাকাউন্ট')).toBeNull();
+        expect(getByText('পাসওয়ার্ড ভুলে গেছেন?')).toBeTruthy();
+
+        await fireEvent.press(getByRole('button', { name: '৪ সংখ্যার পিন' }));
+        expect(getByText('পিন দিয়ে প্রবেশ করুন')).toBeTruthy();
+        expect(queryByText('পাসওয়ার্ড ভুলে গেছেন?')).toBeNull();
+      });
+    });
