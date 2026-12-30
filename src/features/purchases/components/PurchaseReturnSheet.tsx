@@ -1,0 +1,312 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Minus, Plus } from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { StyleSheet, View } from 'react-native';
+
+import {
+  AppBottomSheet,
+  AppButton,
+  AppCard,
+  AppIconButton,
+  AppInput,
+  AppText,
+  CurrencyText,
+  PaymentMethodSelector,
+} from '@/components';
+import { useUiStore } from '@/lib/stores/ui.store';
+import { useAppTheme } from '@/lib/theme';
+import { calculateReturnLineRefundPaisa } from '@/lib/utils/calculations/sales.calculation';
+import { parseInputToPaisa } from '@/lib/utils/currency';
+import { formatQuantity } from '@/lib/utils/number';
+
+import { useReturnPurchaseMutation } from '../hooks/usePurchases';
+import {
+  purchaseReturnFormSchema,
+  type PurchaseReturnFormValues,
+} from '../schemas/purchase.schema';
+import type { PurchaseDetail } from '../types/purchase.types';
+
+export interface PurchaseReturnSheetProps {
+  readonly visible: boolean;
+  readonly purchase: PurchaseDetail | null;
+  readonly onClose: () => void;
+}
+
+function PurchaseReturnBody({
+  purchase,
+  onClose,
+}: {
+  readonly purchase: PurchaseDetail;
+  readonly onClose: () => void;
+}) {
+  const { colors, spacing } = useAppTheme();
+  const showToast = useUiStore((s) => s.showToast);
+  const returnMutation = useReturnPurchaseMutation();
+
+  const [returnQuantities, setReturnQuantities] = useState<
+    Record<string, number>
+  >(() => {
+    const initial: Record<string, number> = {};
+    for (const item of purchase.items) {
+      initial[item.id] = 0;
+    }
+    return initial;
+  });
+
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    formState: { errors },
+  } = useForm<PurchaseReturnFormValues>({
+    resolver: zodResolver(purchaseReturnFormSchema),
+    defaultValues: {
+      cashRefundText: '0',
+      refundMethod: 'cash',
+      note: '',
+    },
+  });
+
+  const totalReturnCreditPaisa = useMemo(() => {
+    return purchase.items.reduce((sum, item) => {
+      const qty = returnQuantities[item.id] ?? 0;
+      if (qty <= 0) return sum;
+      return (
+        sum +
+        calculateReturnLineRefundPaisa({
+          originalLineNetPaisa: item.netTotalPaisa,
+          originalSubtotalPaisa: purchase.subtotalPaisa,
+          originalGrandTotalPaisa: purchase.grandTotalPaisa,
+          originalQty: item.displayQuantity,
+          returnQty: qty,
+        })
+      );
+    }, 0);
+  }, [purchase, returnQuantities]);
+
+  const adjustItemQty = (itemId: string, maxAllowed: number, delta: number) => {
+    setReturnQuantities((prev) => {
+      const current = prev[itemId] ?? 0;
+      const next = Math.max(0, Math.min(maxAllowed, current + delta));
+      const updated = { ...prev, [itemId]: next };
+
+      const nextCredit = purchase.items.reduce((sum, item) => {
+        const qty = updated[item.id] ?? 0;
+        if (qty <= 0) return sum;
+        return (
+          sum +
+          calculateReturnLineRefundPaisa({
+            originalLineNetPaisa: item.netTotalPaisa,
+            originalSubtotalPaisa: purchase.subtotalPaisa,
+            originalGrandTotalPaisa: purchase.grandTotalPaisa,
+            originalQty: item.displayQuantity,
+            returnQty: qty,
+          })
+        );
+      }, 0);
+
+      const defaultCash = Math.max(0, nextCredit - purchase.payablePaisa);
+      setValue('cashRefundText', (defaultCash / 100).toString());
+
+      return updated;
+    });
+  };
+
+  const onSubmit = async (values: PurchaseReturnFormValues) => {
+    const items = Object.entries(returnQuantities)
+      .filter(([, qty]) => qty > 0)
+      .map(([purchaseItemId, returnDisplayQuantity]) => ({
+        purchaseItemId,
+        returnDisplayQuantity,
+      }));
+
+    if (items.length === 0) {
+      showToast('কমপক্ষে ১টি পণ্যের ফেরত পরিমাণ নির্বাচন করুন', 'error');
+      return;
+    }
+
+    try {
+      await returnMutation.mutateAsync({
+        purchaseId: purchase.id,
+        items,
+        cashRefundReceivedPaisa: parseInputToPaisa(values.cashRefundText),
+        refundMethod: values.refundMethod,
+        note: values.note,
+      });
+      showToast('ক্রয় রিটার্ন ও স্টক সমন্বয় সম্পন্ন হয়েছে', 'success');
+      onClose();
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : 'ক্রয় রিটার্ন করা যায়নি',
+        'error'
+      );
+    }
+  };
+
+  return (
+    <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+      <View style={{ gap: spacing.xs }}>
+        {purchase.items.map((item) => {
+          const maxByBill = Math.max(
+            0,
+            item.displayQuantity - item.returnedDisplayQuantity
+          );
+          const selectedQty = returnQuantities[item.id] ?? 0;
+
+          return (
+            <AppCard key={item.id} padding="sm">
+              <View style={styles.itemRow}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <AppText variant="secondary" weight="medium">
+                    {item.productName}
+                  </AppText>
+                  <AppText variant="caption" color="muted">
+                    ফেরতযোগ্য: {formatQuantity(maxByBill, item.unitName)} · বর্তমান
+                    স্টক: {item.currentProductStock}
+                  </AppText>
+                </View>
+                <View style={[styles.stepper, { gap: spacing.xs }]}>
+                  <AppIconButton
+                    accessibilityLabel="কমান"
+                    variant="surface"
+                    size={32}
+                    disabled={selectedQty <= 0}
+                    onPress={() => adjustItemQty(item.id, maxByBill, -1)}
+                    icon={
+                      <Minus
+                        size={14}
+                        strokeWidth={1.6}
+                        color={colors.textPrimary}
+                      />
+                    }
+                  />
+                  <AppText variant="body" weight="semibold" style={styles.qtyText}>
+                    {selectedQty}
+                  </AppText>
+                  <AppIconButton
+                    accessibilityLabel="বাড়ান"
+                    variant="surface"
+                    size={32}
+                    disabled={selectedQty >= maxByBill}
+                    onPress={() => adjustItemQty(item.id, maxByBill, 1)}
+                    icon={
+                      <Plus
+                        size={14}
+                        strokeWidth={1.6}
+                        color={colors.textPrimary}
+                      />
+                    }
+                  />
+                </View>
+              </View>
+            </AppCard>
+          );
+        })}
+      </View>
+
+      <AppCard padding="md">
+        <View style={styles.summaryRow}>
+          <AppText variant="secondary" color="secondary">
+            আনুপাতিক রিটার্ন মূল্য
+          </AppText>
+          <CurrencyText
+            paisa={totalReturnCreditPaisa}
+            weight="semibold"
+            color="positive"
+          />
+        </View>
+      </AppCard>
+
+      <Controller
+        control={control}
+        name="cashRefundText"
+        render={({ field }) => (
+          <AppInput
+            label="সাপ্লায়ার থেকে নগদ ফেরত প্রাপ্তি (টাকা)"
+            helperText="সাপ্লায়ার দেনা থাকলে প্রথমে তা সমন্বয় হবে"
+            value={field.value}
+            onChangeText={field.onChange}
+            numericMode={{ allowDecimal: true }}
+            keyboardType="decimal-pad"
+            errorText={errors.cashRefundText?.message}
+          />
+        )}
+      />
+
+      <Controller
+        control={control}
+        name="refundMethod"
+        render={({ field }) => (
+          <PaymentMethodSelector
+            label="প্রাপ্তির মাধ্যম"
+            value={field.value}
+            onChange={field.onChange}
+          />
+        )}
+      />
+
+      <Controller
+        control={control}
+        name="note"
+        render={({ field }) => (
+          <AppInput
+            label="রিটার্নের কারণ"
+            value={field.value}
+            onChangeText={field.onChange}
+            placeholder="যেমন: মেয়াদ কম বা ক্ষতিগ্রস্ত মাল"
+            errorText={errors.note?.message}
+          />
+        )}
+      />
+
+      <AppButton
+        label="ক্রয় রিটার্ন নিশ্চিত করুন"
+        variant="danger"
+        loading={returnMutation.isPending}
+        onPress={handleSubmit(onSubmit)}
+        fullWidth
+      />
+    </View>
+  );
+}
+
+export function PurchaseReturnSheet({
+  visible,
+  purchase,
+  onClose,
+}: PurchaseReturnSheetProps) {
+  return (
+    <AppBottomSheet visible={visible} onClose={onClose} title="ক্রয় রিটার্ন">
+      {visible && purchase ? (
+        <PurchaseReturnBody
+          key={purchase.id}
+          purchase={purchase}
+          onClose={onClose}
+        />
+      ) : null}
+    </AppBottomSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  itemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  qtyText: {
+    minWidth: 24,
+    textAlign: 'center',
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+});

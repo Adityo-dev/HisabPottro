@@ -35,3 +35,4 @@ export * from './data-display/ListItem';
 
 export * from './forms/FormField';
 export * from './forms/FormSection';
+export * from './forms/PaymentMethodSelector';

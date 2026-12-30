@@ -7,7 +7,6 @@ import {
   ReceiptText,
   ShoppingBag,
   Users,
-  Wallet,
 } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -84,21 +83,23 @@ export function DashboardScreen() {
     },
     {
       id: 'purchase',
-      label: 'পণ্য ও স্টক',
+      label: 'ক্রয় হিসাব',
+      icon: (
+        <ShoppingBag size={20} strokeWidth={1.6} color={colors.accentText} />
+      ),
+      onPress: () => router.push(ROUTES.purchases.index),
+    },
+    {
+      id: 'inventory',
+      label: 'স্টক খাতা',
       icon: <Package size={20} strokeWidth={1.6} color={colors.accentText} />,
-      onPress: () => router.push(ROUTES.tabs.products),
+      onPress: () => router.push(ROUTES.inventory.index),
     },
     {
       id: 'parties',
       label: 'বাকি-খাতা',
       icon: <Users size={20} strokeWidth={1.6} color={colors.accentText} />,
       onPress: () => router.push(ROUTES.tabs.parties),
-    },
-    {
-      id: 'more',
-      label: 'খরচ ও আরও',
-      icon: <Wallet size={20} strokeWidth={1.6} color={colors.accentText} />,
-      onPress: () => router.push(ROUTES.tabs.more),
     },
   ] as const;
 

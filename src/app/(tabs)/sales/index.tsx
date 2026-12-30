@@ -1,7 +1,7 @@
 import React from 'react';
 
-import { SalesShellScreen } from '@/features/sales/screens/SalesShellScreen';
+import { SalesScreen } from '@/features/sales/screens/SalesScreen';
 
-export default function SalesRoute() {
-  return <SalesShellScreen />;
+export default function SalesTabScreen() {
+  return <SalesScreen />;
 }

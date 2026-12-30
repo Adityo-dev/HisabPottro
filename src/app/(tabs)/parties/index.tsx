@@ -1,7 +1,7 @@
 import React from 'react';
 
-import { PartiesShellScreen } from '@/features/customers/screens/PartiesShellScreen';
+import { PartiesScreen } from '@/features/customers/screens/PartiesScreen';
 
-export default function PartiesRoute() {
-  return <PartiesShellScreen />;
+export default function PartiesTabScreen() {
+  return <PartiesScreen />;
 }

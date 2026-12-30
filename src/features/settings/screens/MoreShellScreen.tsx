@@ -2,11 +2,13 @@ import { useRouter } from 'expo-router';
 import {
   BarChart3,
   BookOpen,
+  Layers,
   LogOut,
   Mic,
   Printer,
   Settings,
   Shield,
+  ShoppingBag,
   User,
   Wallet,
 } from 'lucide-react-native';
@@ -108,6 +110,22 @@ export function MoreShellScreen() {
       <View style={{ gap: spacing.sm }}>
         <AppSectionHeader title="ব্যবসায়িক মডিউল" />
         <AppCard padding="none">
+          <ListItem
+            title="ইনভেন্টরি ও স্টক"
+            subtitle="বর্তমান স্টক, ভ্যালুয়েশন, সমন্বয় ও ট্রান্সফার"
+            leftIcon={<Layers size={18} strokeWidth={1.5} color={colors.textSecondary} />}
+            showChevron
+            showBottomDivider
+            onPress={() => router.push(ROUTES.inventory.index)}
+          />
+          <ListItem
+            title="ক্রয় ব্যবস্থাপনা"
+            subtitle="সাপ্লায়ার ক্রয়, চালান ইতিহাস ও ক্রয় রিটার্ন"
+            leftIcon={<ShoppingBag size={18} strokeWidth={1.5} color={colors.textSecondary} />}
+            showChevron
+            showBottomDivider
+            onPress={() => router.push(ROUTES.purchases.index)}
+          />
           <ListItem
             title="ক্যাশবুক"
             subtitle="নগদ জমা, খরচ ও অ্যাকাউন্ট ব্যালেন্স"

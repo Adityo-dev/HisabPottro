@@ -1,0 +1,167 @@
+import { ScanBarcode } from 'lucide-react-native';
+import React, { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import {
+  AppBottomSheet,
+  AppButton,
+  AppCard,
+  AppInput,
+  AppText,
+  CurrencyText,
+} from '@/components';
+import { useUiStore } from '@/lib/stores/ui.store';
+import { useAppTheme } from '@/lib/theme';
+import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
+
+import type { PosProductOption } from '../types/sales.types';
+
+export interface BarcodeScanSheetProps {
+  readonly visible: boolean;
+  readonly products: readonly PosProductOption[];
+  readonly onSelectProduct: (product: PosProductOption) => void;
+  readonly onClose: () => void;
+}
+
+export function BarcodeScanSheet({
+  visible,
+  products,
+  onSelectProduct,
+  onClose,
+}: BarcodeScanSheetProps) {
+  const { colors, radius, spacing } = useAppTheme();
+  const showToast = useUiStore((s) => s.showToast);
+  const [codeInput, setCodeInput] = useState('');
+
+  const quickBarcodes = products
+    .filter((p) => Boolean(p.barcode))
+    .slice(0, 5);
+
+  const handleLookup = (rawCode?: string) => {
+    const clean = normalizeDigitsToEnglish((rawCode ?? codeInput).trim()).toLowerCase();
+    if (!clean) {
+      showToast('বারকোড বা SKU লিখুন', 'error');
+      return;
+    }
+    const found = products.find(
+      (p) =>
+        p.barcode?.toLowerCase() === clean || p.sku.toLowerCase() === clean
+    );
+    if (!found) {
+      showToast('এই বারকোডে কোনো পণ্য পাওয়া যায়নি', 'error');
+      return;
+    }
+    onSelectProduct(found);
+    setCodeInput('');
+    onClose();
+  };
+
+  return (
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title="বারকোড স্ক্যান (ডেমো)"
+    >
+      <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+        <View
+          style={[
+            styles.viewfinder,
+            {
+              backgroundColor: colors.heroSurface,
+              borderColor: colors.heroAccent,
+              borderRadius: radius.md,
+              padding: spacing.lg,
+              gap: spacing.xs,
+            },
+          ]}
+        >
+          <ScanBarcode size={32} strokeWidth={1.5} color={colors.heroAccent} />
+          <AppText
+            variant="body"
+            weight="medium"
+            style={{ color: colors.heroText }}
+          >
+            ক্যামেরা বারকোড স্ক্যানার (সিমুলেটেড)
+          </AppText>
+          <AppText
+            variant="caption"
+            align="center"
+            style={{ color: colors.heroTextMuted }}
+          >
+            বারকোড নম্বর লিখুন অথবা নিচের ডেমো তালিকা থেকে একটি স্ক্যান করুন
+          </AppText>
+        </View>
+
+        <View style={[styles.manualRow, { gap: spacing.sm }]}>
+          <AppInput
+            value={codeInput}
+            onChangeText={setCodeInput}
+            placeholder="যেমন: 890100100001"
+            containerStyle={styles.flexInput}
+          />
+          <AppButton label="খুঁজুন" onPress={() => handleLookup()} />
+        </View>
+
+        {quickBarcodes.length > 0 ? (
+          <View style={{ gap: spacing.xs }}>
+            <AppText variant="secondary" color="secondary" weight="medium">
+              দ্রুত ডেমো স্ক্যান
+            </AppText>
+            <View style={{ gap: spacing.xs }}>
+              {quickBarcodes.map((prod) => (
+                <AppCard key={prod.id} padding="sm">
+                  <View style={styles.presetRow}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <AppText variant="secondary" weight="medium">
+                        {prod.name}
+                      </AppText>
+                      <AppText variant="caption" color="muted">
+                        {prod.barcode} ·{' '}
+                        <CurrencyText
+                          paisa={prod.sellingPricePaisa}
+                          variant="caption"
+                          color="secondary"
+                        />
+                      </AppText>
+                    </View>
+                    <AppButton
+                      label="যোগ করুন"
+                      variant="secondary"
+                      size="sm"
+                      onPress={() => {
+                        onSelectProduct(prod);
+                        onClose();
+                      }}
+                    />
+                  </View>
+                </AppCard>
+              ))}
+            </View>
+          </View>
+        ) : null}
+      </View>
+    </AppBottomSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  viewfinder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderStyle: 'dashed',
+  },
+  manualRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+  },
+  flexInput: {
+    flex: 1,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+});

@@ -5,6 +5,7 @@ import {
   CheckSquare,
   FileSpreadsheet,
   FolderTree,
+  Layers,
   Package,
   Plus,
   ScanBarcode,
@@ -260,6 +261,19 @@ export function ProductListScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={[styles.utilityRow, { gap: spacing.sm }]}
         >
+          <AppButton
+            label="স্টক ও ইনভেন্টরি"
+            variant="secondary"
+            size="sm"
+            leftIcon={
+              <Layers
+                size={15}
+                strokeWidth={1.5}
+                color={colors.textSecondary}
+              />
+            }
+            onPress={() => router.push(ROUTES.inventory.index)}
+          />
           <AppButton
             label="ক্যাটাগরি"
             variant="secondary"

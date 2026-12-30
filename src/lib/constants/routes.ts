@@ -24,4 +24,33 @@ export const ROUTES = {
     brands: '/products/brands',
     csv: '/products/csv',
   },
+  inventory: {
+    index: '/inventory/index',
+  },
+  sales: {
+    detail: (id: string) => ({
+      pathname: '/sales/[id]' as const,
+      params: { id },
+    }),
+  },
+  purchases: {
+    index: '/purchases/index',
+    new: '/purchases/new',
+    detail: (id: string) => ({
+      pathname: '/purchases/[id]' as const,
+      params: { id },
+    }),
+  },
+  customers: {
+    detail: (id: string) => ({
+      pathname: '/customers/[id]' as const,
+      params: { id },
+    }),
+  },
+  suppliers: {
+    detail: (id: string) => ({
+      pathname: '/suppliers/[id]' as const,
+      params: { id },
+    }),
+  },
 } as const;
