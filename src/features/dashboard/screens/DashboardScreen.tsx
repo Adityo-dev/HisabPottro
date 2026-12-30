@@ -210,6 +210,8 @@ export function DashboardScreen() {
               datePreset={datePreset}
               onPressSales={() => router.push(ROUTES.tabs.sales)}
               onPressPurchases={() => router.push(ROUTES.purchases.index)}
+              onPressExpenses={() => router.push(ROUTES.expenses.index)}
+              onPressReports={() => router.push(ROUTES.reports.index)}
               onPressProducts={() => router.push(ROUTES.inventory.index)}
               onPressParties={() => router.push(ROUTES.tabs.parties)}
               onPressMore={() => router.push(ROUTES.tabs.more)}
@@ -220,7 +222,7 @@ export function DashboardScreen() {
                 <AppSectionHeader
                   title="গত ৭ দিনের বিক্রি ও খরচ"
                   actionLabel="বিস্তারিত"
-                  onActionPress={() => router.push(ROUTES.tabs.more)}
+                  onActionPress={() => router.push(ROUTES.reports.index)}
                 />
                 <AppBarChart
                   data={summary.chartPoints.map((pt) => ({

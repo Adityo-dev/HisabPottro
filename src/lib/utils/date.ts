@@ -86,6 +86,28 @@ export function formatIsoDateKey(input: string | Date): string {
   return format(date, 'yyyy-MM-dd');
 }
 
+const BENGALI_WEEKDAYS_SHORT = [
+  'রবি',
+  'সোম',
+  'মঙ্গল',
+  'বুধ',
+  'বৃহঃ',
+  'শুক্র',
+  'শনি',
+] as const;
+
+export function getWeekdayShortBn(input: string | Date): string {
+  const date = resolveDate(input);
+  if (!date) return '';
+  return BENGALI_WEEKDAYS_SHORT[date.getDay()] ?? '';
+}
+
+export function getMonthShortBn(input: string | Date): string {
+  const date = resolveDate(input);
+  if (!date) return '';
+  return BENGALI_SHORT_MONTHS[date.getMonth()] ?? '';
+}
+
 export interface DateRangeResult {
   readonly startIso: string;
   readonly endIso: string;

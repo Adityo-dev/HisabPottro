@@ -53,4 +53,16 @@ export const ROUTES = {
       params: { id },
     }),
   },
+  payments: {
+    index: '/payments',
+  },
+  expenses: {
+    index: '/expenses',
+  },
+  cashbook: {
+    index: '/cashbook',
+  },
+  reports: {
+    index: '/reports',
+  },
 } as const;

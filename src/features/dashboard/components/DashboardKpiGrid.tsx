@@ -20,6 +20,8 @@ export interface DashboardKpiGridProps {
   readonly datePreset: DashboardDatePreset;
   readonly onPressSales: () => void;
   readonly onPressPurchases?: () => void;
+  readonly onPressExpenses?: () => void;
+  readonly onPressReports?: () => void;
   readonly onPressProducts: () => void;
   readonly onPressParties: () => void;
   readonly onPressMore: () => void;
@@ -30,6 +32,8 @@ export function DashboardKpiGrid({
   datePreset,
   onPressSales,
   onPressPurchases,
+  onPressExpenses,
+  onPressReports,
   onPressProducts,
   onPressParties,
   onPressMore,
@@ -128,7 +132,7 @@ export function DashboardKpiGrid({
         <View style={styles.blotterRow}>
           <Pressable
             accessibilityRole="button"
-            onPress={onPressMore}
+            onPress={onPressExpenses ?? onPressMore}
             style={({ pressed }) => [
               styles.blotterCell,
               {
@@ -155,7 +159,7 @@ export function DashboardKpiGrid({
 
           <Pressable
             accessibilityRole="button"
-            onPress={onPressMore}
+            onPress={onPressReports ?? onPressMore}
             style={({ pressed }) => [
               styles.blotterCell,
               {

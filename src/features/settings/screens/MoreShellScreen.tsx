@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import {
   BarChart3,
   BookOpen,
+  CreditCard,
   Layers,
   LogOut,
   Mic,
@@ -127,12 +128,20 @@ export function MoreShellScreen() {
             onPress={() => router.push(ROUTES.purchases.index)}
           />
           <ListItem
+            title="পেমেন্ট ও অ্যাকাউন্ট"
+            subtitle="নগদ, বিকাশ, নগদ, রকেট, ব্যাংক ও কার্ড লেনদেন"
+            leftIcon={<CreditCard size={18} strokeWidth={1.5} color={colors.textSecondary} />}
+            showChevron
+            showBottomDivider
+            onPress={() => router.push(ROUTES.payments.index)}
+          />
+          <ListItem
             title="ক্যাশবুক"
             subtitle="নগদ জমা, খরচ ও অ্যাকাউন্ট ব্যালেন্স"
             leftIcon={<BookOpen size={18} strokeWidth={1.5} color={colors.textSecondary} />}
             showChevron
             showBottomDivider
-            onPress={() => handleModulePress('ক্যাশবুক')}
+            onPress={() => router.push(ROUTES.cashbook.index)}
           />
           <ListItem
             title="খরচ ব্যবস্থাপনা"
@@ -140,7 +149,7 @@ export function MoreShellScreen() {
             leftIcon={<Wallet size={18} strokeWidth={1.5} color={colors.textSecondary} />}
             showChevron
             showBottomDivider
-            onPress={() => handleModulePress('খরচ')}
+            onPress={() => router.push(ROUTES.expenses.index)}
           />
           <ListItem
             title="রিপোর্ট ও বিশ্লেষণ"
@@ -148,7 +157,7 @@ export function MoreShellScreen() {
             leftIcon={<BarChart3 size={18} strokeWidth={1.5} color={colors.textSecondary} />}
             showChevron
             showBottomDivider
-            onPress={() => handleModulePress('রিপোর্ট')}
+            onPress={() => router.push(ROUTES.reports.index)}
           />
           <ListItem
             title="রসিদ ও প্রিন্ট"

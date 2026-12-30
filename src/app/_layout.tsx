@@ -42,6 +42,10 @@ function RootNavigator() {
         <Stack.Screen name="purchases" />
         <Stack.Screen name="customers" />
         <Stack.Screen name="suppliers" />
+        <Stack.Screen name="payments" />
+        <Stack.Screen name="expenses" />
+        <Stack.Screen name="cashbook" />
+        <Stack.Screen name="reports" />
       </Stack>
       <AppToastHost />
     </>
