@@ -27,6 +27,7 @@ import {
 } from '@/components';
 import { useActiveSessionQuery } from '@/features/auth/hooks/useAuth';
 import { getWeekdayShortBn } from '@/lib/utils/date';
+import { getUserRoleLabel } from '@/lib/constants/app';
 import { ROUTES } from '@/lib/constants/routes';
 import { useTranslation } from '@/lib/i18n';
 import { useThemeStore } from '@/lib/stores/theme.store';
@@ -45,7 +46,7 @@ import type { RecentTransactionItem } from '../types/dashboard.types';
 export function DashboardScreen() {
   const router = useRouter();
   const { colors, radius, resolvedScheme, spacing } = useAppTheme();
-  const { locale, bi, digits } = useTranslation();
+  const { locale, bi, digits, t } = useTranslation();
   const setThemeMode = useThemeStore((state) => state.setMode);
   const datePreset = useUiStore((state) => state.dashboardDatePreset);
   const setDatePreset = useUiStore((state) => state.setDashboardDatePreset);
@@ -60,9 +61,13 @@ export function DashboardScreen() {
     null
   );
 
-  const contextLabel = sessionQuery.data
-    ? `${sessionQuery.data.shop.name} · ${sessionQuery.data.user.fullName}`
-    : bi('দোকান ও ব্যবসা খাতা', 'Shop & Business Ledger');
+  const headerTitle = sessionQuery.data
+    ? sessionQuery.data.shop.name
+    : t('common.appName');
+
+  const headerSubtitle = sessionQuery.data
+    ? `${sessionQuery.data.user.fullName} · ${getUserRoleLabel(sessionQuery.data.user.role, locale)}`
+    : t('common.tagline');
 
   const toggleTheme = () => {
     const nextMode = resolvedScheme === 'dark' ? 'light' : 'dark';
@@ -130,7 +135,8 @@ export function DashboardScreen() {
       contentContainerStyle={styles.scrollContent}
     >
       <DashboardHero
-        contextLabel={contextLabel}
+        title={headerTitle}
+        subtitle={headerSubtitle}
         totalCashPaisa={summary?.totalCashPaisa ?? 0}
         periodNetProfitPaisa={summary?.periodNetProfitPaisa ?? 0}
         datePreset={datePreset}

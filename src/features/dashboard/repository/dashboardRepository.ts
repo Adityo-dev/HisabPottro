@@ -1,4 +1,4 @@
-import { subDays } from 'date-fns';
+import { startOfDay, subDays } from 'date-fns';
 
 import {
   getPaymentMethodLabel,
@@ -17,6 +17,7 @@ import {
   formatIsoDateKey,
   formatShortDateBn,
   getDateRange,
+  getWeekdayShortBn,
 } from '@/lib/utils/date';
 import { formatQuantity } from '@/lib/utils/number';
 
@@ -36,8 +37,6 @@ export interface DashboardRepository {
     datePreset: DashboardDatePreset
   ): Promise<DashboardSummary>;
 }
-
-const BENGALI_WEEKDAYS = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'] as const;
 
 export const dashboardRepository: DashboardRepository = {
   async getSummary(shopId, datePreset) {
@@ -210,7 +209,7 @@ export const dashboardRepository: DashboardRepository = {
 
     // 7-day sales & expense chart points
     const now = new Date();
-    const chartWindowStart = subDays(now, 6).toISOString();
+    const chartWindowStart = startOfDay(subDays(now, 6)).toISOString();
     const recentSalesRows = await db.getAllAsync<{
       sold_at: string;
       grand_total_paisa: number;
@@ -243,7 +242,7 @@ export const dashboardRepository: DashboardRepository = {
     for (let offset = 6; offset >= 0; offset -= 1) {
       const day = subDays(now, offset);
       const key = formatIsoDateKey(day);
-      const label = offset === 0 ? 'আজ' : (BENGALI_WEEKDAYS[day.getDay()] ?? '');
+      const label = offset === 0 ? biText('আজ', 'Today') : getWeekdayShortBn(day);
       chartPoints.push({
         dateKey: key,
         label,

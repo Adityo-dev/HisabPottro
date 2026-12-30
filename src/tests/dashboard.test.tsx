@@ -4,9 +4,11 @@ import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppBarChart } from '@/components';
+import { authRepository } from '@/features/auth/repository/authRepository';
 import { dashboardRepository } from '@/features/dashboard/repository/dashboardRepository';
 import { DashboardScreen } from '@/features/dashboard/screens/DashboardScreen';
 import type { DashboardSummary } from '@/features/dashboard/types/dashboard.types';
+import { useSessionStore } from '@/lib/stores/session.store';
 import { AppThemeProvider } from '@/lib/theme';
 
 jest.mock('expo-router', () => ({
@@ -104,6 +106,7 @@ async function renderWithProviders(ui: React.ReactElement) {
 
 describe('DashboardScreen and AppBarChart', () => {
   afterEach(() => {
+    useSessionStore.getState().clearSession();
     jest.restoreAllMocks();
   });
 
@@ -131,9 +134,8 @@ describe('DashboardScreen and AppBarChart', () => {
       .spyOn(dashboardRepository, 'getSummary')
       .mockResolvedValue(MOCK_SUMMARY);
 
-    const { findByText, getByRole, getByText, client } = await renderWithProviders(
-      <DashboardScreen />
-    );
+    const { findByText, getByRole, getByText, unmount, client } =
+      await renderWithProviders(<DashboardScreen />);
 
     expect(await findByText('বিক্রি · মোঃ সাইফুল ইসলাম')).toBeTruthy();
     expect(getByText('হিসাবপত্তর')).toBeTruthy();
@@ -150,6 +152,48 @@ describe('DashboardScreen and AppBarChart', () => {
     await fireEvent.press(getByText('বিক্রি · মোঃ সাইফুল ইসলাম'));
     expect(getByText('বিক্রয় চালান')).toBeTruthy();
 
+    await unmount();
+    client.clear();
+  });
+
+  it('shows shop name and owner role cleanly in header without extra badges', async () => {
+    jest
+      .spyOn(dashboardRepository, 'getSummary')
+      .mockResolvedValue(MOCK_SUMMARY);
+    jest.spyOn(authRepository, 'getSessionDetails').mockResolvedValue({
+      shop: {
+        id: 'shop-1',
+        name: 'মা-বাবা এন্টারপ্রাইজ',
+        businessType: 'মুদি ও সাধারণ ব্যবসা',
+        phone: '01711112233',
+        address: 'ঢাকা',
+        currencyCode: 'BDT',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        deletedAt: null,
+      },
+      user: {
+        id: 'user-1',
+        shopId: 'shop-1',
+        fullName: 'মোঃ করিম উদ্দিন',
+        phone: '01711112233',
+        role: 'owner',
+        isActive: true,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        deletedAt: null,
+      },
+    });
+    useSessionStore.getState().setSession('user-1', 'shop-1');
+
+    const { findByText, getByText, queryByText, unmount, client } =
+      await renderWithProviders(<DashboardScreen />);
+
+    expect(await findByText('মা-বাবা এন্টারপ্রাইজ')).toBeTruthy();
+    expect(getByText('মোঃ করিম উদ্দিন · মালিক')).toBeTruthy();
+    expect(queryByText('লাইভ খাতা')).toBeNull();
+
+    await unmount();
     client.clear();
   });
 });

@@ -24,7 +24,8 @@ import type { DashboardDatePreset } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 
 export interface DashboardHeroProps {
-  readonly contextLabel: string;
+  readonly title: string;
+  readonly subtitle: string;
   readonly totalCashPaisa: number;
   readonly periodNetProfitPaisa?: number;
   readonly datePreset: DashboardDatePreset;
@@ -38,7 +39,8 @@ export interface DashboardHeroProps {
 }
 
 export function DashboardHero({
-  contextLabel,
+  title,
+  subtitle,
   totalCashPaisa,
   periodNetProfitPaisa = 0,
   datePreset,
@@ -51,7 +53,7 @@ export function DashboardHero({
   onCollectDue,
 }: DashboardHeroProps) {
   const { colors, radius, resolvedScheme, spacing } = useAppTheme();
-  const { bi, t } = useTranslation();
+  const { bi } = useTranslation();
   const [hideBalance, setHideBalance] = useState(true);
 
   const dateScopes: readonly { id: DashboardDatePreset; label: string }[] = [
@@ -76,67 +78,23 @@ export function DashboardHero({
       ]}
     >
       <View style={styles.topRow}>
-        <View style={[styles.brandCluster, { gap: spacing.sm }]}>
-          <View
-            style={[
-              styles.shopAvatar,
-              {
-                backgroundColor: colors.heroSurface,
-                borderColor: colors.heroBorder,
-                borderRadius: radius.sm,
-                borderCurve: 'continuous',
-              },
-            ]}
-          >
-            <HisabPottroMark size={34} variant="forest" />
-          </View>
+        <View style={[styles.brandCluster, { gap: spacing.md }]}>
+          <HisabPottroMark size={40} variant="hero" />
           <View style={styles.brandText}>
-            <View style={[styles.titleLine, { gap: spacing.xs }]}>
-              <AppText
-                variant="subhead"
-                weight="semibold"
-                numberOfLines={1}
-                style={{ color: colors.heroText }}
-              >
-                {t('common.appName')}
-              </AppText>
-              <View
-                style={[
-                  styles.liveTag,
-                  {
-                    backgroundColor: colors.heroSurface,
-                    borderColor: colors.heroBorder,
-                    borderRadius: radius.xs,
-                    borderCurve: 'continuous',
-                    paddingHorizontal: spacing.xs,
-                    paddingVertical: spacing.xxs,
-                    gap: spacing.xs,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.liveDot,
-                    {
-                      backgroundColor: colors.heroAccent,
-                      borderRadius: radius.xs,
-                    },
-                  ]}
-                />
-                <AppText
-                  variant="micro"
-                  style={{ color: colors.heroTextMuted }}
-                >
-                  {bi('লাইভ খাতা', 'Live Ledger')}
-                </AppText>
-              </View>
-            </View>
+            <AppText
+              variant="subhead"
+              weight="semibold"
+              numberOfLines={1}
+              style={{ color: colors.heroText }}
+            >
+              {title}
+            </AppText>
             <AppText
               variant="caption"
               numberOfLines={1}
               style={{ color: colors.heroTextMuted }}
             >
-              {contextLabel}
+              {subtitle}
             </AppText>
           </View>
         </View>
@@ -208,18 +166,7 @@ export function DashboardHero({
             />
           </Pressable>
 
-          <View
-            style={[
-              styles.profitChip,
-              {
-                borderColor: colors.heroBorder,
-                borderRadius: radius.xs,
-                borderCurve: 'continuous',
-                paddingHorizontal: spacing.xs,
-                paddingVertical: spacing.xxs,
-              },
-            ]}
-          >
+          <View style={styles.profitMeta}>
             <AppText variant="caption" style={{ color: colors.heroTextMuted }}>
               {bi('নিট লাভ: ', 'Net Profit: ')}
             </AppText>
@@ -343,27 +290,7 @@ const styles = StyleSheet.create({
   },
   brandText: {
     flex: 1,
-    gap: 1,
-  },
-  titleLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  liveTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  liveDot: {
-    width: 5,
-    height: 5,
-  },
-  shopAvatar: {
-    width: 40,
-    height: 40,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 2,
   },
   topActions: {
     flexDirection: 'row',
@@ -393,10 +320,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  profitChip: {
+  profitMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
   },
   balanceRow: {
     flexDirection: 'row',

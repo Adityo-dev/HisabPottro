@@ -1,4 +1,4 @@
-import { subDays, subHours } from 'date-fns';
+import { addMinutes, startOfDay, subDays } from 'date-fns';
 
 import type { PaymentMethodCode } from '@/lib/constants/app';
 import type {
@@ -591,42 +591,72 @@ export function buildShopSeedDataset(
     }
   });
 
-  // Build 18 realistic sales across today, this week, and this month
+  const todayStart = startOfDay(referenceDate);
+
+  const calendarSlotIso = (
+    daysAgo: number,
+    hour: number,
+    minute = 0
+  ): string => {
+    if (daysAgo === 0) {
+      const target = addMinutes(todayStart, hour * 60 + minute);
+      if (target.getTime() <= referenceDate.getTime()) {
+        return target.toISOString();
+      }
+      const elapsedMinutes = Math.max(
+        6,
+        Math.floor((referenceDate.getTime() - todayStart.getTime()) / 60_000)
+      );
+      const fraction = Math.min(0.92, Math.max(0.15, (hour - 8) / 12));
+      const clampedMinutes = Math.max(
+        1,
+        Math.min(elapsedMinutes - 1, Math.round(elapsedMinutes * fraction))
+      );
+      return addMinutes(todayStart, clampedMinutes).toISOString();
+    }
+    return addMinutes(
+      subDays(todayStart, daysAgo),
+      hour * 60 + minute
+    ).toISOString();
+  };
+
+  // Build 18 realistic sales across today, every day of the past 7 days, and earlier this month
   const saleBlueprints: {
     readonly shopId: string;
     readonly customerIdx: number | null;
     readonly soldBy: string;
-    readonly hoursAgo: number;
+    readonly daysAgo: number;
+    readonly hour: number;
     readonly discountPaisa: number;
     readonly paidRatio: number;
     readonly method: PaymentMethodCode;
     readonly lines: readonly { readonly productIdx: number; readonly qty: number; readonly usePack?: boolean }[];
   }[] = [
-      { shopId: shop1.id, customerIdx: 0, soldBy: owner.id, hoursAgo: 1, discountPaisa: 500, paidRatio: 1, method: 'cash', lines: [{ productIdx: 0, qty: 2 }, { productIdx: 3, qty: 1 }, { productIdx: 4, qty: 2 }] },
-      { shopId: shop1.id, customerIdx: 2, soldBy: manager.id, hoursAgo: 2, discountPaisa: 0, paidRatio: 1, method: 'bkash', lines: [{ productIdx: 9, qty: 3 }, { productIdx: 12, qty: 1 }, { productIdx: 13, qty: 1 }] },
-      { shopId: shop1.id, customerIdx: 1, soldBy: owner.id, hoursAgo: 4, discountPaisa: 2000, paidRatio: 0.6, method: 'cash', lines: [{ productIdx: 0, qty: 4 }, { productIdx: 2, qty: 5 }, { productIdx: 8, qty: 6 }] },
-      { shopId: shop1.id, customerIdx: null, soldBy: manager.id, hoursAgo: 6, discountPaisa: 0, paidRatio: 1, method: 'nagad', lines: [{ productIdx: 19, qty: 4 }, { productIdx: 21, qty: 1 }] },
-      { shopId: shop1.id, customerIdx: 3, soldBy: owner.id, hoursAgo: 8, discountPaisa: 1000, paidRatio: 0, method: 'cash', lines: [{ productIdx: 17, qty: 1 }, { productIdx: 20, qty: 1 }] },
-      { shopId: shop1.id, customerIdx: 4, soldBy: manager.id, hoursAgo: 26, discountPaisa: 0, paidRatio: 1, method: 'bkash', lines: [{ productIdx: 14, qty: 2 }, { productIdx: 15, qty: 1 }, { productIdx: 24, qty: 3 }] },
-      { shopId: shop1.id, customerIdx: 5, soldBy: owner.id, hoursAgo: 30, discountPaisa: 500, paidRatio: 0.5, method: 'cash', lines: [{ productIdx: 1, qty: 3 }, { productIdx: 5, qty: 4 }, { productIdx: 10, qty: 2 }] },
-      { shopId: shop1.id, customerIdx: null, soldBy: manager.id, hoursAgo: 48, discountPaisa: 0, paidRatio: 1, method: 'cash', lines: [{ productIdx: 25, qty: 5 }, { productIdx: 26, qty: 10 }] },
-      { shopId: shop1.id, customerIdx: 6, soldBy: owner.id, hoursAgo: 72, discountPaisa: 1500, paidRatio: 1, method: 'card', lines: [{ productIdx: 18, qty: 1 }, { productIdx: 22, qty: 2 }] },
-      { shopId: shop1.id, customerIdx: 7, soldBy: manager.id, hoursAgo: 96, discountPaisa: 0, paidRatio: 0.4, method: 'cash', lines: [{ productIdx: 23, qty: 3 }, { productIdx: 19, qty: 2 }] },
-      { shopId: shop1.id, customerIdx: 8, soldBy: owner.id, hoursAgo: 120, discountPaisa: 0, paidRatio: 1, method: 'rocket', lines: [{ productIdx: 7, qty: 2 }, { productIdx: 6, qty: 3 }] },
-      { shopId: shop1.id, customerIdx: 9, soldBy: manager.id, hoursAgo: 150, discountPaisa: 500, paidRatio: 1, method: 'cash', lines: [{ productIdx: 11, qty: 2 }, { productIdx: 9, qty: 4 }] },
-      { shopId: shop1.id, customerIdx: 0, soldBy: owner.id, hoursAgo: 210, discountPaisa: 1000, paidRatio: 0.7, method: 'cash', lines: [{ productIdx: 0, qty: 3 }, { productIdx: 3, qty: 2 }] },
-      { shopId: shop1.id, customerIdx: 1, soldBy: owner.id, hoursAgo: 260, discountPaisa: 2500, paidRatio: 1, method: 'bank', lines: [{ productIdx: 8, qty: 5 }, { productIdx: 4, qty: 8 }] },
-      { shopId: shop1.id, customerIdx: null, soldBy: manager.id, hoursAgo: 310, discountPaisa: 0, paidRatio: 1, method: 'cash', lines: [{ productIdx: 2, qty: 3 }, { productIdx: 10, qty: 2 }] },
-      { shopId: shop1.id, customerIdx: 4, soldBy: owner.id, hoursAgo: 360, discountPaisa: 0, paidRatio: 1, method: 'bkash', lines: [{ productIdx: 13, qty: 2 }, { productIdx: 15, qty: 2 }] },
-      { shopId: shop2.id, customerIdx: 10, soldBy: cashier.id, hoursAgo: 3, discountPaisa: 0, paidRatio: 1, method: 'cash', lines: [{ productIdx: 27, qty: 2 }] },
-      { shopId: shop2.id, customerIdx: 11, soldBy: cashier.id, hoursAgo: 28, discountPaisa: 500, paidRatio: 0.5, method: 'bkash', lines: [{ productIdx: 27, qty: 3 }] },
+      { shopId: shop1.id, customerIdx: 0, soldBy: owner.id, daysAgo: 0, hour: 10, discountPaisa: 500, paidRatio: 1, method: 'cash', lines: [{ productIdx: 0, qty: 2 }, { productIdx: 3, qty: 1 }, { productIdx: 4, qty: 2 }] },
+      { shopId: shop1.id, customerIdx: 2, soldBy: manager.id, daysAgo: 0, hour: 13, discountPaisa: 0, paidRatio: 1, method: 'bkash', lines: [{ productIdx: 9, qty: 3 }, { productIdx: 12, qty: 1 }, { productIdx: 13, qty: 1 }] },
+      { shopId: shop1.id, customerIdx: 1, soldBy: owner.id, daysAgo: 0, hour: 16, discountPaisa: 2000, paidRatio: 0.6, method: 'cash', lines: [{ productIdx: 0, qty: 4 }, { productIdx: 2, qty: 5 }, { productIdx: 8, qty: 6 }] },
+      { shopId: shop1.id, customerIdx: null, soldBy: manager.id, daysAgo: 1, hour: 11, discountPaisa: 0, paidRatio: 1, method: 'nagad', lines: [{ productIdx: 19, qty: 4 }, { productIdx: 21, qty: 1 }] },
+      { shopId: shop1.id, customerIdx: 3, soldBy: owner.id, daysAgo: 1, hour: 17, discountPaisa: 1000, paidRatio: 0, method: 'cash', lines: [{ productIdx: 17, qty: 1 }, { productIdx: 20, qty: 1 }] },
+      { shopId: shop1.id, customerIdx: 4, soldBy: manager.id, daysAgo: 2, hour: 12, discountPaisa: 0, paidRatio: 1, method: 'bkash', lines: [{ productIdx: 14, qty: 2 }, { productIdx: 15, qty: 1 }, { productIdx: 24, qty: 3 }] },
+      { shopId: shop1.id, customerIdx: 5, soldBy: owner.id, daysAgo: 2, hour: 18, discountPaisa: 500, paidRatio: 0.5, method: 'cash', lines: [{ productIdx: 1, qty: 3 }, { productIdx: 5, qty: 4 }, { productIdx: 10, qty: 2 }] },
+      { shopId: shop1.id, customerIdx: null, soldBy: manager.id, daysAgo: 3, hour: 14, discountPaisa: 0, paidRatio: 1, method: 'cash', lines: [{ productIdx: 25, qty: 5 }, { productIdx: 26, qty: 10 }] },
+      { shopId: shop1.id, customerIdx: 6, soldBy: owner.id, daysAgo: 3, hour: 18, discountPaisa: 1500, paidRatio: 1, method: 'card', lines: [{ productIdx: 18, qty: 1 }, { productIdx: 22, qty: 2 }] },
+      { shopId: shop1.id, customerIdx: 7, soldBy: manager.id, daysAgo: 4, hour: 12, discountPaisa: 0, paidRatio: 0.4, method: 'cash', lines: [{ productIdx: 23, qty: 3 }, { productIdx: 19, qty: 2 }] },
+      { shopId: shop1.id, customerIdx: 8, soldBy: owner.id, daysAgo: 5, hour: 15, discountPaisa: 0, paidRatio: 1, method: 'rocket', lines: [{ productIdx: 7, qty: 2 }, { productIdx: 6, qty: 3 }] },
+      { shopId: shop1.id, customerIdx: 9, soldBy: manager.id, daysAgo: 6, hour: 16, discountPaisa: 500, paidRatio: 1, method: 'cash', lines: [{ productIdx: 11, qty: 2 }, { productIdx: 9, qty: 4 }] },
+      { shopId: shop1.id, customerIdx: 0, soldBy: owner.id, daysAgo: 8, hour: 11, discountPaisa: 1000, paidRatio: 0.7, method: 'cash', lines: [{ productIdx: 0, qty: 3 }, { productIdx: 3, qty: 2 }] },
+      { shopId: shop1.id, customerIdx: 1, soldBy: owner.id, daysAgo: 11, hour: 14, discountPaisa: 2500, paidRatio: 1, method: 'bank', lines: [{ productIdx: 8, qty: 5 }, { productIdx: 4, qty: 8 }] },
+      { shopId: shop1.id, customerIdx: null, soldBy: manager.id, daysAgo: 13, hour: 17, discountPaisa: 0, paidRatio: 1, method: 'cash', lines: [{ productIdx: 2, qty: 3 }, { productIdx: 10, qty: 2 }] },
+      { shopId: shop1.id, customerIdx: 4, soldBy: owner.id, daysAgo: 16, hour: 15, discountPaisa: 0, paidRatio: 1, method: 'bkash', lines: [{ productIdx: 13, qty: 2 }, { productIdx: 15, qty: 2 }] },
+      { shopId: shop2.id, customerIdx: 10, soldBy: cashier.id, daysAgo: 0, hour: 12, discountPaisa: 0, paidRatio: 1, method: 'cash', lines: [{ productIdx: 27, qty: 2 }] },
+      { shopId: shop2.id, customerIdx: 11, soldBy: cashier.id, daysAgo: 1, hour: 16, discountPaisa: 500, paidRatio: 0.5, method: 'bkash', lines: [{ productIdx: 27, qty: 3 }] },
     ];
 
   let saleItemSeq = 1;
 
   saleBlueprints.forEach((bp, idx) => {
     const saleId = makeUuid('85000000-0000-4000-8000', idx + 1);
-    const soldAt = subHours(referenceDate, bp.hoursAgo).toISOString();
+    const soldAt = calendarSlotIso(bp.daysAgo, bp.hour, 15);
     const customer = bp.customerIdx !== null ? customers[bp.customerIdx]! : null;
     const invoiceNo = `INV-${String(idx + 1).padStart(4, '0')}`;
 
@@ -785,7 +815,7 @@ export function buildShopSeedDataset(
   });
 
   // Add 1 realistic due collection from customer 1 & 1 supplier payment to supplier 1
-  const dueCollectionDate = subHours(referenceDate, 5).toISOString();
+  const dueCollectionDate = calendarSlotIso(0, 14, 30);
   const dueCollectId = makeUuid('a1000000-0000-4000-8000', paySeq++);
   const dueCollectAmount = 50000;
   payments.push({
@@ -847,28 +877,29 @@ export function buildShopSeedDataset(
     readonly title: string;
     readonly amountPaisa: number;
     readonly method: PaymentMethodCode;
-    readonly hoursAgo: number;
+    readonly daysAgo: number;
+    readonly hour: number;
     readonly recordedBy: string;
   }[] = [
-      { shopId: shop1.id, categoryId: ec(5), title: 'সকালের চা-নাস্তা ও পানি', amountPaisa: 18000, method: 'cash', hoursAgo: 3, recordedBy: manager.id },
-      { shopId: shop1.id, categoryId: ec(4), title: 'মালামাল ভ্যান ভাড়া', amountPaisa: 45000, method: 'cash', hoursAgo: 5, recordedBy: owner.id },
-      { shopId: shop1.id, categoryId: ec(5), title: 'পলিথিন ও প্যাকেজিং ব্যাগ', amountPaisa: 32000, method: 'cash', hoursAgo: 32, recordedBy: manager.id },
-      { shopId: shop1.id, categoryId: ec(4), title: 'রিকশা ও কুলি খরচ', amountPaisa: 25000, method: 'cash', hoursAgo: 60, recordedBy: manager.id },
-      { shopId: shop1.id, categoryId: ec(2), title: 'দোকানের বিদ্যুৎ বিল', amountPaisa: 385000, method: 'bkash', hoursAgo: 100, recordedBy: owner.id },
-      { shopId: shop1.id, categoryId: ec(2), title: 'ইন্টারনেট ও মোবাইল রিচার্জ', amountPaisa: 120000, method: 'nagad', hoursAgo: 140, recordedBy: manager.id },
-      { shopId: shop1.id, categoryId: ec(3), title: 'ম্যানেজার অগ্রিম বেতন', amountPaisa: 800000, method: 'cash', hoursAgo: 220, recordedBy: owner.id },
-      { shopId: shop1.id, categoryId: ec(1), title: 'ডিসেম্বর মাসের দোকান ভাড়া', amountPaisa: 1800000, method: 'bank', hoursAgo: 340, recordedBy: owner.id },
-      { shopId: shop1.id, categoryId: ec(5), title: 'কাস্টমার আপ্যায়ন খরচ', amountPaisa: 22000, method: 'cash', hoursAgo: 190, recordedBy: owner.id },
-      { shopId: shop1.id, categoryId: ec(4), title: 'ট্রাক লোডিং-আনলোডিং', amountPaisa: 65000, method: 'cash', hoursAgo: 280, recordedBy: owner.id },
-      { shopId: shop1.id, categoryId: ec(5), title: 'রসিদ প্রিন্টার থার্মাল পেপার রোল', amountPaisa: 40000, method: 'cash', hoursAgo: 110, recordedBy: manager.id },
-      { shopId: shop1.id, categoryId: ec(3), title: 'হেল্পার সাপ্তাহিক মজুরি', amountPaisa: 250000, method: 'cash', hoursAgo: 165, recordedBy: owner.id },
-      { shopId: shop2.id, categoryId: ec(6), title: 'শোরুম পরিষ্কার ও ডেকোরেশন', amountPaisa: 35000, method: 'cash', hoursAgo: 7, recordedBy: cashier.id },
-      { shopId: shop2.id, categoryId: ec(6), title: 'প্যাকেজিং ব্যাগ ও রিবন', amountPaisa: 28000, method: 'bkash', hoursAgo: 55, recordedBy: cashier.id },
+      { shopId: shop1.id, categoryId: ec(5), title: 'সকালের চা-নাস্তা ও পানি', amountPaisa: 18000, method: 'cash', daysAgo: 0, hour: 11, recordedBy: manager.id },
+      { shopId: shop1.id, categoryId: ec(4), title: 'মালামাল ভ্যান ভাড়া', amountPaisa: 45000, method: 'cash', daysAgo: 1, hour: 15, recordedBy: owner.id },
+      { shopId: shop1.id, categoryId: ec(5), title: 'পলিথিন ও প্যাকেজিং ব্যাগ', amountPaisa: 32000, method: 'cash', daysAgo: 2, hour: 13, recordedBy: manager.id },
+      { shopId: shop1.id, categoryId: ec(4), title: 'রিকশা ও কুলি খরচ', amountPaisa: 25000, method: 'cash', daysAgo: 3, hour: 16, recordedBy: manager.id },
+      { shopId: shop1.id, categoryId: ec(2), title: 'দোকানের বিদ্যুৎ বিল', amountPaisa: 385000, method: 'bkash', daysAgo: 4, hour: 11, recordedBy: owner.id },
+      { shopId: shop1.id, categoryId: ec(2), title: 'ইন্টারনেট ও মোবাইল রিচার্জ', amountPaisa: 120000, method: 'nagad', daysAgo: 5, hour: 14, recordedBy: manager.id },
+      { shopId: shop1.id, categoryId: ec(5), title: 'রসিদ প্রিন্টার থার্মাল পেপার রোল', amountPaisa: 40000, method: 'cash', daysAgo: 6, hour: 12, recordedBy: manager.id },
+      { shopId: shop1.id, categoryId: ec(5), title: 'কাস্টমার আপ্যায়ন খরচ', amountPaisa: 22000, method: 'cash', daysAgo: 8, hour: 15, recordedBy: owner.id },
+      { shopId: shop1.id, categoryId: ec(3), title: 'হেল্পার সাপ্তাহিক মজুরি', amountPaisa: 250000, method: 'cash', daysAgo: 9, hour: 18, recordedBy: owner.id },
+      { shopId: shop1.id, categoryId: ec(3), title: 'ম্যানেজার অগ্রিম বেতন', amountPaisa: 800000, method: 'cash', daysAgo: 11, hour: 12, recordedBy: owner.id },
+      { shopId: shop1.id, categoryId: ec(4), title: 'ট্রাক লোডিং-আনলোডিং', amountPaisa: 65000, method: 'cash', daysAgo: 13, hour: 16, recordedBy: owner.id },
+      { shopId: shop1.id, categoryId: ec(1), title: 'ডিসেম্বর মাসের দোকান ভাড়া', amountPaisa: 1800000, method: 'bank', daysAgo: 16, hour: 11, recordedBy: owner.id },
+      { shopId: shop2.id, categoryId: ec(6), title: 'শোরুম পরিষ্কার ও ডেকোরেশন', amountPaisa: 35000, method: 'cash', daysAgo: 0, hour: 11, recordedBy: cashier.id },
+      { shopId: shop2.id, categoryId: ec(6), title: 'প্যাকেজিং ব্যাগ ও রিবন', amountPaisa: 28000, method: 'bkash', daysAgo: 2, hour: 15, recordedBy: cashier.id },
     ];
 
   const expenses: SeedExpense[] = expenseSeeds.map((item, idx) => {
     const expenseId = makeUuid('e0000000-0000-4000-8000', idx + 1);
-    const spentAt = subHours(referenceDate, item.hoursAgo).toISOString();
+    const spentAt = calendarSlotIso(item.daysAgo, item.hour, 30);
 
     cashbookEntries.push({
       id: makeUuid('c1000000-0000-4000-8000', cbSeq++),

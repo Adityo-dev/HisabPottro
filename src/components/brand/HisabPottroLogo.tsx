@@ -8,7 +8,7 @@ import { useAppTheme } from '@/lib/theme';
 
 export interface HisabPottroMarkProps {
   readonly size?: number;
-  readonly variant?: 'forest' | 'light' | 'monochrome';
+  readonly variant?: 'forest' | 'hero' | 'light' | 'monochrome';
 }
 
 export function HisabPottroMark({
@@ -18,11 +18,15 @@ export function HisabPottroMark({
   const { colors } = useAppTheme();
 
   const tileFill =
-    variant === 'light'
-      ? colors.surface
-      : variant === 'monochrome'
-        ? colors.textPrimary
-        : colors.heroBg;
+    variant === 'hero'
+      ? colors.heroSurface
+      : variant === 'light'
+        ? colors.surface
+        : variant === 'monochrome'
+          ? colors.textPrimary
+          : colors.heroBg;
+
+  const tileStroke = variant === 'hero' ? colors.heroBorder : 'none';
 
   const spineFill =
     variant === 'monochrome' ? colors.background : colors.heroAccent;
@@ -43,7 +47,16 @@ export function HisabPottroMark({
 
   return (
     <Svg width={size} height={size} viewBox="0 0 48 48" accessibilityLabel="হিসাবপত্তর লোগো">
-      <Rect x={0} y={0} width={48} height={48} rx={10} fill={tileFill} />
+      <Rect
+        x={0.5}
+        y={0.5}
+        width={47}
+        height={47}
+        rx={10}
+        fill={tileFill}
+        stroke={tileStroke}
+        strokeWidth={variant === 'hero' ? 1 : 0}
+      />
       <Rect x={11} y={10} width={5} height={28} rx={2} fill={spineFill} />
       <Rect x={18} y={10} width={19} height={28} rx={2.5} fill={pageFill} />
       <Rect x={21.5} y={16} width={12} height={2.5} rx={1.25} fill={inkFill} />

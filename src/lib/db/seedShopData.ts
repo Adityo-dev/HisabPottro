@@ -1,21 +1,109 @@
+import { startOfDay, subDays } from 'date-fns';
+
 import { SEED_SHOPS, SEED_USERS } from '@/data/authSeed';
 import { buildShopSeedDataset } from '@/data/shopSeed';
 import { getDatabase } from '@/lib/db/sqlite';
+import { formatIsoDateKey } from '@/lib/utils/date';
 
 let seedPromise: Promise<void> | null = null;
+
+async function reanchorStaleDemoTimeline(
+  db: Awaited<ReturnType<typeof getDatabase>>,
+  now: Date
+): Promise<void> {
+  const todayStartIso = startOfDay(now).toISOString();
+  const weekStartIso = startOfDay(subDays(now, 6)).toISOString();
+
+  const seededWeekSales = await db.getAllAsync<{ sold_at: string }>(
+    `SELECT sold_at
+     FROM sales
+     WHERE id LIKE '85000000-0000-4000-8000-%' AND deleted_at IS NULL
+       AND sold_at >= ?`,
+    [weekStartIso]
+  );
+
+  const distinctLocalDays = new Set<string>();
+  let latestSaleIso = '';
+  for (const row of seededWeekSales) {
+    if (row.sold_at > latestSaleIso) {
+      latestSaleIso = row.sold_at;
+    }
+    const dayKey = formatIsoDateKey(row.sold_at);
+    if (dayKey) {
+      distinctLocalDays.add(dayKey);
+    }
+  }
+
+  const needsReanchor =
+    seededWeekSales.length === 0 ||
+    latestSaleIso < todayStartIso ||
+    distinctLocalDays.size < 7;
+
+  if (!needsReanchor) {
+    return;
+  }
+
+  const fresh = buildShopSeedDataset(now);
+  await db.withTransactionAsync(async () => {
+    for (const pur of fresh.purchases) {
+      await db.runAsync(
+        `UPDATE purchases SET purchased_at = ?, created_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
+        [pur.purchasedAt, pur.purchasedAt, pur.purchasedAt, pur.id]
+      );
+    }
+    for (const sale of fresh.sales) {
+      await db.runAsync(
+        `UPDATE sales SET sold_at = ?, created_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
+        [sale.soldAt, sale.soldAt, sale.soldAt, sale.id]
+      );
+    }
+    for (const exp of fresh.expenses) {
+      await db.runAsync(
+        `UPDATE expenses SET spent_at = ?, created_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
+        [exp.spentAt, exp.spentAt, exp.spentAt, exp.id]
+      );
+    }
+    for (const pay of fresh.payments) {
+      await db.runAsync(
+        `UPDATE payments SET paid_at = ?, created_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
+        [pay.paidAt, pay.paidAt, pay.paidAt, pay.id]
+      );
+    }
+    for (const led of fresh.ledgerEntries) {
+      await db.runAsync(
+        `UPDATE ledger_entries SET entry_date = ?, created_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
+        [led.entryDate, led.entryDate, led.entryDate, led.id]
+      );
+    }
+    for (const cb of fresh.cashbookEntries) {
+      await db.runAsync(
+        `UPDATE cashbook_entries SET entry_at = ?, created_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
+        [cb.entryAt, cb.entryAt, cb.entryAt, cb.id]
+      );
+    }
+    for (const mv of fresh.stockMovements) {
+      await db.runAsync(
+        `UPDATE stock_movements SET created_at = ? WHERE id = ? AND deleted_at IS NULL`,
+        [mv.createdAt, mv.id]
+      );
+    }
+  });
+}
 
 export async function ensureShopDataSeeded(): Promise<void> {
   if (!seedPromise) {
     seedPromise = (async () => {
       const db = await getDatabase();
+      const now = new Date();
       const existingProducts = await db.getFirstAsync<{ count: number }>(
         'SELECT COUNT(*) as count FROM products'
       );
       if ((existingProducts?.count ?? 0) > 0) {
+        await reanchorStaleDemoTimeline(db, now);
         return;
       }
 
-      const data = buildShopSeedDataset(new Date());
+      const data = buildShopSeedDataset(now);
       const ts = data.timestamp;
 
       await db.withTransactionAsync(async () => {

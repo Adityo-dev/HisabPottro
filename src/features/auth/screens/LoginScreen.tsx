@@ -39,7 +39,7 @@ type LoginMethod = 'password' | 'pin';
 
 export function LoginScreen() {
   const router = useRouter();
-  const { colors, radius, resolvedScheme, spacing } = useAppTheme();
+  const { colors, resolvedScheme, spacing } = useAppTheme();
   const { bi, t } = useTranslation();
   const setThemeMode = useThemeStore((state) => state.setMode);
   const showToast = useUiStore((state) => state.showToast);
@@ -149,19 +149,8 @@ export function LoginScreen() {
         >
           <View style={styles.heroInner}>
             <View style={styles.topRow}>
-              <View style={[styles.brandCluster, { gap: spacing.sm }]}>
-                <View
-                  style={[
-                    styles.brandMarkBox,
-                    {
-                      backgroundColor: colors.heroSurface,
-                      borderColor: colors.heroBorder,
-                      borderRadius: radius.sm,
-                    },
-                  ]}
-                >
-                  <HisabPottroMark size={30} variant="forest" />
-                </View>
+              <View style={[styles.brandCluster, { gap: spacing.md }]}>
+                <HisabPottroMark size={38} variant="hero" />
                 <View>
                   <AppText
                     variant="subhead"
@@ -398,13 +387,6 @@ const styles = StyleSheet.create({
   brandCluster: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  brandMarkBox: {
-    width: 38,
-    height: 38,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   heroHeadlineWrap: {
     alignItems: 'center',

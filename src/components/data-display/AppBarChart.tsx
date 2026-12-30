@@ -138,7 +138,7 @@ export function AppBarChart({
                     height={primaryHeight}
                     rx={1}
                     fill={primaryBarColor}
-                    fillOpacity={isLatest ? 1 : colors.isDark ? 0.62 : 0.48}
+                    fillOpacity={isLatest ? 1 : colors.isDark ? 0.68 : 0.72}
                   />
                 ) : null}
                 {hasSecondary && secondaryHeight > 0 ? (
@@ -149,7 +149,7 @@ export function AppBarChart({
                     height={secondaryHeight}
                     rx={1}
                     fill={colors.warning}
-                    fillOpacity={isLatest ? 1 : 0.55}
+                    fillOpacity={isLatest ? 1 : 0.75}
                   />
                 ) : null}
               </React.Fragment>

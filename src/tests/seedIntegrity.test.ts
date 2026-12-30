@@ -1,5 +1,8 @@
+import { subDays } from 'date-fns';
+
 import { SEED_SHOPS, SEED_USERS } from '@/data/authSeed';
 import { buildShopSeedDataset } from '@/data/shopSeed';
+import { formatIsoDateKey } from '@/lib/utils/date';
 
 describe('Bangladeshi demo seed data integrity', () => {
   const dataset = buildShopSeedDataset(new Date('2026-12-25T12:00:00.000Z'));
@@ -78,6 +81,28 @@ describe('Bangladeshi demo seed data integrity', () => {
     for (const product of dataset.products) {
       const derivedStock = stockMap.get(product.id) ?? 0;
       expect(derivedStock).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('populates all 7 trailing days with sales and expenses even shortly after midnight', () => {
+    const earlyMorningRef = new Date(2026, 11, 31, 2, 7, 0);
+    const earlyDataset = buildShopSeedDataset(earlyMorningRef);
+
+    const salesDays = new Set(
+      earlyDataset.sales
+        .filter((s) => s.shopId === SEED_SHOPS[0]!.id)
+        .map((s) => formatIsoDateKey(s.soldAt))
+    );
+    const expenseDays = new Set(
+      earlyDataset.expenses
+        .filter((e) => e.shopId === SEED_SHOPS[0]!.id)
+        .map((e) => formatIsoDateKey(e.spentAt))
+    );
+
+    for (let offset = 0; offset < 7; offset += 1) {
+      const dayKey = formatIsoDateKey(subDays(earlyMorningRef, offset));
+      expect(salesDays.has(dayKey)).toBe(true);
+      expect(expenseDays.has(dayKey)).toBe(true);
     }
   });
 });
