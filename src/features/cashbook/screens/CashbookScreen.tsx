@@ -1,5 +1,5 @@
 import { ArrowDownLeft, ArrowUpRight, BookOpen, Plus } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
@@ -21,33 +21,40 @@ import {
   LoadingState,
 } from '@/components';
 import {
-  PAYMENT_METHOD_LABELS,
+  getPaymentMethodLabel,
   type PaymentMethodCode,
 } from '@/lib/constants/app';
 import { useDebounce } from '@/lib/hooks/useDebounce';
+import { useTranslation } from '@/lib/i18n';
 import type { DashboardDatePreset } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { formatDateTimeBn } from '@/lib/utils/date';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import { CashEntrySheet } from '../components/CashEntrySheet';
 import { useCashbookOverviewQuery } from '../hooks/useCashbook';
 
-const PERIOD_TABS = [
-  { id: 'today', label: 'আজ' },
-  { id: 'week', label: 'সপ্তাহ' },
-  { id: 'month', label: 'মাস' },
-  { id: 'year', label: 'বছর' },
-] as const;
-
-const TYPE_FILTERS = [
-  { id: 'all', label: 'সকল' },
-  { id: 'in', label: 'ক্যাশ ইন' },
-  { id: 'out', label: 'ক্যাশ আউট' },
-] as const;
-
 export function CashbookScreen() {
   const { colors, radius, spacing } = useAppTheme();
+  const { locale, t, bi, digits } = useTranslation();
+
+  const periodTabs = useMemo(
+    () => [
+      { id: 'today' as const, label: t('common.today') },
+      { id: 'week' as const, label: t('common.week') },
+      { id: 'month' as const, label: t('common.month') },
+      { id: 'year' as const, label: t('common.year') },
+    ],
+    [t]
+  );
+
+  const typeFilters = useMemo(
+    () => [
+      { id: 'all' as const, label: t('common.all') },
+      { id: 'in' as const, label: bi('ক্যাশ ইন', 'Cash In') },
+      { id: 'out' as const, label: bi('ক্যাশ আউট', 'Cash Out') },
+    ],
+    [bi, t]
+  );
 
   const [preset, setPreset] = useState<DashboardDatePreset>('month');
   const [typeFilter, setTypeFilter] = useState<'all' | 'in' | 'out'>('all');
@@ -73,12 +80,15 @@ export function CashbookScreen() {
     <AppScreen
       header={
         <AppHeader
-          title="ক্যাশবুক"
-          subtitle="দৈনিক নগদ জমা, খরচ ও অ্যাকাউন্ট ব্যালেন্স"
+          title={bi('ক্যাশবুক', 'Cashbook')}
+          subtitle={bi(
+            'দৈনিক নগদ জমা, খরচ ও অ্যাকাউন্ট ব্যালেন্স',
+            'Daily cash flow, expenses & account balances'
+          )}
           showBack
           rightAction={
             <AppButton
-              label="নতুন এন্ট্রি"
+              label={bi('নতুন এন্ট্রি', 'New Entry')}
               size="sm"
               leftIcon={
                 <Plus
@@ -97,7 +107,7 @@ export function CashbookScreen() {
       }
     >
       <AppSegmentedTabs<DashboardDatePreset>
-        options={PERIOD_TABS}
+        options={periodTabs}
         selectedId={preset}
         onSelect={setPreset}
       />
@@ -123,7 +133,7 @@ export function CashbookScreen() {
             ]}
           >
             <AppText variant="caption" color="muted">
-              প্রারম্ভিক ব্যালেন্স
+              {bi('প্রারম্ভিক ব্যালেন্স', 'Opening Balance')}
             </AppText>
             <CurrencyText
               paisa={data?.openingBalancePaisa ?? 0}
@@ -133,7 +143,7 @@ export function CashbookScreen() {
           </View>
           <View style={[styles.blotterCell, { padding: spacing.md }]}>
             <AppText variant="caption" color="muted">
-              সমাপনী ব্যালেন্স
+              {bi('সমাপনী ব্যালেন্স', 'Closing Balance')}
             </AppText>
             <CurrencyText
               paisa={data?.closingBalancePaisa ?? 0}
@@ -158,7 +168,7 @@ export function CashbookScreen() {
             ]}
           >
             <AppText variant="caption" color="muted">
-              ক্যাশ ইন (জমা)
+              {bi('ক্যাশ ইন (জমা)', 'Cash In')}
             </AppText>
             <CurrencyText
               paisa={data?.cashInPaisa ?? 0}
@@ -169,7 +179,7 @@ export function CashbookScreen() {
           </View>
           <View style={[styles.blotterCell, { padding: spacing.md }]}>
             <AppText variant="caption" color="muted">
-              ক্যাশ আউট (প্রদান)
+              {bi('ক্যাশ আউট (প্রদান)', 'Cash Out')}
             </AppText>
             <CurrencyText
               paisa={data?.cashOutPaisa ?? 0}
@@ -183,7 +193,7 @@ export function CashbookScreen() {
 
       <View style={[styles.quickRow, { gap: spacing.sm }]}>
         <AppButton
-          label="+ ক্যাশ ইন"
+          label={bi('+ ক্যাশ ইন', '+ Cash In')}
           variant="primary"
           size="sm"
           onPress={() => {
@@ -193,7 +203,7 @@ export function CashbookScreen() {
           style={styles.halfBtn}
         />
         <AppButton
-          label="- ক্যাশ আউট"
+          label={bi('- ক্যাশ আউট', '- Cash Out')}
           variant="secondary"
           size="sm"
           onPress={() => {
@@ -207,8 +217,12 @@ export function CashbookScreen() {
       {data ? (
         <View style={{ gap: spacing.xs }}>
           <AppSectionHeader
-            title="পেমেন্ট অ্যাকাউন্ট ব্যালেন্স"
-            actionLabel={selectedMethod !== 'all' ? 'সব মাধ্যম' : undefined}
+            title={bi('পেমেন্ট অ্যাকাউন্ট ব্যালেন্স', 'Account Balances')}
+            actionLabel={
+              selectedMethod !== 'all'
+                ? bi('সব মাধ্যম', 'All Methods')
+                : undefined
+            }
             onActionPress={() => setSelectedMethod('all')}
           />
           <ScrollView
@@ -250,7 +264,7 @@ export function CashbookScreen() {
                         : colors.textSecondary,
                     }}
                   >
-                    {acc.label}
+                    {getPaymentMethodLabel(acc.method, locale)}
                   </AppText>
                   <CurrencyText
                     paisa={acc.balancePaisa}
@@ -274,20 +288,26 @@ export function CashbookScreen() {
       <AppSearchInput
         value={searchInput}
         onChangeText={setSearchInput}
-        placeholder="খাত, মাধ্যম বা নোট খুঁজুন"
+        placeholder={bi(
+          'খাত, মাধ্যম বা নোট খুঁজুন',
+          'Search category, method or note'
+        )}
       />
 
       <FilterBar<'all' | 'in' | 'out'>
-        options={TYPE_FILTERS}
+        options={typeFilters}
         selectedId={typeFilter}
         onSelect={setTypeFilter}
       />
 
       {query.isLoading ? (
-        <LoadingState label="ক্যাশবুক লোড হচ্ছে" />
+        <LoadingState label={bi('ক্যাশবুক লোড হচ্ছে', 'Loading cashbook')} />
       ) : query.isError ? (
         <ErrorState
-          title="ক্যাশবুক তথ্য লোড করা যায়নি"
+          title={bi(
+            'ক্যাশবুক তথ্য লোড করা যায়নি',
+            'Could not load cashbook'
+          )}
           onRetry={() => void query.refetch()}
         />
       ) : !data || data.entries.length === 0 ? (
@@ -295,13 +315,22 @@ export function CashbookScreen() {
           icon={
             <BookOpen size={20} strokeWidth={1.5} color={colors.textMuted} />
           }
-          title="এই সময়ে কোনো ক্যাশ লেনদেন নেই"
-          description="বিক্রি, ক্রয়, খরচ বা ম্যানুয়াল এন্ট্রি এখানে যুক্ত হবে।"
+          title={bi(
+            'এই সময়ে কোনো ক্যাশ লেনদেন নেই',
+            'No cash transactions in this period'
+          )}
+          description={bi(
+            'বিক্রি, ক্রয়, খরচ বা ম্যানুয়াল এন্ট্রি এখানে যুক্ত হবে।',
+            'Sales, purchases, expenses, and manual entries appear here.'
+          )}
         />
       ) : (
         <View style={{ gap: spacing.sm }}>
           <AppSectionHeader
-            title={`ক্যাশ লেনদেন (${toBengaliDigits(data.entries.length)})`}
+            title={bi(
+              `ক্যাশ লেনদেন (${digits(data.entries.length)})`,
+              `Cash Transactions (${digits(data.entries.length)})`
+            )}
           />
           <AppCard padding="none">
             {data.entries.map((item, idx) => {
@@ -311,7 +340,7 @@ export function CashbookScreen() {
                 <React.Fragment key={item.id}>
                   <ListItem
                     title={item.categoryLabel}
-                    subtitle={`${formatDateTimeBn(item.entryAt)}${item.note ? ` · ${item.note}` : ''}`}
+                    subtitle={`${formatDateTimeBn(item.entryAt, locale)}${item.note ? ` · ${item.note}` : ''}`}
                     leftIcon={
                       isIn ? (
                         <ArrowDownLeft
@@ -335,10 +364,10 @@ export function CashbookScreen() {
                           color={isIn ? 'positive' : 'negative'}
                         />
                         <AppBadge
-                          label={
-                            PAYMENT_METHOD_LABELS[item.paymentMethod] ??
-                            item.paymentMethod
-                          }
+                          label={getPaymentMethodLabel(
+                            item.paymentMethod,
+                            locale
+                          )}
                           tone={isIn ? 'positive' : 'neutral'}
                         />
                       </View>

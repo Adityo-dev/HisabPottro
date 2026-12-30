@@ -26,11 +26,12 @@ import {
   LoadingState,
 } from '@/components';
 import { useActiveSessionQuery } from '@/features/auth/hooks/useAuth';
+import { getWeekdayShortBn } from '@/lib/utils/date';
 import { ROUTES } from '@/lib/constants/routes';
+import { useTranslation } from '@/lib/i18n';
 import { useThemeStore } from '@/lib/stores/theme.store';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
-import { toBengaliDigits } from '@/lib/utils/digits';
 import { formatPercent, formatQuantity } from '@/lib/utils/number';
 
 import { AlertsSheet } from '../components/AlertsSheet';
@@ -44,6 +45,7 @@ import type { RecentTransactionItem } from '../types/dashboard.types';
 export function DashboardScreen() {
   const router = useRouter();
   const { colors, radius, resolvedScheme, spacing } = useAppTheme();
+  const { locale, bi, digits } = useTranslation();
   const setThemeMode = useThemeStore((state) => state.setMode);
   const datePreset = useUiStore((state) => state.dashboardDatePreset);
   const setDatePreset = useUiStore((state) => state.setDashboardDatePreset);
@@ -60,13 +62,15 @@ export function DashboardScreen() {
 
   const contextLabel = sessionQuery.data
     ? `${sessionQuery.data.shop.name} · ${sessionQuery.data.user.fullName}`
-    : 'দোকান ও ব্যবসা খাতা';
+    : bi('দোকান ও ব্যবসা খাতা', 'Shop & Business Ledger');
 
   const toggleTheme = () => {
     const nextMode = resolvedScheme === 'dark' ? 'light' : 'dark';
     setThemeMode(nextMode);
     showToast(
-      nextMode === 'dark' ? 'ডার্ক থিম চালু হয়েছে' : 'লাইট থিম চালু হয়েছে',
+      nextMode === 'dark'
+        ? bi('ডার্ক থিম চালু হয়েছে', 'Dark theme enabled')
+        : bi('লাইট থিম চালু হয়েছে', 'Light theme enabled'),
       'info'
     );
   };
@@ -74,7 +78,7 @@ export function DashboardScreen() {
   const quickActions = [
     {
       id: 'sale',
-      label: 'বিক্রি',
+      label: bi('বিক্রি', 'Sale'),
       icon: (
         <ReceiptText size={18} strokeWidth={1.6} color={colors.accentText} />
       ),
@@ -82,7 +86,7 @@ export function DashboardScreen() {
     },
     {
       id: 'purchase',
-      label: 'ক্রয় হিসাব',
+      label: bi('ক্রয় হিসাব', 'Purchases'),
       icon: (
         <ShoppingBag size={18} strokeWidth={1.6} color={colors.accentText} />
       ),
@@ -90,13 +94,13 @@ export function DashboardScreen() {
     },
     {
       id: 'inventory',
-      label: 'স্টক খাতা',
+      label: bi('স্টক খাতা', 'Inventory'),
       icon: <Package size={18} strokeWidth={1.6} color={colors.accentText} />,
       onPress: () => router.push(ROUTES.inventory.index),
     },
     {
       id: 'parties',
-      label: 'বাকি-খাতা',
+      label: bi('বাকি-খাতা', 'Credit Book'),
       icon: <Users size={18} strokeWidth={1.6} color={colors.accentText} />,
       onPress: () => router.push(ROUTES.tabs.parties),
     },
@@ -197,10 +201,10 @@ export function DashboardScreen() {
         </AppCard>
 
         {dashboardQuery.isLoading ? (
-          <LoadingState label="হিসাব ও পরিসংখ্যান লোড হচ্ছে" />
+          <LoadingState label={bi('হিসাব ও পরিসংখ্যান লোড হচ্ছে', 'Loading dashboard stats...')} />
         ) : dashboardQuery.isError || !summary ? (
           <ErrorState
-            title="ড্যাশবোর্ড তথ্য পাওয়া যায়নি"
+            title={bi('ড্যাশবোর্ড তথ্য পাওয়া যায়নি', 'Dashboard data unavailable')}
             onRetry={() => void dashboardQuery.refetch()}
           />
         ) : (
@@ -220,18 +224,18 @@ export function DashboardScreen() {
             <AppCard padding="md">
               <View style={{ gap: spacing.md }}>
                 <AppSectionHeader
-                  title="গত ৭ দিনের বিক্রি ও খরচ"
-                  actionLabel="বিস্তারিত"
+                  title={bi('গত ৭ দিনের বিক্রি ও খরচ', 'Last 7 Days Sales & Expense')}
+                  actionLabel={bi('বিস্তারিত', 'Details')}
                   onActionPress={() => router.push(ROUTES.reports.index)}
                 />
                 <AppBarChart
                   data={summary.chartPoints.map((pt) => ({
-                    label: pt.label,
+                    label: pt.dateKey ? getWeekdayShortBn(pt.dateKey, locale) : pt.label,
                     primaryValue: pt.salesPaisa,
                     secondaryValue: pt.expensePaisa,
                   }))}
-                  primaryLabel="বিক্রি"
-                  secondaryLabel="খরচ"
+                  primaryLabel={bi('বিক্রি', 'Sales')}
+                  secondaryLabel={bi('খরচ', 'Expense')}
                 />
               </View>
             </AppCard>
@@ -245,10 +249,10 @@ export function DashboardScreen() {
                       color="secondary"
                       weight="semibold"
                     >
-                      নগদ আদায় ও বাকি অনুপাত
+                      {bi('নগদ আদায় ও বাকি অনুপাত', 'Cash Collection vs Due')}
                     </AppText>
                     <AppText variant="caption" color="muted">
-                      নগদ আদায়ের হার ও বকেয়া তুলনা
+                      {bi('নগদ আদায়ের হার ও বকেয়া তুলনা', 'Collection rate vs pending dues')}
                     </AppText>
                   </View>
                   <AppText
@@ -285,10 +289,10 @@ export function DashboardScreen() {
                 <View style={styles.collectionFooter}>
                   <View style={styles.collectionStat}>
                     <AppText variant="caption" color="muted">
-                      চালান
+                      {bi('চালান', 'Invoices')}
                     </AppText>
                     <AppText variant="subhead" weight="semibold" tabular>
-                      {toBengaliDigits(summary.periodSalesCount)}
+                      {digits(summary.periodSalesCount)}
                     </AppText>
                   </View>
                   <View
@@ -298,7 +302,7 @@ export function DashboardScreen() {
                     ]}
                   >
                     <AppText variant="caption" color="muted">
-                      নতুন বাকি
+                      {bi('নতুন বাকি', 'New Due')}
                     </AppText>
                     <CurrencyText
                       paisa={summary.periodDueSalesPaisa}
@@ -315,15 +319,18 @@ export function DashboardScreen() {
 
             <View style={{ gap: spacing.sm }}>
               <AppSectionHeader
-                title="কম স্টক সতর্কতা"
-                actionLabel="সব পণ্য"
+                title={bi('কম স্টক সতর্কতা', 'Low Stock Alerts')}
+                actionLabel={bi('সব পণ্য', 'All Products')}
                 onActionPress={() => router.push(ROUTES.tabs.products)}
               />
               {summary.lowStockProducts.length === 0 ? (
                 <AppCard padding="md">
                   <EmptyState
-                    title="সব পণ্যের স্টক পর্যাপ্ত"
-                    description="এই মুহূর্তে কোনো পণ্যের স্টক নির্ধারিত সীমার নিচে নেই।"
+                    title={bi('সব পণ্যের স্টক পর্যাপ্ত', 'All products in stock')}
+                    description={bi(
+                      'এই মুহূর্তে কোনো পণ্যের স্টক নির্ধারিত সীমার নিচে নেই।',
+                      'No products are currently below minimum stock levels.'
+                    )}
                   />
                 </AppCard>
               ) : (
@@ -334,7 +341,10 @@ export function DashboardScreen() {
                       <React.Fragment key={item.id}>
                         <ListItem
                           title={item.name}
-                          subtitle={`ন্যূনতম: ${formatQuantity(item.minStock, item.baseUnit)}`}
+                          subtitle={bi(
+                            `ন্যূনতম: ${formatQuantity(item.minStock, item.baseUnit)}`,
+                            `Min stock: ${formatQuantity(item.minStock, item.baseUnit)}`
+                          )}
                           leftIcon={
                             <AlertTriangle
                               size={17}
@@ -346,7 +356,7 @@ export function DashboardScreen() {
                             <AppBadge
                               label={
                                 isOut
-                                  ? 'স্টক শেষ'
+                                  ? bi('স্টক শেষ', 'Out of stock')
                                   : formatQuantity(
                                       item.currentStock,
                                       item.baseUnit
@@ -369,8 +379,8 @@ export function DashboardScreen() {
 
             <View style={{ gap: spacing.sm }}>
               <AppSectionHeader
-                title="সাম্প্রতিক লেনদেন"
-                actionLabel="বিক্রি দেখুন"
+                title={bi('সাম্প্রতিক লেনদেন', 'Recent Transactions')}
+                actionLabel={bi('বিক্রি দেখুন', 'View Sales')}
                 onActionPress={() => router.push(ROUTES.tabs.sales)}
               />
               <AppCard padding="none">
@@ -419,7 +429,9 @@ export function DashboardScreen() {
             </View>
 
             <View style={{ gap: spacing.sm }}>
-              <AppSectionHeader title="সাম্প্রতিক স্টক ও কার্যক্রম" />
+              <AppSectionHeader
+                title={bi('সাম্প্রতিক স্টক ও কার্যক্রম', 'Recent Stock & Activity')}
+              />
               <AppCard padding="none">
                 {summary.recentActivity.map((act, idx) => (
                   <React.Fragment key={act.id}>
@@ -428,7 +440,11 @@ export function DashboardScreen() {
                       subtitle={act.detail}
                       rightContent={
                         <AppBadge
-                          label={act.tone === 'positive' ? 'জমা' : 'বের'}
+                          label={
+                            act.tone === 'positive'
+                              ? bi('জমা', 'In')
+                              : bi('বের', 'Out')
+                          }
                           tone={act.tone === 'positive' ? 'positive' : 'neutral'}
                         />
                       }

@@ -1,3 +1,4 @@
+import { useSessionStore, type AppLocale } from '@/lib/stores/session.store';
 import type { UserRole } from '@/lib/constants/app';
 
 export type PermissionKey =
@@ -40,6 +41,30 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   'users.manage': 'সদস্য ও রোল নিয়ন্ত্রণ',
   'settings.manage': 'দোকানের তথ্য ও সেটিংস',
 };
+
+export const PERMISSION_LABELS_EN: Record<PermissionKey, string> = {
+  'sales.create': 'Create sales & receipts',
+  'sales.return': 'Process sales returns & refunds',
+  'purchases.manage': 'Manage purchases & supplier bills',
+  'products.manage': 'Manage products, categories & prices',
+  'inventory.adjust': 'Adjust & transfer stock',
+  'parties.manage': 'Manage customer & supplier ledgers',
+  'expenses.manage': 'Record & view shop expenses',
+  'cashbook.manage': 'Manage cashbook entries',
+  'reports.view': 'View reports & profit/loss',
+  'users.manage': 'Manage team members & roles',
+  'settings.manage': 'Manage shop profile & settings',
+};
+
+export function getPermissionLabel(
+  key: PermissionKey,
+  locale?: AppLocale
+): string {
+  const activeLocale = locale ?? useSessionStore.getState().locale;
+  return activeLocale === 'en'
+    ? (PERMISSION_LABELS_EN[key] ?? key)
+    : (PERMISSION_LABELS[key] ?? key);
+}
 
 export const ROLE_PERMISSIONS: Record<UserRole, readonly PermissionKey[]> = {
   owner: [...PERMISSION_KEYS],

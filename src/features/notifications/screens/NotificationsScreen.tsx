@@ -29,10 +29,10 @@ import {
   LoadingState,
 } from '@/components';
 import { ROUTES } from '@/lib/constants/routes';
+import { useTranslation } from '@/lib/i18n';
 import { useNotificationStore } from '@/lib/stores/notification.store';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import { useNotificationsQuery } from '../hooks/useNotifications';
 import type {
@@ -40,18 +40,25 @@ import type {
   NotificationFilterTab,
 } from '../types/notification.types';
 
-const FILTER_OPTIONS = [
-  { id: 'all', label: 'সব' },
-  { id: 'low_stock', label: 'কম স্টক' },
-  { id: 'expiry', label: 'মেয়াদ' },
-  { id: 'due_reminder', label: 'বাকি তাগাদা' },
-  { id: 'activity', label: 'পেমেন্ট ও কার্যক্রম' },
-] as const;
-
 export function NotificationsScreen() {
   const router = useRouter();
   const { colors, radius, spacing } = useAppTheme();
+  const { t, bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
+
+  const filterOptions = useMemo(
+    () => [
+      { id: 'all' as const, label: t('common.all') },
+      { id: 'low_stock' as const, label: bi('কম স্টক', 'Low Stock') },
+      { id: 'expiry' as const, label: bi('মেয়াদ', 'Expiry') },
+      { id: 'due_reminder' as const, label: bi('বাকি তাগাদা', 'Due Reminders') },
+      {
+        id: 'activity' as const,
+        label: bi('পেমেন্ট ও কার্যক্রম', 'Payments & Activity'),
+      },
+    ],
+    [bi, t]
+  );
 
   const notificationsQuery = useNotificationsQuery();
   const readIds = useNotificationStore((s) => s.readIds);
@@ -109,11 +116,17 @@ export function NotificationsScreen() {
       header={
         <AppHeader
           showBack
-          title="নোটিফিকেশন ও সতর্কতা"
-          subtitle={`অপঠিত বার্তা: ${toBengaliDigits(unreadCount)} টি`}
+          title={bi('নোটিফিকেশন ও সতর্কতা', 'Notifications & Alerts')}
+          subtitle={bi(
+            `অপঠিত বার্তা: ${digits(unreadCount)} টি`,
+            `Unread alerts: ${digits(unreadCount)}`
+          )}
           rightAction={
             <AppIconButton
-              accessibilityLabel="নোটিফিকেশন সেটিংস"
+              accessibilityLabel={bi(
+                'নোটিফিকেশন সেটিংস',
+                'Notification settings'
+              )}
               variant="surface"
               size={38}
               icon={
@@ -128,7 +141,7 @@ export function NotificationsScreen() {
       <View style={{ gap: spacing.md, paddingBottom: spacing.xl }}>
         <View style={styles.topBar}>
           <FilterBar<NotificationFilterTab>
-            options={FILTER_OPTIONS}
+            options={filterOptions}
             selectedId={filter}
             onSelect={setFilter}
           />
@@ -137,11 +150,17 @@ export function NotificationsScreen() {
         {unreadCount > 0 ? (
           <View style={styles.markAllRow}>
             <AppText variant="caption" color="secondary" tabular>
-              মোট {toBengaliDigits((items ?? []).length)} টি বার্তার মধ্যে{' '}
-              {toBengaliDigits(unreadCount)} টি অপঠিত
+              {bi(
+                `মোট ${digits((items ?? []).length)} টি বার্তার মধ্যে ${digits(
+                  unreadCount
+                )} টি অপঠিত`,
+                `${digits(unreadCount)} unread of ${digits(
+                  (items ?? []).length
+                )} total`
+              )}
             </AppText>
             <AppButton
-              label="সব পড়া হয়েছে"
+              label={bi('সব পড়া হয়েছে', 'Mark All Read')}
               variant="secondary"
               size="sm"
               leftIcon={
@@ -149,31 +168,51 @@ export function NotificationsScreen() {
               }
               onPress={() => {
                 markAllRead((items ?? []).map((i) => i.id));
-                showToast('সব নোটিফিকেশন পড়া হয়েছে হিসেবে চিহ্নিত', 'success');
+                showToast(
+                  bi(
+                    'সব নোটিফিকেশন পড়া হয়েছে হিসেবে চিহ্নিত',
+                    'All notifications marked as read'
+                  ),
+                  'success'
+                );
               }}
             />
           </View>
         ) : null}
 
         {notificationsQuery.isLoading ? (
-          <LoadingState label="সতর্কতা ও কার্যক্রম লোড হচ্ছে..." />
+          <LoadingState
+            label={bi(
+              'সতর্কতা ও কার্যক্রম লোড হচ্ছে...',
+              'Loading alerts & activity...'
+            )}
+          />
         ) : notificationsQuery.isError ? (
           <ErrorState
-            title="নোটিফিকেশন লোড করা যায়নি"
+            title={bi(
+              'নোটিফিকেশন লোড করা যায়নি',
+              'Failed to load notifications'
+            )}
             onRetry={() => void notificationsQuery.refetch()}
           />
         ) : filtered.length === 0 ? (
           <EmptyState
-            title="কোনো নোটিফিকেশন নেই"
-            description="আপনার নির্বাচিত বিভাগে কোনো সতর্কতা বা নতুন বার্তা নেই।"
+            title={bi('কোনো নোটিফিকেশন নেই', 'No notifications')}
+            description={bi(
+              'আপনার নির্বাচিত বিভাগে কোনো সতর্কতা বা নতুন বার্তা নেই।',
+              'No alerts or updates in the selected category.'
+            )}
           />
         ) : (
           <View style={{ gap: spacing.sm }}>
             <AppSectionHeader
-              title="সাম্প্রতিক সতর্কতা ও বার্তা"
+              title={bi('সাম্প্রতিক সতর্কতা ও বার্তা', 'Recent Alerts & Updates')}
               rightSlot={
                 <AppText variant="caption" color="muted" tabular>
-                  {toBengaliDigits(filtered.length)} টি আইটেম
+                  {bi(
+                    `${digits(filtered.length)} টি আইটেম`,
+                    `${digits(filtered.length)} items`
+                  )}
                 </AppText>
               }
             />
@@ -251,7 +290,10 @@ export function NotificationsScreen() {
           <View style={[styles.footerNote, { gap: spacing.xs }]}>
             <Bell size={15} strokeWidth={1.5} color={colors.textMuted} />
             <AppText variant="caption" color="muted" style={{ flex: 1 }}>
-              সেটিংস থেকে কোন ধরনের সতর্কতা দেখতে চান তা যেকোনো সময় বন্ধ বা চালু করতে পারবেন।
+              {bi(
+                'সেটিংস থেকে কোন ধরনের সতর্কতা দেখতে চান তা যেকোনো সময় বন্ধ বা চালু করতে পারবেন।',
+                'You can toggle alert preferences anytime from Settings.'
+              )}
             </AppText>
           </View>
         </AppCard>

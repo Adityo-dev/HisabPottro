@@ -2,6 +2,7 @@ import { addDays } from 'date-fns';
 
 import { ensureShopDataSeeded } from '@/lib/db/seedShopData';
 import { getDatabase } from '@/lib/db/sqlite';
+import { biText } from '@/lib/i18n';
 import type { StockMovementType } from '@/lib/types/common.types';
 import {
   calculateStockValuePaisa,
@@ -317,7 +318,7 @@ export const inventoryRepository = {
     );
 
     if (!product) {
-      throw new Error('পণ্যটি খুঁজে পাওয়া যায়নি');
+      throw new Error(biText('পণ্যটি খুঁজে পাওয়া যায়নি', 'Product not found'));
     }
 
     const conversionFactor =
@@ -327,7 +328,12 @@ export const inventoryRepository = {
     const baseQty = convertToBaseUnitQuantity(input.quantity, conversionFactor);
 
     if (baseQty <= 0) {
-      throw new Error('সমন্বয়ের পরিমাণ ০-এর বেশি হতে হবে');
+      throw new Error(
+        biText(
+          'সমন্বয়ের পরিমাণ ০-এর বেশি হতে হবে',
+          'Adjustment quantity must be greater than 0'
+        )
+      );
     }
 
     if (input.direction === 'out') {
@@ -344,7 +350,12 @@ export const inventoryRepository = {
         allowNegativeStock: allowNeg,
       });
       if (!check.allowed) {
-        throw new Error('পর্যাপ্ত স্টক নেই (নেগেটিভ স্টক বন্ধ আছে)');
+        throw new Error(
+          biText(
+            'পর্যাপ্ত স্টক নেই (নেগেটিভ স্টক বন্ধ আছে)',
+            'Insufficient stock (negative stock is disabled)'
+          )
+        );
       }
     }
 
@@ -410,7 +421,7 @@ export const inventoryRepository = {
     );
 
     if (!product) {
-      throw new Error('পণ্যটি খুঁজে পাওয়া যায়নি');
+      throw new Error(biText('পণ্যটি খুঁজে পাওয়া যায়নি', 'Product not found'));
     }
 
     const conversionFactor =
@@ -420,7 +431,12 @@ export const inventoryRepository = {
     const baseQty = convertToBaseUnitQuantity(input.quantity, conversionFactor);
 
     if (baseQty <= 0) {
-      throw new Error('ট্রান্সফারের পরিমাণ ০-এর বেশি হতে হবে');
+      throw new Error(
+        biText(
+          'ট্রান্সফারের পরিমাণ ০-এর বেশি হতে হবে',
+          'Transfer quantity must be greater than 0'
+        )
+      );
     }
 
     const stockRow = await db.getFirstAsync<{ total_stock: number | null }>(
@@ -437,7 +453,12 @@ export const inventoryRepository = {
     });
 
     if (!check.allowed) {
-      throw new Error('ট্রান্সফারের জন্য পর্যাপ্ত স্টক নেই');
+      throw new Error(
+        biText(
+          'ট্রান্সফারের জন্য পর্যাপ্ত স্টক নেই',
+          'Insufficient stock for transfer'
+        )
+      );
     }
 
     const ts = nowIso();

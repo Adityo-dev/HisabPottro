@@ -14,9 +14,11 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppToastHost } from '@/components';
+import { settingsRepository } from '@/features/settings/repository/settingsRepository';
 import { ensureShopDataSeeded } from '@/lib/db/seedShopData';
 import { getDatabase } from '@/lib/db/sqlite';
 import { queryClient } from '@/lib/query/queryClient';
+import { useSessionStore } from '@/lib/stores/session.store';
 import { AppThemeProvider, useAppTheme } from '@/lib/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -84,6 +86,13 @@ export default function RootLayout() {
     let active = true;
     getDatabase()
       .then(() => ensureShopDataSeeded())
+      .then(() => settingsRepository.loadPersistedLocales())
+      .then((locales) => {
+        if (active) {
+          useSessionStore.getState().setLocale(locales.appLocale);
+          useSessionStore.getState().setReceiptLocale(locales.receiptLocale);
+        }
+      })
       .catch((error) => {
         console.error('SQLite bootstrap failed:', error);
       })

@@ -14,9 +14,9 @@ import {
   AppText,
   CurrencyText,
 } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import {
   useCreateExpenseCategoryMutation,
@@ -35,6 +35,7 @@ export interface ExpenseCategorySheetProps {
 
 function ExpenseCategoryBody() {
   const { colors, spacing } = useAppTheme();
+  const { t, bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
 
   const categoriesQuery = useExpenseCategoriesQuery();
@@ -55,19 +56,27 @@ function ExpenseCategoryBody() {
     try {
       await createMutation.mutateAsync(values.name);
       reset({ name: '' });
-      showToast('নতুন খরচের খাত যোগ হয়েছে', 'success');
+      showToast(
+        bi('নতুন খরচের খাত যোগ হয়েছে', 'Expense category added'),
+        'success'
+      );
     } catch {
-      showToast('খাত যোগ করা যায়নি', 'error');
+      showToast(
+        bi('খাত যোগ করা যায়নি', 'Could not add category'),
+        'error'
+      );
     }
   };
 
   const handleDelete = async (categoryId: string) => {
     try {
       await deleteMutation.mutateAsync(categoryId);
-      showToast('খরচের খাত মুছে ফেলা হয়েছে', 'info');
+      showToast(bi('খরচের খাত মুছে ফেলা হয়েছে', 'Category deleted'), 'info');
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : 'খাত মুছা যায়নি',
+        error instanceof Error
+          ? error.message
+          : bi('খাত মুছা যায়নি', 'Could not delete category'),
         'error'
       );
     }
@@ -83,17 +92,20 @@ function ExpenseCategoryBody() {
           name="name"
           render={({ field }) => (
             <AppInput
-              label="নতুন খাতের নাম"
+              label={bi('নতুন খাতের নাম', 'New Category Name')}
               value={field.value}
               onChangeText={field.onChange}
-              placeholder="যেমন: জেনারেটর জ্বালানি"
+              placeholder={bi(
+                'যেমন: জেনারেটর জ্বালানি',
+                'e.g. Generator Fuel'
+              )}
               errorText={errors.name?.message}
               containerStyle={styles.flexInput}
             />
           )}
         />
         <AppButton
-          label="যোগ"
+          label={t('common.add')}
           leftIcon={
             <FolderPlus
               size={15}
@@ -123,7 +135,11 @@ function ExpenseCategoryBody() {
                   {cat.name}
                 </AppText>
                 <AppText variant="caption" color="muted">
-                  {toBengaliDigits(cat.expenseCount)}টি ভাউচার ·{' '}
+                  {bi(
+                    `${digits(cat.expenseCount)}টি ভাউচার`,
+                    `${digits(cat.expenseCount)} vouchers`
+                  )}{' '}
+                  ·{' '}
                   <CurrencyText
                     paisa={cat.totalAmountPaisa}
                     variant="caption"
@@ -133,7 +149,7 @@ function ExpenseCategoryBody() {
               </View>
               {cat.expenseCount === 0 ? (
                 <AppIconButton
-                  accessibilityLabel="খাত মুছুন"
+                  accessibilityLabel={bi('খাত মুছুন', 'Delete category')}
                   variant="ghost"
                   size={34}
                   onPress={() => void handleDelete(cat.id)}
@@ -159,8 +175,13 @@ export function ExpenseCategorySheet({
   visible,
   onClose,
 }: ExpenseCategorySheetProps) {
+  const { bi } = useTranslation();
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title="খরচের খাতসমূহ">
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={bi('খরচের খাতসমূহ', 'Expense Categories')}
+    >
       {visible ? <ExpenseCategoryBody /> : null}
     </AppBottomSheet>
   );

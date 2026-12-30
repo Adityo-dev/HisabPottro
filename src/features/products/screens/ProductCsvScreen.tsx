@@ -14,11 +14,13 @@ import {
   AppText,
 } from '@/components';
 import { SEED_SHOPS } from '@/data/authSeed';
+import { useTranslation } from '@/lib/i18n';
 import { useSessionStore } from '@/lib/stores/session.store';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { parseInputToPaisa } from '@/lib/utils/currency';
-import { parseBilingualNumber, toBengaliDigits } from '@/lib/utils/digits';
+import { parseBilingualNumber } from '@/lib/utils/digits';
+import { localizeUnitName } from '@/lib/utils/number';
 
 import { useImportProductsCsvMutation } from '../hooks/useProducts';
 import { productRepository } from '../repository/productRepository';
@@ -74,6 +76,7 @@ function parseCsvRows(rawCsv: string): CsvProductImportRow[] {
 
 export function ProductCsvScreen() {
   const { colors, spacing } = useAppTheme();
+  const { bi, locale, digits } = useTranslation();
   const shopId = useSessionStore((s) => s.currentShopId) ?? SEED_SHOPS[0]!.id;
   const showToast = useUiStore((s) => s.showToast);
 
@@ -87,14 +90,17 @@ export function ProductCsvScreen() {
 
   const handleImport = async () => {
     if (parsedPreview.length === 0) {
-      showToast('সঠিক CSV সারি পাওয়া যায়নি', 'error');
+      showToast(bi('সঠিক CSV সারি পাওয়া যায়নি', 'No valid CSV rows found'), 'error');
       return;
     }
     try {
       const count = await importMutation.mutateAsync(parsedPreview);
-      showToast(`${toBengaliDigits(count)}টি পণ্য আমদানি হয়েছে`, 'success');
+      showToast(
+        bi(`${digits(count)}টি পণ্য আমদানি হয়েছে`, `${digits(count)} products imported`),
+        'success'
+      );
     } catch {
-      showToast('CSV আমদানি করা যায়নি', 'error');
+      showToast(bi('CSV আমদানি করা যায়নি', 'CSV import failed'), 'error');
     }
   };
 
@@ -103,20 +109,20 @@ export function ProductCsvScreen() {
     try {
       const csv = await productRepository.exportProductsCsv(shopId);
       setExportedCsv(csv);
-      showToast('CSV ফাইল ডেমো তৈরি হয়েছে', 'success');
+      showToast(bi('CSV ফাইল ডেমো তৈরি হয়েছে', 'CSV export generated (demo)'), 'success');
     } catch {
-      showToast('CSV তৈরি করা যায়নি', 'error');
+      showToast(bi('CSV তৈরি করা যায়নি', 'CSV export failed'), 'error');
     } finally {
       setExporting(false);
     }
   };
 
   return (
-    <AppScreen header={<AppHeader title="CSV আমদানি ও রপ্তানি" showBack />}>
+    <AppScreen header={<AppHeader title={bi('CSV আমদানি ও রপ্তানি', 'CSV Import & Export')} showBack />}>
       <AppSegmentedTabs
         options={[
-          { id: 'import', label: 'CSV আমদানি' },
-          { id: 'export', label: 'CSV রপ্তানি' },
+          { id: 'import', label: bi('CSV আমদানি', 'CSV Import') },
+          { id: 'export', label: bi('CSV রপ্তানি', 'CSV Export') },
         ]}
         selectedId={tab}
         onSelect={setTab}
@@ -127,18 +133,21 @@ export function ProductCsvScreen() {
           <AppCard padding="md">
             <View style={{ gap: spacing.sm }}>
               <AppSectionHeader
-                title="CSV তথ্য পেস্ট করুন"
-                actionLabel="স্যাম্পল লোড"
+                title={bi('CSV তথ্য পেস্ট করুন', 'Paste CSV Data')}
+                actionLabel={bi('স্যাম্পল লোড', 'Load Sample')}
                 onActionPress={() => setCsvInput(SAMPLE_CSV)}
               />
               <AppText variant="caption" color="muted">
-                ক্রম: নাম, ক্যাটাগরি, ব্র্যান্ড, SKU, বারকোড, একক, ক্রয়মূল্য, বিক্রয়মূল্য, পাইকারি, স্টক, মিন-স্টক
+                {bi(
+                  'ক্রম: নাম, ক্যাটাগরি, ব্র্যান্ড, SKU, বারকোড, একক, ক্রয়মূল্য, বিক্রয়মূল্য, পাইকারি, স্টক, মিন-স্টক',
+                  'Order: Name, Category, Brand, SKU, Barcode, Unit, Cost, Sale, Wholesale, Stock, Min Stock'
+                )}
               </AppText>
               <AppInput
                 multiline
                 value={csvInput}
                 onChangeText={setCsvInput}
-                placeholder="CSV সারি লিখুন"
+                placeholder={bi('CSV সারি লিখুন', 'Enter CSV lines')}
               />
             </View>
           </AppCard>
@@ -147,20 +156,28 @@ export function ProductCsvScreen() {
             <View style={{ gap: spacing.sm }}>
               <View style={styles.previewHeader}>
                 <AppText variant="subhead" weight="semibold">
-                  প্রিভিউ ({toBengaliDigits(parsedPreview.length)}টি পণ্য)
+                  {bi(
+                    `প্রিভিউ (${digits(parsedPreview.length)}টি পণ্য)`,
+                    `Preview (${digits(parsedPreview.length)} items)`
+                  )}
                 </AppText>
                 <AppBadge
-                  label={parsedPreview.length > 0 ? 'প্রস্তুত' : 'খালি'}
+                  label={
+                    parsedPreview.length > 0
+                      ? bi('প্রস্তুত', 'Ready')
+                      : bi('খালি', 'Empty')
+                  }
                   tone={parsedPreview.length > 0 ? 'positive' : 'neutral'}
                 />
               </View>
               {parsedPreview.map((row, index) => (
                 <AppText key={`${row.sku}-${index}`} variant="caption" color="secondary">
-                  • {row.name} ({row.sku}) — স্টক {toBengaliDigits(row.initialStock)} {row.baseUnit}
+                  • {row.name} ({row.sku}) — {bi('স্টক', 'Stock')} {digits(row.initialStock)}{' '}
+                  {localizeUnitName(row.baseUnit, locale)}
                 </AppText>
               ))}
               <AppButton
-                label="ডাটাবেসে আমদানি করুন"
+                label={bi('ডাটাবেসে আমদানি করুন', 'Import to Database')}
                 leftIcon={
                   <Upload
                     size={16}
@@ -187,11 +204,14 @@ export function ProductCsvScreen() {
                   color={colors.accentText}
                 />
                 <AppText variant="body" style={styles.flex}>
-                  বর্তমান দোকানের সব সক্রিয় পণ্য CSV ফরম্যাটে রপ্তানি করুন।
+                  {bi(
+                    'বর্তমান দোকানের সব সক্রিয় পণ্য CSV ফরম্যাটে রপ্তানি করুন।',
+                    'Export all active shop products in CSV format.'
+                  )}
                 </AppText>
               </View>
               <AppButton
-                label="CSV তৈরি ও প্রিভিউ দেখুন"
+                label={bi('CSV তৈরি ও প্রিভিউ দেখুন', 'Generate CSV Preview')}
                 leftIcon={
                   <Download
                     size={16}
@@ -209,7 +229,7 @@ export function ProductCsvScreen() {
           {exportedCsv ? (
             <AppCard padding="md">
               <View style={{ gap: spacing.sm }}>
-                <AppSectionHeader title="তৈরি হওয়া CSV প্রিভিউ" />
+                <AppSectionHeader title={bi('তৈরি হওয়া CSV প্রিভিউ', 'Generated CSV Preview')} />
                 <AppInput multiline editable={false} value={exportedCsv} />
               </View>
             </AppCard>

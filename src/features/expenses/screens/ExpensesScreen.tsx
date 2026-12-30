@@ -22,12 +22,12 @@ import {
   ListItem,
   LoadingState,
 } from '@/components';
-import { PAYMENT_METHOD_LABELS } from '@/lib/constants/app';
+import { getPaymentMethodLabel } from '@/lib/constants/app';
 import { useDebounce } from '@/lib/hooks/useDebounce';
+import { useTranslation } from '@/lib/i18n';
 import type { DashboardDatePreset } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { formatDateTimeBn } from '@/lib/utils/date';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import { ExpenseCategorySheet } from '../components/ExpenseCategorySheet';
 import { ExpenseDetailSheet } from '../components/ExpenseDetailSheet';
@@ -35,15 +35,19 @@ import { ExpenseFormSheet } from '../components/ExpenseFormSheet';
 import { useExpensesOverviewQuery } from '../hooks/useExpenses';
 import type { ExpenseItem } from '../types/expense.types';
 
-const PERIOD_TABS = [
-  { id: 'today', label: 'আজ' },
-  { id: 'week', label: 'সপ্তাহ' },
-  { id: 'month', label: 'মাস' },
-  { id: 'year', label: 'বছর' },
-] as const;
-
 export function ExpensesScreen() {
   const { colors, radius, spacing } = useAppTheme();
+  const { locale, t, bi, digits } = useTranslation();
+
+  const periodTabs = useMemo(
+    () => [
+      { id: 'today' as const, label: t('common.today') },
+      { id: 'week' as const, label: t('common.week') },
+      { id: 'month' as const, label: t('common.month') },
+      { id: 'year' as const, label: t('common.year') },
+    ],
+    [t]
+  );
 
   const [preset, setPreset] = useState<DashboardDatePreset>('month');
   const [categoryId, setCategoryId] = useState<string>('all');
@@ -67,13 +71,13 @@ export function ExpensesScreen() {
 
   const categoryFilterOptions = useMemo(
     () => [
-      { id: 'all', label: 'সব খাত' },
+      { id: 'all', label: bi('সব খাত', 'All Categories') },
       ...(data?.categories ?? []).map((cat) => ({
         id: cat.id,
         label: cat.name,
       })),
     ],
-    [data?.categories]
+    [bi, data?.categories]
   );
 
   const maxCatTotal = useMemo(
@@ -89,13 +93,16 @@ export function ExpensesScreen() {
     <AppScreen
       header={
         <AppHeader
-          title="খরচ ব্যবস্থাপনা"
-          subtitle="দোকানের দৈনিক, মাসিক ও খাতভিত্তিক ব্যয়"
+          title={bi('খরচ ব্যবস্থাপনা', 'Expenses')}
+          subtitle={bi(
+            'দোকানের দৈনিক, মাসিক ও খাতভিত্তিক ব্যয়',
+            'Daily, monthly & category-wise store expenses'
+          )}
           showBack
           rightAction={
             <View style={[styles.headerActions, { gap: spacing.xs }]}>
               <AppIconButton
-                accessibilityLabel="খরচের খাত"
+                accessibilityLabel={bi('খরচের খাত', 'Expense Categories')}
                 variant="surface"
                 onPress={() => setCategorySheetOpen(true)}
                 icon={
@@ -107,7 +114,7 @@ export function ExpensesScreen() {
                 }
               />
               <AppButton
-                label="নতুন খরচ"
+                label={bi('নতুন খরচ', 'Add Expense')}
                 size="sm"
                 leftIcon={
                   <Plus
@@ -127,23 +134,28 @@ export function ExpensesScreen() {
       }
     >
       <AppSegmentedTabs<DashboardDatePreset>
-        options={PERIOD_TABS}
+        options={periodTabs}
         selectedId={preset}
         onSelect={setPreset}
       />
 
       <View style={[styles.kpiRow, { gap: spacing.sm }]}>
         <AppStatCard
-          label="মোট খরচ"
+          label={bi('মোট খরচ', 'Total Expense')}
           amountPaisa={data?.totalAmountPaisa ?? 0}
           valueColor="negative"
-          comparisonText={`${toBengaliDigits(data?.expenseCount ?? 0)}টি ভাউচার`}
+          comparisonText={bi(
+            `${digits(data?.expenseCount ?? 0)}টি ভাউচার`,
+            `${digits(data?.expenseCount ?? 0)} vouchers`
+          )}
           style={styles.halfCol}
         />
         <AppStatCard
-          label="শীর্ষ ব্যয়ের খাত"
+          label={bi('শীর্ষ ব্যয়ের খাত', 'Top Category')}
           amountPaisa={data?.topCategoryAmountPaisa ?? 0}
-          comparisonText={data?.topCategoryName ?? 'কোনো ব্যয় নেই'}
+          comparisonText={
+            data?.topCategoryName ?? bi('কোনো ব্যয় নেই', 'No expenses')
+          }
           comparisonTone="warning"
           style={styles.halfCol}
         />
@@ -153,8 +165,8 @@ export function ExpensesScreen() {
         <AppCard padding="md">
           <View style={{ gap: spacing.sm }}>
             <AppSectionHeader
-              title="খাতভিত্তিক খরচের তুলনা"
-              actionLabel="খাত পরিচালনা"
+              title={bi('খাতভিত্তিক খরচের তুলনা', 'Category Breakdown')}
+              actionLabel={bi('খাত পরিচালনা', 'Manage')}
               onActionPress={() => setCategorySheetOpen(true)}
             />
             {data.categories
@@ -207,7 +219,10 @@ export function ExpensesScreen() {
       <AppSearchInput
         value={searchInput}
         onChangeText={setSearchInput}
-        placeholder="খরচের বিবরণ, খাত বা নোট খুঁজুন"
+        placeholder={bi(
+          'খরচের বিবরণ, খাত বা নোট খুঁজুন',
+          'Search expense title, category or note'
+        )}
       />
 
       <FilterBar<string>
@@ -217,10 +232,15 @@ export function ExpensesScreen() {
       />
 
       {query.isLoading ? (
-        <LoadingState label="খরচের তালিকা লোড হচ্ছে" />
+        <LoadingState
+          label={bi('খরচের তালিকা লোড হচ্ছে', 'Loading expenses')}
+        />
       ) : query.isError ? (
         <ErrorState
-          title="খরচের হিসাব লোড করা যায়নি"
+          title={bi(
+            'খরচের হিসাব লোড করা যায়নি',
+            'Could not load expenses'
+          )}
           onRetry={() => void query.refetch()}
         />
       ) : !data || data.items.length === 0 ? (
@@ -228,9 +248,12 @@ export function ExpensesScreen() {
           icon={
             <ReceiptText size={20} strokeWidth={1.5} color={colors.textMuted} />
           }
-          title="এই সময়ে কোনো খরচ নেই"
-          description="নতুন খরচ যোগ করলে খাত অনুযায়ী হিসাব এখানে দেখা যাবে।"
-          actionLabel="নতুন খরচ যোগ করুন"
+          title={bi('এই সময়ে কোনো খরচ নেই', 'No expenses in this period')}
+          description={bi(
+            'নতুন খরচ যোগ করলে খাত অনুযায়ী হিসাব এখানে দেখা যাবে।',
+            'Add a new expense to track spending by category.'
+          )}
+          actionLabel={bi('নতুন খরচ যোগ করুন', 'Add Expense')}
           onAction={() => {
             setEditingExpense(null);
             setFormOpen(true);
@@ -239,14 +262,17 @@ export function ExpensesScreen() {
       ) : (
         <View style={{ gap: spacing.sm }}>
           <AppSectionHeader
-            title={`খরচের ইতিহাস (${toBengaliDigits(data.items.length)})`}
+            title={bi(
+              `খরচের ইতিহাস (${digits(data.items.length)})`,
+              `Expense History (${digits(data.items.length)})`
+            )}
           />
           <AppCard padding="none">
             {data.items.map((item, idx) => (
               <React.Fragment key={item.id}>
                 <ListItem
                   title={item.title}
-                  subtitle={`${item.categoryName} · ${formatDateTimeBn(item.spentAt)}`}
+                  subtitle={`${item.categoryName} · ${formatDateTimeBn(item.spentAt, locale)}`}
                   rightContent={
                     <View style={{ alignItems: 'flex-end', gap: 4 }}>
                       <CurrencyText
@@ -255,10 +281,7 @@ export function ExpensesScreen() {
                         color="negative"
                       />
                       <AppBadge
-                        label={
-                          PAYMENT_METHOD_LABELS[item.paymentMethod] ??
-                          item.paymentMethod
-                        }
+                        label={getPaymentMethodLabel(item.paymentMethod, locale)}
                         tone="neutral"
                       />
                     </View>

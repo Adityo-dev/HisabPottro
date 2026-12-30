@@ -17,7 +17,7 @@ import {
   HisabPottroMark,
   LoginHeroIllustration,
 } from '@/components';
-import { APP_CONFIG } from '@/lib/constants/app';
+import { useTranslation } from '@/lib/i18n';
 import { ROUTES } from '@/lib/constants/routes';
 import { useThemeStore } from '@/lib/stores/theme.store';
 import { useUiStore } from '@/lib/stores/ui.store';
@@ -37,16 +37,17 @@ import {
 
 type LoginMethod = 'password' | 'pin';
 
-const LOGIN_METHODS = [
-  { id: 'password', label: 'পাসওয়ার্ড' },
-  { id: 'pin', label: '৪ সংখ্যার পিন' },
-] as const;
-
 export function LoginScreen() {
   const router = useRouter();
   const { colors, radius, resolvedScheme, spacing } = useAppTheme();
+  const { bi, t } = useTranslation();
   const setThemeMode = useThemeStore((state) => state.setMode);
   const showToast = useUiStore((state) => state.showToast);
+
+  const loginMethods = [
+    { id: 'password' as const, label: t('auth.passwordTab') },
+    { id: 'pin' as const, label: t('auth.pinTab') },
+  ] as const;
 
   const [method, setMethod] = useState<LoginMethod>('password');
   const [showPassword, setShowPassword] = useState(false);
@@ -82,11 +83,16 @@ export function LoginScreen() {
       const session = await passwordLogin.mutateAsync(values);
       reset({ phone: '', password: '' });
       setPinValue('');
-      showToast(`${session.shop.name}-এ প্রবেশ সম্পন্ন`, 'success');
+      showToast(
+        bi(`${session.shop.name}-এ প্রবেশ সম্পন্ন`, `Signed in to ${session.shop.name}`),
+        'success'
+      );
       router.replace(ROUTES.tabs.dashboard);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : 'লগইন সম্পন্ন করা যায়নি';
+        error instanceof Error
+          ? error.message
+          : bi('লগইন সম্পন্ন করা যায়নি', 'Sign in failed');
       showToast(message, 'error');
     }
   });
@@ -98,7 +104,7 @@ export function LoginScreen() {
     });
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0];
-      setPinError(firstIssue?.message ?? 'সঠিক তথ্য দিন');
+      setPinError(firstIssue?.message ?? bi('সঠিক তথ্য দিন', 'Enter valid details'));
       return;
     }
 
@@ -108,11 +114,16 @@ export function LoginScreen() {
       setPinPhone('');
       setPinValue('');
       reset({ phone: '', password: '' });
-      showToast(`${session.shop.name}-এ প্রবেশ সম্পন্ন`, 'success');
+      showToast(
+        bi(`${session.shop.name}-এ প্রবেশ সম্পন্ন`, `Signed in to ${session.shop.name}`),
+        'success'
+      );
       router.replace(ROUTES.tabs.dashboard);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : 'পিন যাচাই করা যায়নি';
+        error instanceof Error
+          ? error.message
+          : bi('পিন যাচাই করা যায়নি', 'PIN verification failed');
       setPinError(message);
       showToast(message, 'error');
     }
@@ -157,19 +168,19 @@ export function LoginScreen() {
                     weight="semibold"
                     style={{ color: colors.heroText }}
                   >
-                    {APP_CONFIG.appNameBn}
+                    {t('common.appName')}
                   </AppText>
                   <AppText
                     variant="caption"
                     style={{ color: colors.heroTextMuted }}
                   >
-                    ব্যবসা ও দোকান হিসাব
+                    {t('common.tagline')}
                   </AppText>
                 </View>
               </View>
 
               <AppIconButton
-                accessibilityLabel="থিম পরিবর্তন করুন"
+                accessibilityLabel={bi('থিম পরিবর্তন করুন', 'Toggle theme')}
                 variant="hero"
                 size={36}
                 onPress={toggleTheme}
@@ -192,14 +203,14 @@ export function LoginScreen() {
                 align="center"
                 style={{ color: colors.heroText }}
               >
-                দোকানের প্রতিদিনের সঠিক হিসাব
+                {t('auth.heroHeadline')}
               </AppText>
               <AppText
                 variant="caption"
                 align="center"
                 style={{ color: colors.heroTextMuted }}
               >
-                বিক্রি, বাকি-খাতা ও স্টক এক নিরাপদ জায়গায়
+                {t('auth.heroSubheadline')}
               </AppText>
             </View>
           </View>
@@ -219,7 +230,7 @@ export function LoginScreen() {
           <AppCard padding="lg" style={styles.authCard}>
             <View style={{ gap: spacing.lg }}>
               <AppSegmentedTabs<LoginMethod>
-                options={LOGIN_METHODS}
+                options={loginMethods}
                 selectedId={method}
                 onSelect={(next) => {
                   setMethod(next);
@@ -232,8 +243,8 @@ export function LoginScreen() {
                   <FormField
                     control={control}
                     name="phone"
-                    label="মোবাইল নম্বর"
-                    placeholder="০১৭১১-১১২২৩৩"
+                    label={t('auth.phoneLabel')}
+                    placeholder={bi('০১৭১১-১১২২৩৩', '01711-112233')}
                     keyboardType="phone-pad"
                     numericMode={{ allowDecimal: false, allowNegative: false }}
                     leftSlot={
@@ -248,8 +259,8 @@ export function LoginScreen() {
                   <FormField
                     control={control}
                     name="password"
-                    label="পাসওয়ার্ড"
-                    placeholder="পাসওয়ার্ড লিখুন"
+                    label={t('auth.passwordLabel')}
+                    placeholder={t('auth.passwordPlaceholder')}
                     secureTextEntry={!showPassword}
                     leftSlot={
                       <Lock
@@ -262,7 +273,9 @@ export function LoginScreen() {
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={
-                          showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'
+                          showPassword
+                            ? bi('পাসওয়ার্ড লুকান', 'Hide password')
+                            : bi('পাসওয়ার্ড দেখুন', 'Show password')
                         }
                         onPress={() => setShowPassword((prev) => !prev)}
                         hitSlop={8}
@@ -286,7 +299,7 @@ export function LoginScreen() {
 
                   <View style={styles.forgotRow}>
                     <AppButton
-                      label="পাসওয়ার্ড ভুলে গেছেন?"
+                      label={t('auth.forgotPassword')}
                       variant="ghost"
                       size="sm"
                       onPress={() => {
@@ -297,7 +310,7 @@ export function LoginScreen() {
                   </View>
 
                   <AppButton
-                    label="প্রবেশ করুন"
+                    label={t('auth.loginButton')}
                     variant="primary"
                     size="lg"
                     fullWidth
@@ -308,8 +321,8 @@ export function LoginScreen() {
               ) : (
                 <View style={{ gap: spacing.md }}>
                   <AppInput
-                    label="মোবাইল নম্বর"
-                    placeholder="০১৭১১-১১২২৩৩"
+                    label={t('auth.phoneLabel')}
+                    placeholder={bi('০১৭১১-১১২২৩৩', '01711-112233')}
                     value={pinPhone}
                     onChangeText={(text) => {
                       setPinPhone(text);
@@ -342,7 +355,7 @@ export function LoginScreen() {
           </AppCard>
 
           <AppText variant="caption" color="muted" align="center">
-            অ্যাকাউন্ট লগইন ছাড়া অ্যাপের ভেতরে যাওয়া যাবে না
+            {t('auth.loginFooter')}
           </AppText>
         </View>
       </View>

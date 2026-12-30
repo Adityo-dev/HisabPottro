@@ -2,9 +2,13 @@ import { addDays } from 'date-fns';
 
 import { customerRepository } from '@/features/customers/repository/customerRepository';
 import { inventoryRepository } from '@/features/inventory/repository/inventoryRepository';
-import { PAYMENT_METHOD_LABELS, type PaymentMethodCode } from '@/lib/constants/app';
+import {
+  getPaymentMethodLabel,
+  type PaymentMethodCode,
+} from '@/lib/constants/app';
 import { ensureShopDataSeeded } from '@/lib/db/seedShopData';
 import { getDatabase } from '@/lib/db/sqlite';
+import { biText } from '@/lib/i18n';
 import type { NotificationPreferences } from '@/lib/stores/notification.store';
 import { formatPaisa } from '@/lib/utils/currency';
 import {
@@ -12,7 +16,7 @@ import {
   formatIsoDateKey,
   formatShortDateBn,
 } from '@/lib/utils/date';
-import { toBengaliDigits } from '@/lib/utils/digits';
+import { toLocaleDigits } from '@/lib/utils/digits';
 import { nowIso } from '@/lib/utils/ids';
 import { formatQuantity } from '@/lib/utils/number';
 
@@ -48,9 +52,12 @@ export const notificationRepository = {
             items.push({
               id: `notif-stock-out-${prod.id}`,
               category: 'low_stock',
-              badgeLabel: 'স্টক শেষ',
-              title: `${prod.name} — স্টক শেষ`,
-              description: `ন্যূনতম প্রয়োজন ${formatQuantity(prod.minStock, prod.baseUnit)}। দ্রুত ক্রয় করুন।`,
+              badgeLabel: biText('স্টক শেষ', 'Out of Stock'),
+              title: `${prod.name} — ${biText('স্টক শেষ', 'Out of Stock')}`,
+              description: biText(
+                `ন্যূনতম প্রয়োজন ${formatQuantity(prod.minStock, prod.baseUnit)}। দ্রুত ক্রয় করুন।`,
+                `Minimum required ${formatQuantity(prod.minStock, prod.baseUnit)}. Restock soon.`
+              ),
               severity: 'negative',
               amountPaisa: null,
               routeKind: 'inventory',
@@ -61,9 +68,12 @@ export const notificationRepository = {
             items.push({
               id: `notif-stock-low-${prod.id}`,
               category: 'low_stock',
-              badgeLabel: 'কম স্টক',
-              title: `${prod.name} — কম স্টক`,
-              description: `বর্তমান মজুদ ${formatQuantity(prod.currentStock, prod.baseUnit)} (ন্যূনতম ${formatQuantity(prod.minStock, prod.baseUnit)})`,
+              badgeLabel: biText('কম স্টক', 'Low Stock'),
+              title: `${prod.name} — ${biText('কম স্টক', 'Low Stock')}`,
+              description: biText(
+                `বর্তমান মজুদ ${formatQuantity(prod.currentStock, prod.baseUnit)} (ন্যূনতম ${formatQuantity(prod.minStock, prod.baseUnit)})`,
+                `Current stock ${formatQuantity(prod.currentStock, prod.baseUnit)} (min ${formatQuantity(prod.minStock, prod.baseUnit)})`
+              ),
               severity: 'warning',
               amountPaisa: null,
               routeKind: 'inventory',
@@ -84,9 +94,12 @@ export const notificationRepository = {
             items.push({
               id: `notif-expiry-${prod.id}`,
               category: 'expiry',
-              badgeLabel: 'মেয়াদ সতর্কতা',
-              title: `${prod.name} — মেয়াদ আসন্ন`,
-              description: `ব্যাচ ${prod.nearestBatchNumber ?? 'নির্ধারিত'} এর মেয়াদ ${formatShortDateBn(prod.nearestExpiryDate)} তারিখে শেষ হবে।`,
+              badgeLabel: biText('মেয়াদ সতর্কতা', 'Expiry Alert'),
+              title: `${prod.name} — ${biText('মেয়াদ আসন্ন', 'Expiring Soon')}`,
+              description: biText(
+                `ব্যাচ ${prod.nearestBatchNumber ?? 'নির্ধারিত'} এর মেয়াদ ${formatShortDateBn(prod.nearestExpiryDate)} তারিখে শেষ হবে।`,
+                `Batch ${prod.nearestBatchNumber ?? 'Assigned'} expires on ${formatShortDateBn(prod.nearestExpiryDate)}.`
+              ),
               severity: 'warning',
               amountPaisa: null,
               routeKind: 'inventory',
@@ -106,9 +119,12 @@ export const notificationRepository = {
         items.push({
           id: `notif-due-${customer.id}`,
           category: 'due_reminder',
-          badgeLabel: 'বাকি তাগাদা',
-          title: `${customer.name} — বকেয়া পাওনা`,
-          description: `মোবাইল: ${toBengaliDigits(customer.phone)} · মোট বকেয়া ${formatPaisa(customer.currentDuePaisa)}`,
+          badgeLabel: biText('বাকি তাগাদা', 'Due Reminder'),
+          title: `${customer.name} — ${biText('বকেয়া পাওনা', 'Outstanding Due')}`,
+          description: biText(
+            `মোবাইল: ${toLocaleDigits(customer.phone)} · মোট বকেয়া ${formatPaisa(customer.currentDuePaisa)}`,
+            `Mobile: ${toLocaleDigits(customer.phone)} · Total due ${formatPaisa(customer.currentDuePaisa)}`
+          ),
           severity: 'negative',
           amountPaisa: customer.currentDuePaisa,
           routeKind: 'customer',
@@ -128,15 +144,26 @@ export const notificationRepository = {
         [shopId]
       );
       for (const row of paymentRows) {
-        const methodLabel =
-          PAYMENT_METHOD_LABELS[row.method as PaymentMethodCode] ?? row.method;
+        const methodLabel = getPaymentMethodLabel(
+          row.method as PaymentMethodCode
+        );
         const isIncoming = row.direction === 'in';
         items.push({
           id: `notif-pay-${row.id}`,
           category: 'activity',
-          badgeLabel: isIncoming ? 'পেমেন্ট জমা' : 'পেমেন্ট প্রদান',
-          title: `${methodLabel} মাধ্যমে ${formatPaisa(row.amount_paisa)}`,
-          description: `${row.note?.trim() || (isIncoming ? 'নগদ/বাকি আদায়' : 'সাপ্লায়ার/খরচ পরিশোধ')} · ${formatDateTimeBn(row.paid_at)}`,
+          badgeLabel: isIncoming
+            ? biText('পেমেন্ট জমা', 'Payment Received')
+            : biText('পেমেন্ট প্রদান', 'Payment Out'),
+          title: biText(
+            `${methodLabel} মাধ্যমে ${formatPaisa(row.amount_paisa)}`,
+            `${formatPaisa(row.amount_paisa)} via ${methodLabel}`
+          ),
+          description: `${
+            row.note?.trim() ||
+            (isIncoming
+              ? biText('নগদ/বাকি আদায়', 'Cash / Due Collection')
+              : biText('সাপ্লায়ার/খরচ পরিশোধ', 'Supplier / Expense Payment'))
+          } · ${formatDateTimeBn(row.paid_at)}`,
           severity: isIncoming ? 'positive' : 'neutral',
           amountPaisa: row.amount_paisa,
           routeKind: 'payments',

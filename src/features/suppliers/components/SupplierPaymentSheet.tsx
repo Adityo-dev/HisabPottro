@@ -11,6 +11,7 @@ import {
   CurrencyText,
   PaymentMethodSelector,
 } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { parseInputToPaisa } from '@/lib/utils/currency';
@@ -34,6 +35,7 @@ export function SupplierPaymentSheet({
   onClose,
 }: SupplierPaymentSheetProps) {
   const { spacing } = useAppTheme();
+  const { bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
   const payMutation = usePaySupplierMutation();
 
@@ -75,25 +77,31 @@ export function SupplierPaymentSheet({
         amountPaisa: parseInputToPaisa(values.amountText),
         note: values.note?.trim() || null,
       });
-      showToast('সাপ্লায়ারকে পরিশোধ সম্পন্ন হয়েছে', 'success');
+      showToast(bi('সাপ্লায়ারকে পরিশোধ সম্পন্ন হয়েছে', 'Supplier payment recorded'), 'success');
       onClose();
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : 'পরিশোধ করা যায়নি',
+        error instanceof Error
+          ? error.message
+          : bi('পরিশোধ করা যায়নি', 'Payment failed'),
         'error'
       );
     }
   };
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title="দেনা পরিশোধ">
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={bi('দেনা পরিশোধ', 'Supplier Payment')}
+    >
       <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
         <View style={{ gap: spacing.xs }}>
           <AppText variant="body" weight="semibold">
             {supplier.companyName}
           </AppText>
           <AppText variant="secondary" color="secondary">
-            মোট বকেয়া দেনা:{' '}
+            {bi('মোট বকেয়া দেনা: ', 'Total Payable Due: ')}
             <CurrencyText
               paisa={Math.max(0, supplier.currentPayablePaisa)}
               variant="secondary"
@@ -106,7 +114,7 @@ export function SupplierPaymentSheet({
         {supplier.currentPayablePaisa > 0 ? (
           <View style={{ flexDirection: 'row', gap: spacing.xs }}>
             <AppButton
-              label="পুরো দেনা"
+              label={bi('পুরো দেনা', 'Full Due')}
               variant="secondary"
               size="sm"
               onPress={() =>
@@ -118,7 +126,7 @@ export function SupplierPaymentSheet({
               style={{ flex: 1 }}
             />
             <AppButton
-              label="অর্ধেক"
+              label={bi('অর্ধেক', 'Half')}
               variant="secondary"
               size="sm"
               onPress={() =>
@@ -139,12 +147,12 @@ export function SupplierPaymentSheet({
           name="amountText"
           render={({ field }) => (
             <AppInput
-              label="পরিশোধের পরিমাণ (টাকা)"
+              label={bi('পরিশোধের পরিমাণ (টাকা)', 'Payment Amount (BDT)')}
               value={field.value}
               onChangeText={field.onChange}
               numericMode={{ allowDecimal: true }}
               keyboardType="decimal-pad"
-              placeholder="০.০০"
+              placeholder={digits('0.00')}
               errorText={errors.amountText?.message}
             />
           )}
@@ -166,16 +174,16 @@ export function SupplierPaymentSheet({
           name="note"
           render={({ field }) => (
             <AppInput
-              label="নোট (ঐচ্ছিক)"
+              label={bi('নোট (ঐচ্ছিক)', 'Note (Optional)')}
               value={field.value ?? ''}
               onChangeText={field.onChange}
-              placeholder="যেমন: নগদ বা ব্যাংক ট্রান্সফার"
+              placeholder={bi('যেমন: নগদ বা ব্যাংক ট্রান্সফার', 'e.g. Cash or bank transfer')}
             />
           )}
         />
 
         <AppButton
-          label="পরিশোধ নিশ্চিত করুন"
+          label={bi('পরিশোধ নিশ্চিত করুন', 'Confirm Payment')}
           loading={payMutation.isPending}
           onPress={handleSubmit(onSubmit)}
           fullWidth

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SEED_SHOPS } from '@/data/authSeed';
 import { authQueryKeys } from '@/features/auth/hooks/useAuth';
 import { queryKeys } from '@/lib/query/queryClient';
-import { useSessionStore } from '@/lib/stores/session.store';
+import { type AppLocale, useSessionStore } from '@/lib/stores/session.store';
 
 import { settingsRepository } from '../repository/settingsRepository';
 import type {
@@ -77,6 +77,21 @@ export function useChangeCredentialsMutation() {
       settingsRepository.changeAccountCredentials(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: authQueryKeys.demoAccounts });
+    },
+  });
+}
+
+export function useUpdateShopLocaleMutation() {
+  const queryClient = useQueryClient();
+  const shopId = useSessionStore((s) => s.currentShopId) ?? SEED_SHOPS[0]!.id;
+
+  return useMutation({
+    mutationFn: (patch: {
+      readonly appLocale?: AppLocale;
+      readonly receiptLocale?: AppLocale;
+    }) => settingsRepository.updateShopLocale(shopId, patch),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.settings(shopId) });
     },
   });
 }

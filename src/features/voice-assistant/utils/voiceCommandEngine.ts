@@ -3,8 +3,13 @@ import { dashboardRepository } from '@/features/dashboard/repository/dashboardRe
 import { expenseRepository } from '@/features/expenses/repository/expenseRepository';
 import { inventoryRepository } from '@/features/inventory/repository/inventoryRepository';
 import { salesRepository } from '@/features/sales/repository/salesRepository';
+import { type AppLocale, useSessionStore } from '@/lib/stores/session.store';
 import { formatPaisa, parseInputToPaisa } from '@/lib/utils/currency';
-import { normalizeDigitsToEnglish, parseBilingualNumber, toBengaliDigits } from '@/lib/utils/digits';
+import {
+  normalizeDigitsToEnglish,
+  parseBilingualNumber,
+  toLocaleDigits,
+} from '@/lib/utils/digits';
 import { formatQuantity } from '@/lib/utils/number';
 
 import type {
@@ -51,10 +56,59 @@ export const VOICE_PRESET_COMMANDS: readonly VoicePresetCommand[] = [
   },
 ] as const;
 
+export const VOICE_PRESET_COMMANDS_EN: readonly VoicePresetCommand[] = [
+  {
+    id: 'today-sales',
+    label: "Today's Sales & Profit",
+    commandText: "What are today's total sales, cash, and profit?",
+    hint: 'Shows daily sales and cash balance',
+  },
+  {
+    id: 'low-stock',
+    label: 'Low Stock Items',
+    commandText: 'Show low stock products list',
+    hint: 'Items that need urgent restocking',
+  },
+  {
+    id: 'top-due',
+    label: 'Customer Dues',
+    commandText: 'Which customer has pending due?',
+    hint: 'Summary of credit receivables',
+  },
+  {
+    id: 'rice-stock',
+    label: 'Check Product Stock',
+    commandText: 'Check price and stock for Miniket Rice',
+    hint: 'Specific product rate and quantity',
+  },
+  {
+    id: 'cash-balance',
+    label: 'Cash Balance',
+    commandText: 'What is the total cash and account balance?',
+    hint: 'Cash, bKash, Nagad & bank summary',
+  },
+  {
+    id: 'add-expense',
+    label: 'Record Expense',
+    commandText: 'Record tea snacks expense 250 taka',
+    hint: 'Confirm to save directly to Expenses',
+  },
+] as const;
+
+export function getVoicePresetCommands(
+  locale?: AppLocale
+): readonly VoicePresetCommand[] {
+  const active = locale ?? useSessionStore.getState().locale;
+  return active === 'en' ? VOICE_PRESET_COMMANDS_EN : VOICE_PRESET_COMMANDS;
+}
+
 export async function processBanglaVoiceCommand(
   rawCommand: string,
-  shopId: string
+  shopId: string,
+  localeOverride?: AppLocale
 ): Promise<VoiceResolutionResult> {
+  const activeLocale = localeOverride ?? useSessionStore.getState().locale;
+  const isBn = activeLocale === 'bn';
   const recognizedText = rawCommand.trim();
   const normalized = normalizeDigitsToEnglish(recognizedText).toLowerCase();
 
@@ -62,15 +116,26 @@ export async function processBanglaVoiceCommand(
     return {
       intent: 'unknown',
       recognizedText: '',
-      replyText: 'কোনো কথা শোনা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন বা প্রশ্ন লিখুন।',
+      replyText: isBn
+        ? 'কোনো কথা শোনা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন বা প্রশ্ন লিখুন।'
+        : 'No speech detected. Please try again or type your question.',
       pendingAction: null,
     };
   }
 
   if (
-    normalized.includes('খরচ') &&
+    (normalized.includes('খরচ') ||
+      normalized.includes('expense') ||
+      normalized.includes('spend') ||
+      normalized.includes('cost')) &&
     /\d/.test(normalized) &&
-    (normalized.includes('টাকা') || normalized.includes('লিখ') || normalized.includes('যোগ'))
+    (normalized.includes('টাকা') ||
+      normalized.includes('লিখ') ||
+      normalized.includes('যোগ') ||
+      normalized.includes('tk') ||
+      normalized.includes('taka') ||
+      normalized.includes('add') ||
+      normalized.includes('record'))
   ) {
     const numMatch = normalized.match(/\d+(?:\.\d+)?/);
     const parsedAmount = numMatch ? parseBilingualNumber(numMatch[0]) : null;
@@ -79,18 +144,27 @@ export async function processBanglaVoiceCommand(
       const cleanedTitle =
         recognizedText
           .replace(/[০-৯0-9.,]+/g, '')
-          .replace(/(টাকা|লিখুন|লিখ|যোগ করুন|হিসাব করুন|দোকানের)/g, '')
-          .trim() || 'দৈনিক খরচ (ভয়েস এন্ট্রি)';
+          .replace(
+            /(টাকা|লিখুন|লিখ|যোগ করুন|হিসাব করুন|দোকানের|taka|tk|add|record|expense|cost|of|for)/gi,
+            ''
+          )
+          .trim() ||
+        (isBn ? 'দৈনিক খরচ (ভয়েস এন্ট্রি)' : 'Daily Expense (Voice Entry)');
 
+      const amountText = formatPaisa(amountPaisa, { bengaliDigits: isBn });
       return {
         intent: 'add_expense',
         recognizedText,
-        replyText: `"${cleanedTitle}" বাবদ ${formatPaisa(amountPaisa)} খরচ হিসেবে সংরক্ষণ করতে চান?`,
+        replyText: isBn
+          ? `"${cleanedTitle}" বাবদ ${amountText} খরচ হিসেবে সংরক্ষণ করতে চান?`
+          : `Save "${cleanedTitle}" for ${amountText} as an expense?`,
         pendingAction: {
           kind: 'create_expense',
           title: cleanedTitle,
           amountPaisa,
-          summaryText: `${cleanedTitle} — ${formatPaisa(amountPaisa)} (নগদ ক্যাশ)`,
+          summaryText: isBn
+            ? `${cleanedTitle} — ${amountText} (নগদ ক্যাশ)`
+            : `${cleanedTitle} — ${amountText} (Cash)`,
         },
       };
     }
@@ -99,7 +173,10 @@ export async function processBanglaVoiceCommand(
   if (
     normalized.includes('কম স্টক') ||
     normalized.includes('স্টক শেষ') ||
-    normalized.includes('শর্ট')
+    normalized.includes('শর্ট') ||
+    normalized.includes('low stock') ||
+    normalized.includes('out of stock') ||
+    normalized.includes('shortage')
   ) {
     const overview = await inventoryRepository.getInventoryOverview(shopId);
     const outCount = overview.valuation.outOfStockCount;
@@ -109,14 +186,18 @@ export async function processBanglaVoiceCommand(
       .slice(0, 3)
       .map(
         (item) =>
-          `${item.name} (${formatQuantity(item.currentStock, item.baseUnit)})`
+          `${item.name} (${formatQuantity(item.currentStock, item.baseUnit, isBn)})`
       )
       .join(', ');
 
     const replyText =
       overview.items.length === 0
-        ? 'এই মুহূর্তে কোনো পণ্যের স্টক কম বা শেষ নেই।'
-        : `মোট ${toBengaliDigits(lowCount)} টি পণ্য কম স্টকে এবং ${toBengaliDigits(outCount)} টি স্টক শেষে আছে। জরুরি পণ্য: ${topNames}।`;
+        ? isBn
+          ? 'এই মুহূর্তে কোনো পণ্যের স্টক কম বা শেষ নেই।'
+          : 'No products are currently low or out of stock.'
+        : isBn
+          ? `মোট ${toLocaleDigits(lowCount, activeLocale)} টি পণ্য কম স্টকে এবং ${toLocaleDigits(outCount, activeLocale)} টি স্টক শেষে আছে। জরুরি পণ্য: ${topNames}।`
+          : `${toLocaleDigits(lowCount, activeLocale)} products are low stock and ${toLocaleDigits(outCount, activeLocale)} are out of stock. Priority items: ${topNames}.`;
 
     return {
       intent: 'low_stock',
@@ -129,7 +210,10 @@ export async function processBanglaVoiceCommand(
   if (
     normalized.includes('বাকি') ||
     normalized.includes('পাওনা') ||
-    normalized.includes('কাস্টমার')
+    normalized.includes('কাস্টমার') ||
+    normalized.includes('due') ||
+    normalized.includes('receivable') ||
+    normalized.includes('customer')
   ) {
     const customers = await customerRepository.getCustomers(shopId, {
       dueOnly: true,
@@ -137,13 +221,20 @@ export async function processBanglaVoiceCommand(
     const totalDue = customers.reduce((sum, c) => sum + c.currentDuePaisa, 0);
     const top = customers.slice(0, 3);
     const topText = top
-      .map((c) => `${c.name} (${formatPaisa(c.currentDuePaisa)})`)
+      .map(
+        (c) =>
+          `${c.name} (${formatPaisa(c.currentDuePaisa, { bengaliDigits: isBn })})`
+      )
       .join(', ');
 
     const replyText =
       customers.length === 0
-        ? 'কোনো কাস্টমারের কাছে বর্তমানে বাকি পাওনা নেই।'
-        : `${toBengaliDigits(customers.length)} জন কাস্টমারের কাছে মোট ${formatPaisa(totalDue)} বাকি পাওনা রয়েছে। শীর্ষ বাকি: ${topText}।`;
+        ? isBn
+          ? 'কোনো কাস্টমারের কাছে বর্তমানে বাকি পাওনা নেই।'
+          : 'No customers currently have pending due.'
+        : isBn
+          ? `${toLocaleDigits(customers.length, activeLocale)} জন কাস্টমারের কাছে মোট ${formatPaisa(totalDue, { bengaliDigits: isBn })} বাকি পাওনা রয়েছে। শীর্ষ বাকি: ${topText}।`
+          : `${toLocaleDigits(customers.length, activeLocale)} customers owe a total of ${formatPaisa(totalDue, { bengaliDigits: isBn })}. Top dues: ${topText}.`;
 
     return {
       intent: 'customer_due',
@@ -158,19 +249,29 @@ export async function processBanglaVoiceCommand(
     normalized.includes('বিক্রি') ||
     normalized.includes('লাভ') ||
     normalized.includes('ক্যাশ') ||
-    normalized.includes('ব্যালেন্স')
+    normalized.includes('ব্যালেন্স') ||
+    normalized.includes('today') ||
+    normalized.includes('sale') ||
+    normalized.includes('profit') ||
+    normalized.includes('cash') ||
+    normalized.includes('balance')
   ) {
     const summary = await dashboardRepository.getSummary(shopId, 'today');
     return {
       intent: 'today_summary',
       recognizedText,
-      replyText: `আজ ${toBengaliDigits(summary.periodSalesCount)} টি চালানে মোট বিক্রি ${formatPaisa(summary.periodSalesPaisa)} এবং নিট লাভ ${formatPaisa(summary.periodNetProfitPaisa)}। হাতে ও অ্যাকাউন্টে মোট ক্যাশ রয়েছে ${formatPaisa(summary.totalCashPaisa)}।`,
+      replyText: isBn
+        ? `আজ ${toLocaleDigits(summary.periodSalesCount, activeLocale)} টি চালানে মোট বিক্রি ${formatPaisa(summary.periodSalesPaisa, { bengaliDigits: true })} এবং নিট লাভ ${formatPaisa(summary.periodNetProfitPaisa, { bengaliDigits: true })}। হাতে ও অ্যাকাউন্টে মোট ক্যাশ রয়েছে ${formatPaisa(summary.totalCashPaisa, { bengaliDigits: true })}।`
+        : `Today across ${toLocaleDigits(summary.periodSalesCount, activeLocale)} invoices: total sales ${formatPaisa(summary.periodSalesPaisa, { bengaliDigits: false })}, net profit ${formatPaisa(summary.periodNetProfitPaisa, { bengaliDigits: false })}. Total cash & accounts balance: ${formatPaisa(summary.totalCashPaisa, { bengaliDigits: false })}.`,
       pendingAction: null,
     };
   }
 
   const cleanedProductTerm = recognizedText
-    .replace(/(দাম|স্টক|কত|আছে|কি|এর|পণ্য|দেখাও|বলো|\?)/g, '')
+    .replace(
+      /(দাম|স্টক|কত|আছে|কি|এর|পণ্য|দেখাও|বলো|price|stock|check|how|much|and|for|of|\?)/gi,
+      ''
+    )
     .trim();
 
   if (cleanedProductTerm.length >= 2) {
@@ -182,7 +283,9 @@ export async function processBanglaVoiceCommand(
       return {
         intent: 'product_check',
         recognizedText,
-        replyText: `"${top.name}" এর বর্তমান স্টক ${formatQuantity(top.currentStock, top.baseUnit)} এবং খুচরা বিক্রয়মূল্য প্রতি ${top.baseUnit} ${formatPaisa(top.sellingPricePaisa)}।`,
+        replyText: isBn
+          ? `"${top.name}" এর বর্তমান স্টক ${formatQuantity(top.currentStock, top.baseUnit, true)} এবং খুচরা বিক্রয়মূল্য প্রতি ${top.baseUnit} ${formatPaisa(top.sellingPricePaisa, { bengaliDigits: true })}।`
+          : `"${top.name}" has ${formatQuantity(top.currentStock, top.baseUnit, false)} in stock, priced at ${formatPaisa(top.sellingPricePaisa, { bengaliDigits: false })}.`,
         pendingAction: null,
       };
     }
@@ -191,8 +294,9 @@ export async function processBanglaVoiceCommand(
   return {
     intent: 'unknown',
     recognizedText,
-    replyText:
-      'আপনার কথা বুঝতে পেরেছি, তবে সঠিক তথ্য খুঁজে পেতে "আজকের বিক্রি", "কম স্টক", "বাকি পাওনা" বা কোনো পণ্যের নাম উল্লেখ করে জিজ্ঞাসা করুন।',
+    replyText: isBn
+      ? 'আপনার কথা বুঝতে পেরেছি, তবে সঠিক তথ্য খুঁজে পেতে "আজকের বিক্রি", "কম স্টক", "বাকি পাওনা" বা কোনো পণ্যের নাম উল্লেখ করে জিজ্ঞাসা করুন।'
+      : 'Please ask about "today\'s sales", "low stock", "customer due", or mention a specific product name.',
     pendingAction: null,
   };
 }
@@ -203,16 +307,21 @@ export async function commitVoiceExpenseAction(
   title: string,
   amountPaisa: number
 ): Promise<string> {
+  const isBn = useSessionStore.getState().locale === 'bn';
   const categories = await expenseRepository.getExpenseCategories(shopId);
   const categoryId = categories[0]?.id;
   if (!categoryId) {
-    throw new Error('খরচের কোনো খাত পাওয়া যায়নি');
+    throw new Error(
+      isBn ? 'খরচের কোনো খাত পাওয়া যায়নি' : 'No expense category found'
+    );
   }
   return expenseRepository.createExpense(shopId, userId, {
     categoryId,
     title,
     amountPaisa,
     paymentMethod: 'cash',
-    note: 'বাংলা ভয়েস অ্যাসিস্ট্যান্ট থেকে সংরক্ষিত',
+    note: isBn
+      ? 'বাংলা ভয়েস অ্যাসিস্ট্যান্ট থেকে সংরক্ষিত'
+      : 'Recorded via Voice Assistant',
   });
 }

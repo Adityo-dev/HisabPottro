@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { biText } from '@/lib/i18n';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
 
 export function normalizeBangladeshPhone(raw: string): string {
@@ -18,7 +19,11 @@ export const phoneSchema = z
   .trim()
   .transform(normalizeBangladeshPhone)
   .refine((val) => /^01[3-9]\d{8}$/.test(val), {
-    message: 'সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন (যেমন ০১৭১১...)',
+    error: () =>
+      biText(
+        'সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন (যেমন ০১৭১১...)',
+        'Enter a valid 11-digit mobile number (e.g. 01711...)'
+      ),
   });
 
 export const pinSchema = z
@@ -26,7 +31,7 @@ export const pinSchema = z
   .trim()
   .transform(normalizeDigitsToEnglish)
   .refine((val) => /^\d{4}$/.test(val), {
-    message: '৪ সংখ্যার পিন লিখুন',
+    error: () => biText('৪ সংখ্যার পিন লিখুন', 'Enter a 4-digit PIN'),
   });
 
 export const loginPasswordSchema = z.object({
@@ -34,7 +39,13 @@ export const loginPasswordSchema = z.object({
   password: z
     .string()
     .trim()
-    .min(4, 'কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড দিন'),
+    .min(4, {
+      error: () =>
+        biText(
+          'কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড দিন',
+          'Password must be at least 4 characters'
+        ),
+    }),
 });
 
 export const loginPinSchema = z.object({
@@ -49,12 +60,22 @@ export const forgotPasswordSchema = z.object({
     .trim()
     .transform(normalizeDigitsToEnglish)
     .refine((val) => /^\d{4}$/.test(val), {
-      message: '৪ সংখ্যার ডেমো কোড (১২৩৪) দিন',
+      error: () =>
+        biText(
+          '৪ সংখ্যার ডেমো কোড (১২৩৪) দিন',
+          'Enter the 4-digit demo code (1234)'
+        ),
     }),
   newPassword: z
     .string()
     .trim()
-    .min(4, 'নতুন পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে'),
+    .min(4, {
+      error: () =>
+        biText(
+          'নতুন পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে',
+          'New password must be at least 4 characters'
+        ),
+    }),
 });
 
 export type LoginPasswordFormValues = z.input<typeof loginPasswordSchema>;

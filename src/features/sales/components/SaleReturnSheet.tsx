@@ -14,6 +14,7 @@ import {
   CurrencyText,
   PaymentMethodSelector,
 } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { calculateReturnLineRefundPaisa } from '@/lib/utils/calculations/sales.calculation';
@@ -41,6 +42,7 @@ function SaleReturnBody({
   readonly onClose: () => void;
 }) {
   const { colors, spacing } = useAppTheme();
+  const { bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
   const returnMutation = useReturnSaleMutation();
 
@@ -125,7 +127,13 @@ function SaleReturnBody({
       }));
 
     if (items.length === 0) {
-      showToast('কমপক্ষে ১টি পণ্যের ফেরত পরিমাণ নির্বাচন করুন', 'error');
+      showToast(
+        bi(
+          'কমপক্ষে ১টি পণ্যের ফেরত পরিমাণ নির্বাচন করুন',
+          'Select a return quantity for at least 1 item'
+        ),
+        'error'
+      );
       return;
     }
 
@@ -137,11 +145,19 @@ function SaleReturnBody({
         refundMethod: values.refundMethod,
         note: values.note,
       });
-      showToast('বিক্রি রিটার্ন ও স্টক সমন্বয় সম্পন্ন হয়েছে', 'success');
+      showToast(
+        bi(
+          'বিক্রি রিটার্ন ও স্টক সমন্বয় সম্পন্ন হয়েছে',
+          'Sale return and stock adjustment completed'
+        ),
+        'success'
+      );
       onClose();
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : 'রিটার্ন সম্পন্ন করা যায়নি',
+        error instanceof Error
+          ? error.message
+          : bi('রিটার্ন সম্পন্ন করা যায়নি', 'Could not complete return'),
         'error'
       );
     }
@@ -165,12 +181,13 @@ function SaleReturnBody({
                     {item.productName}
                   </AppText>
                   <AppText variant="caption" color="muted">
-                    ফেরতযোগ্য: {formatQuantity(maxReturn, item.unitName)}
+                    {bi('ফেরতযোগ্য:', 'Returnable:')}{' '}
+                    {formatQuantity(maxReturn, item.unitName)}
                   </AppText>
                 </View>
                 <View style={[styles.stepper, { gap: spacing.xs }]}>
                   <AppIconButton
-                    accessibilityLabel="কমান"
+                    accessibilityLabel={bi('কমান', 'Decrease')}
                     variant="surface"
                     size={32}
                     disabled={selectedQty <= 0}
@@ -184,10 +201,10 @@ function SaleReturnBody({
                     }
                   />
                   <AppText variant="body" weight="semibold" style={styles.qtyText}>
-                    {selectedQty}
+                    {digits(selectedQty)}
                   </AppText>
                   <AppIconButton
-                    accessibilityLabel="বাড়ান"
+                    accessibilityLabel={bi('বাড়ান', 'Increase')}
                     variant="surface"
                     size={32}
                     disabled={selectedQty >= maxReturn}
@@ -210,7 +227,7 @@ function SaleReturnBody({
       <AppCard padding="md">
         <View style={styles.refundSummaryRow}>
           <AppText variant="secondary" color="secondary">
-            আনুপাতিক রিটার্ন মূল্য
+            {bi('আনুপাতিক রিটার্ন মূল্য', 'Proportional Return Value')}
           </AppText>
           <CurrencyText
             paisa={totalRefundPaisa}
@@ -225,8 +242,11 @@ function SaleReturnBody({
         name="cashRefundText"
         render={({ field }) => (
           <AppInput
-            label="নগদ ফেরত পরিমাণ (টাকা)"
-            helperText="বাকি থাকলে তা সমন্বয় হয়ে অতিরিক্ত অংশ নগদ ফেরত হবে"
+            label={bi('নগদ ফেরত পরিমাণ (টাকা)', 'Cash Refund Amount (৳)')}
+            helperText={bi(
+              'বাকি থাকলে তা সমন্বয় হয়ে অতিরিক্ত অংশ নগদ ফেরত হবে',
+              'Outstanding due will be adjusted first and excess refunded'
+            )}
             value={field.value}
             onChangeText={field.onChange}
             numericMode={{ allowDecimal: true }}
@@ -241,7 +261,7 @@ function SaleReturnBody({
         name="refundMethod"
         render={({ field }) => (
           <PaymentMethodSelector
-            label="ফেরতের মাধ্যম"
+            label={bi('ফেরতের মাধ্যম', 'Refund Method')}
             value={field.value}
             onChange={field.onChange}
           />
@@ -253,17 +273,20 @@ function SaleReturnBody({
         name="note"
         render={({ field }) => (
           <AppInput
-            label="রিটার্নের কারণ"
+            label={bi('রিটার্নের কারণ', 'Reason for Return')}
             value={field.value}
             onChangeText={field.onChange}
-            placeholder="যেমন: পণ্যের সাইজ মিলেনি"
+            placeholder={bi(
+              'যেমন: পণ্যের সাইজ মিলেনি',
+              'e.g. Product size mismatch'
+            )}
             errorText={errors.note?.message}
           />
         )}
       />
 
       <AppButton
-        label="রিটার্ন নিশ্চিত করুন"
+        label={bi('রিটার্ন নিশ্চিত করুন', 'Confirm Return')}
         variant="danger"
         loading={returnMutation.isPending}
         onPress={handleSubmit(onSubmit)}
@@ -278,8 +301,13 @@ export function SaleReturnSheet({
   sale,
   onClose,
 }: SaleReturnSheetProps) {
+  const { bi } = useTranslation();
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title="বিক্রি রিটার্ন">
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={bi('বিক্রি রিটার্ন', 'Sale Return')}
+    >
       {visible && sale ? (
         <SaleReturnBody key={sale.id} sale={sale} onClose={onClose} />
       ) : null}

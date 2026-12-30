@@ -1,5 +1,6 @@
 import { ensureShopDataSeeded } from '@/lib/db/seedShopData';
 import { getDatabase } from '@/lib/db/sqlite';
+import { biText } from '@/lib/i18n';
 import type { PaymentMethodCode } from '@/lib/constants/app';
 import type { DashboardDatePreset } from '@/lib/stores/ui.store';
 import { getDateRange } from '@/lib/utils/date';
@@ -100,7 +101,12 @@ export const expenseRepository = {
       [categoryId]
     );
     if ((usage?.count ?? 0) > 0) {
-      throw new Error('এই খাতে খরচের হিসাব রয়েছে, তাই মুছা যাবে না');
+      throw new Error(
+        biText(
+          'এই খাতে খরচের হিসাব রয়েছে, তাই মুছা যাবে না',
+          'Cannot delete category while expenses exist in it'
+        )
+      );
     }
     await db.runAsync(
       `UPDATE expense_categories SET deleted_at = ?, updated_at = ? WHERE id = ?`,
@@ -192,7 +198,12 @@ export const expenseRepository = {
     const amount = Math.round(input.amountPaisa);
 
     if (amount <= 0) {
-      throw new Error('খরচের পরিমাণ ০-এর বেশি হতে হবে');
+      throw new Error(
+        biText(
+          'খরচের পরিমাণ ০-এর বেশি হতে হবে',
+          'Expense amount must be greater than 0'
+        )
+      );
     }
 
     await db.withTransactionAsync(async () => {
@@ -247,7 +258,12 @@ export const expenseRepository = {
     const amount = Math.round(input.amountPaisa);
 
     if (amount <= 0) {
-      throw new Error('খরচের পরিমাণ ০-এর বেশি হতে হবে');
+      throw new Error(
+        biText(
+          'খরচের পরিমাণ ০-এর বেশি হতে হবে',
+          'Expense amount must be greater than 0'
+        )
+      );
     }
 
     await db.withTransactionAsync(async () => {

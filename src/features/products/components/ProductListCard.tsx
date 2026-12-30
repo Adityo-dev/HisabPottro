@@ -9,8 +9,8 @@ import {
   AppText,
   CurrencyText,
 } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
-import { toBengaliDigits } from '@/lib/utils/digits';
 import { formatQuantity } from '@/lib/utils/number';
 
 import type { ProductListItem } from '../types/product.types';
@@ -31,12 +31,13 @@ export function ProductListCard({
   onToggleSelect,
 }: ProductListCardProps) {
   const { colors, radius, spacing } = useAppTheme();
+  const { bi, digits } = useTranslation();
 
   const isOut = item.currentStock <= 0;
   const isLow = item.currentStock > 0 && item.currentStock <= item.minStock;
   const stockTone = isOut ? 'negative' : isLow ? 'warning' : 'positive';
   const stockLabel = isOut
-    ? 'স্টক শেষ'
+    ? bi('স্টক শেষ', 'Out of Stock')
     : formatQuantity(item.currentStock, item.baseUnit);
 
   return (
@@ -84,14 +85,17 @@ export function ProductListCard({
             {item.categoryName}
             {item.brandName ? ` · ${item.brandName}` : ''} · {item.sku}
             {item.variantCount > 0
-              ? ` · ${toBengaliDigits(item.variantCount)} ভ্যারিয়েন্ট`
+              ? bi(
+                  ` · ${digits(item.variantCount)} ভ্যারিয়েন্ট`,
+                  ` · ${digits(item.variantCount)} variants`
+                )
               : ''}
           </AppText>
 
           <View style={[styles.priceRow, { gap: spacing.md }]}>
             <View style={[styles.pricePair, { gap: spacing.xs }]}>
               <AppText variant="caption" color="muted">
-                বিক্রয়:
+                {bi('বিক্রয়:', 'Sale:')}
               </AppText>
               <CurrencyText
                 paisa={item.sellingPricePaisa}
@@ -101,7 +105,7 @@ export function ProductListCard({
             </View>
             <View style={[styles.pricePair, { gap: spacing.xs }]}>
               <AppText variant="caption" color="muted">
-                পাইকারি:
+                {bi('পাইকারি:', 'Wholesale:')}
               </AppText>
               <CurrencyText
                 paisa={item.wholesalePricePaisa}
@@ -110,7 +114,7 @@ export function ProductListCard({
               />
             </View>
             {item.status === 'archived' ? (
-              <AppBadge label="আর্কাইভ" tone="neutral" showDot={false} />
+              <AppBadge label={bi('আর্কাইভ', 'Archived')} tone="neutral" showDot={false} />
             ) : null}
           </View>
         </View>

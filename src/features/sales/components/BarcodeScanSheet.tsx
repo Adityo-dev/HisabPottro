@@ -10,6 +10,7 @@ import {
   AppText,
   CurrencyText,
 } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
@@ -30,6 +31,7 @@ export function BarcodeScanSheet({
   onClose,
 }: BarcodeScanSheetProps) {
   const { colors, radius, spacing } = useAppTheme();
+  const { t, bi } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
   const [codeInput, setCodeInput] = useState('');
 
@@ -40,7 +42,7 @@ export function BarcodeScanSheet({
   const handleLookup = (rawCode?: string) => {
     const clean = normalizeDigitsToEnglish((rawCode ?? codeInput).trim()).toLowerCase();
     if (!clean) {
-      showToast('বারকোড বা SKU লিখুন', 'error');
+      showToast(bi('বারকোড বা SKU লিখুন', 'Enter a barcode or SKU'), 'error');
       return;
     }
     const found = products.find(
@@ -48,7 +50,10 @@ export function BarcodeScanSheet({
         p.barcode?.toLowerCase() === clean || p.sku.toLowerCase() === clean
     );
     if (!found) {
-      showToast('এই বারকোডে কোনো পণ্য পাওয়া যায়নি', 'error');
+      showToast(
+        bi('এই বারকোডে কোনো পণ্য পাওয়া যায়নি', 'No product found for this barcode'),
+        'error'
+      );
       return;
     }
     onSelectProduct(found);
@@ -60,7 +65,7 @@ export function BarcodeScanSheet({
     <AppBottomSheet
       visible={visible}
       onClose={onClose}
-      title="বারকোড স্ক্যান (ডেমো)"
+      title={bi('বারকোড স্ক্যান (ডেমো)', 'Barcode Scan (Demo)')}
     >
       <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
         <View
@@ -81,14 +86,20 @@ export function BarcodeScanSheet({
             weight="medium"
             style={{ color: colors.heroText }}
           >
-            ক্যামেরা বারকোড স্ক্যানার (সিমুলেটেড)
+            {bi(
+              'ক্যামেরা বারকোড স্ক্যানার (সিমুলেটেড)',
+              'Camera Barcode Scanner (Simulated)'
+            )}
           </AppText>
           <AppText
             variant="caption"
             align="center"
             style={{ color: colors.heroTextMuted }}
           >
-            বারকোড নম্বর লিখুন অথবা নিচের ডেমো তালিকা থেকে একটি স্ক্যান করুন
+            {bi(
+              'বারকোড নম্বর লিখুন অথবা নিচের ডেমো তালিকা থেকে একটি স্ক্যান করুন',
+              'Enter a barcode number or pick a quick demo item below'
+            )}
           </AppText>
         </View>
 
@@ -96,16 +107,16 @@ export function BarcodeScanSheet({
           <AppInput
             value={codeInput}
             onChangeText={setCodeInput}
-            placeholder="যেমন: 890100100001"
+            placeholder={bi('যেমন: 890100100001', 'e.g. 890100100001')}
             containerStyle={styles.flexInput}
           />
-          <AppButton label="খুঁজুন" onPress={() => handleLookup()} />
+          <AppButton label={t('common.search')} onPress={() => handleLookup()} />
         </View>
 
         {quickBarcodes.length > 0 ? (
           <View style={{ gap: spacing.xs }}>
             <AppText variant="secondary" color="secondary" weight="medium">
-              দ্রুত ডেমো স্ক্যান
+              {bi('দ্রুত ডেমো স্ক্যান', 'Quick Demo Scan')}
             </AppText>
             <View style={{ gap: spacing.xs }}>
               {quickBarcodes.map((prod) => (
@@ -125,7 +136,7 @@ export function BarcodeScanSheet({
                       </AppText>
                     </View>
                     <AppButton
-                      label="যোগ করুন"
+                      label={t('common.add')}
                       variant="secondary"
                       size="sm"
                       onPress={() => {

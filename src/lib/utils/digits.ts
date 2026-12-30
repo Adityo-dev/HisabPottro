@@ -1,3 +1,5 @@
+import { useSessionStore, type AppLocale } from '@/lib/stores/session.store';
+
 const BENGALI_TO_ENGLISH: Record<string, string> = {
   '০': '0',
   '১': '1',
@@ -31,6 +33,17 @@ export function normalizeDigitsToEnglish(value: string): string {
 export function toBengaliDigits(value: string | number): string {
   const str = String(value);
   return str.replace(/[0-9]/g, (digit) => ENGLISH_TO_BENGALI[digit] ?? digit);
+}
+
+export function toLocaleDigits(
+  value: string | number,
+  locale?: AppLocale
+): string {
+  const activeLocale = locale ?? useSessionStore.getState().locale;
+  const str = String(value);
+  return activeLocale === 'bn'
+    ? toBengaliDigits(str)
+    : normalizeDigitsToEnglish(str);
 }
 
 export interface NumericSanitizeOptions {

@@ -3,8 +3,8 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppButton, AppText } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 export interface PinKeypadProps {
   readonly pin: string;
@@ -29,6 +29,7 @@ export function PinKeypad({
   errorText,
 }: PinKeypadProps) {
   const { colors, layout, radius, spacing } = useAppTheme();
+  const { t, bi, digits } = useTranslation();
 
   const handleKeyPress = (key: string) => {
     if (loading) return;
@@ -94,10 +95,10 @@ export function PinKeypad({
                   accessibilityRole="button"
                   accessibilityLabel={
                     key === 'clear'
-                      ? 'সব মুছুন'
+                      ? bi('সব মুছুন', 'Clear all')
                       : key === 'back'
-                        ? 'এক সংখ্যা মুছুন'
-                        : toBengaliDigits(key)
+                        ? bi('এক সংখ্যা মুছুন', 'Delete digit')
+                        : digits(key)
                   }
                   disabled={loading}
                   onPress={() => handleKeyPress(key)}
@@ -122,11 +123,11 @@ export function PinKeypad({
                     />
                   ) : key === 'clear' ? (
                     <AppText variant="secondary" color="secondary" weight="medium">
-                      মুছুন
+                      {bi('মুছুন', 'Clear')}
                     </AppText>
                   ) : (
                     <AppText variant="title" weight="medium" tabular>
-                      {toBengaliDigits(key)}
+                      {digits(key)}
                     </AppText>
                   )}
                 </Pressable>
@@ -137,7 +138,11 @@ export function PinKeypad({
       </View>
 
       <AppButton
-        label={loading ? 'যাচাই করা হচ্ছে' : 'পিন দিয়ে প্রবেশ করুন'}
+        label={
+          loading
+            ? bi('যাচাই করা হচ্ছে', 'Verifying...')
+            : t('auth.pinSubmitButton')
+        }
         variant="primary"
         size="lg"
         fullWidth

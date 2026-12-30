@@ -8,6 +8,7 @@ import { AppDivider } from '@/components/ui/AppDivider';
 import { AppText } from '@/components/ui/AppText';
 import { CurrencyText } from '@/components/data-display/CurrencyText';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
 import { formatDateTimeBn } from '@/lib/utils/date';
 
@@ -38,6 +39,7 @@ export function LedgerTimelineCard({
   emptyDescription,
 }: LedgerTimelineCardProps) {
   const { colors, radius, spacing } = useAppTheme();
+  const { locale } = useTranslation();
 
   if (entries.length === 0) {
     return (
@@ -112,7 +114,7 @@ export function LedgerTimelineCard({
                 </View>
 
                 <AppText variant="caption" color="muted" tabular>
-                  {formatDateTimeBn(entry.timestamp)}
+                  {formatDateTimeBn(entry.timestamp, locale)}
                 </AppText>
 
                 {entry.note ? (

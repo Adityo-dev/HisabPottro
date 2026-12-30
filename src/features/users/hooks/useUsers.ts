@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { authQueryKeys } from '@/features/auth/hooks/useAuth';
+import { biText } from '@/lib/i18n';
 import { queryKeys } from '@/lib/query/queryClient';
 import { useSessionStore } from '@/lib/stores/session.store';
 
@@ -36,7 +37,7 @@ export function useCreateMemberMutation() {
   return useMutation({
     mutationFn: (input: Omit<CreateMemberInput, 'shopId'>) => {
       if (!shopId) {
-        throw new Error('দোকান নির্বাচন করা নেই');
+        throw new Error(biText('দোকান নির্বাচন করা নেই', 'No shop selected'));
       }
       return userRepository.createMember({ ...input, shopId });
     },

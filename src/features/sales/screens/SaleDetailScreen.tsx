@@ -24,12 +24,15 @@ import {
   LoadingState,
   PaymentMethodSelector,
 } from '@/components';
-import { PAYMENT_METHOD_LABELS, type PaymentMethodCode } from '@/lib/constants/app';
+import {
+  getPaymentMethodLabel,
+  type PaymentMethodCode,
+} from '@/lib/constants/app';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { parseInputToPaisa } from '@/lib/utils/currency';
 import { formatDateTimeBn } from '@/lib/utils/date';
-import { toBengaliDigits } from '@/lib/utils/digits';
 import { formatQuantity } from '@/lib/utils/number';
 
 import { ReceiptPreviewSheet } from '../components/ReceiptPreviewSheet';
@@ -42,6 +45,7 @@ import {
 export function SaleDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, spacing } = useAppTheme();
+  const { bi, locale, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
 
   const detailQuery = useSaleDetailQuery(id ?? '');
@@ -71,7 +75,7 @@ export function SaleDetailScreen() {
     if (!sale) return;
     const amountPaisa = parseInputToPaisa(payAmountText);
     if (amountPaisa <= 0) {
-      showToast('সঠিক পরিমাণ লিখুন', 'error');
+      showToast(bi('সঠিক পরিমাণ লিখুন', 'Enter a valid amount'), 'error');
       return;
     }
 
@@ -82,10 +86,10 @@ export function SaleDetailScreen() {
         amountPaisa,
       });
       setCollectOpen(false);
-      showToast('বাকি টাকা জমা হয়েছে', 'success');
+      showToast(bi('বাকি টাকা জমা হয়েছে', 'Payment recorded'), 'success');
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : 'জমা করা যায়নি',
+        error instanceof Error ? error.message : bi('জমা করা যায়নি', 'Failed to collect payment'),
         'error'
       );
     }
@@ -95,13 +99,17 @@ export function SaleDetailScreen() {
     <AppScreen
       header={
         <AppHeader
-          title={sale?.invoiceNo ?? 'বিক্রি চালান'}
-          subtitle={sale ? formatDateTimeBn(sale.soldAt) : 'চালানের বিবরণ'}
+          title={sale?.invoiceNo ?? bi('বিক্রি চালান', 'Sales Invoice')}
+          subtitle={
+            sale
+              ? formatDateTimeBn(sale.soldAt, locale)
+              : bi('চালানের বিবরণ', 'Invoice Details')
+          }
           showBack
           rightAction={
             sale ? (
               <AppButton
-                label="রসিদ"
+                label={bi('রসিদ', 'Receipt')}
                 variant="secondary"
                 size="sm"
                 leftIcon={
@@ -119,10 +127,10 @@ export function SaleDetailScreen() {
       }
     >
       {detailQuery.isLoading ? (
-        <LoadingState label="চালানের তথ্য লোড হচ্ছে" />
+        <LoadingState label={bi('চালানের তথ্য লোড হচ্ছে', 'Loading invoice...')} />
       ) : detailQuery.isError || !sale ? (
         <ErrorState
-          title="বিক্রির চালান পাওয়া যায়নি"
+          title={bi('বিক্রির চালান পাওয়া যায়নি', 'Invoice not found')}
           onRetry={() => void detailQuery.refetch()}
         />
       ) : (
@@ -138,7 +146,7 @@ export function SaleDetailScreen() {
                     </AppText>
                     {sale.customerPhone ? (
                       <AppText variant="caption" color="muted">
-                        {toBengaliDigits(sale.customerPhone)}
+                        {digits(sale.customerPhone)}
                       </AppText>
                     ) : null}
                   </View>
@@ -148,10 +156,10 @@ export function SaleDetailScreen() {
                   <AppBadge
                     label={
                       sale.paymentStatus === 'paid'
-                        ? 'পরিশোধিত'
+                        ? bi('পরিশোধিত', 'Paid')
                         : sale.paymentStatus === 'partial'
-                          ? 'আংশিক'
-                          : 'বাকি'
+                          ? bi('আংশিক', 'Partial')
+                          : bi('বাকি', 'Due')
                     }
                     tone={
                       sale.paymentStatus === 'paid'
@@ -165,8 +173,8 @@ export function SaleDetailScreen() {
                     <AppBadge
                       label={
                         sale.status === 'returned'
-                          ? 'সম্পূর্ণ রিটার্ন'
-                          : 'আংশিক রিটার্ন'
+                          ? bi('সম্পূর্ণ রিটার্ন', 'Fully Returned')
+                          : bi('আংশিক রিটার্ন', 'Partial Return')
                       }
                       tone="neutral"
                     />
@@ -176,7 +184,8 @@ export function SaleDetailScreen() {
 
               {sale.note ? (
                 <AppText variant="caption" color="secondary">
-                  নোট: {sale.note}
+                  {bi('নোট: ', 'Note: ')}
+                  {sale.note}
                 </AppText>
               ) : null}
             </View>
@@ -184,7 +193,10 @@ export function SaleDetailScreen() {
 
           <View style={{ gap: spacing.sm }}>
             <AppSectionHeader
-              title={`বিক্রিত পণ্য (${toBengaliDigits(sale.items.length)})`}
+              title={bi(
+                `বিক্রিত পণ্য (${digits(sale.items.length)})`,
+                `Sold Items (${digits(sale.items.length)})`
+              )}
             />
             <AppCard padding="none">
               {sale.items.map((item, idx) => (
@@ -211,14 +223,14 @@ export function SaleDetailScreen() {
                             variant="caption"
                             color="secondary"
                           />
-                          {item.discountPaisa > 0 ? ' (ছাড়সহ)' : ''}
+                          {item.discountPaisa > 0 ? bi(' (ছাড়সহ)', ' (with disc.)') : ''}
                         </AppText>
                       </View>
                       <CurrencyText paisa={item.netTotalPaisa} weight="semibold" />
                     </View>
                     {item.returnedDisplayQuantity > 0 ? (
                       <AppText variant="caption" color="warning">
-                        রিটার্ন হয়েছে:{' '}
+                        {bi('রিটার্ন হয়েছে: ', 'Returned: ')}
                         {formatQuantity(
                           item.returnedDisplayQuantity,
                           item.unitName
@@ -236,14 +248,14 @@ export function SaleDetailScreen() {
             <View style={{ gap: spacing.xs }}>
               <View style={styles.sumRow}>
                 <AppText variant="secondary" color="secondary">
-                  উপমোট
+                  {bi('উপমোট', 'Subtotal')}
                 </AppText>
                 <CurrencyText paisa={sale.subtotalPaisa} />
               </View>
               {sale.discountPaisa > 0 ? (
                 <View style={styles.sumRow}>
                   <AppText variant="secondary" color="secondary">
-                    ডিসকাউন্ট
+                    {bi('ডিসকাউন্ট', 'Discount')}
                   </AppText>
                   <CurrencyText
                     paisa={-sale.discountPaisa}
@@ -254,7 +266,7 @@ export function SaleDetailScreen() {
               {sale.taxPaisa > 0 ? (
                 <View style={styles.sumRow}>
                   <AppText variant="secondary" color="secondary">
-                    ট্যাক্স
+                    {bi('ট্যাক্স', 'Tax')}
                   </AppText>
                   <CurrencyText paisa={sale.taxPaisa} />
                 </View>
@@ -262,7 +274,7 @@ export function SaleDetailScreen() {
               {sale.roundOffPaisa !== 0 ? (
                 <View style={styles.sumRow}>
                   <AppText variant="secondary" color="secondary">
-                    রাউন্ড অফ
+                    {bi('রাউন্ড অফ', 'Round Off')}
                   </AppText>
                   <CurrencyText paisa={sale.roundOffPaisa} />
                 </View>
@@ -270,7 +282,7 @@ export function SaleDetailScreen() {
               <AppDivider />
               <View style={styles.sumRow}>
                 <AppText variant="body" weight="semibold">
-                  সর্বমোট বিল
+                  {bi('সর্বমোট বিল', 'Grand Total')}
                 </AppText>
                 <CurrencyText
                   paisa={sale.grandTotalPaisa}
@@ -280,7 +292,7 @@ export function SaleDetailScreen() {
               </View>
               <View style={styles.sumRow}>
                 <AppText variant="secondary" color="positive">
-                  জমা
+                  {bi('জমা', 'Paid')}
                 </AppText>
                 <CurrencyText
                   paisa={sale.paidPaisa}
@@ -291,7 +303,7 @@ export function SaleDetailScreen() {
               {sale.duePaisa > 0 ? (
                 <View style={styles.sumRow}>
                   <AppText variant="secondary" color="negative">
-                    বাকি পাওনা
+                    {bi('বাকি পাওনা', 'Due Balance')}
                   </AppText>
                   <CurrencyText
                     paisa={sale.duePaisa}
@@ -306,7 +318,7 @@ export function SaleDetailScreen() {
           <View style={[styles.actionsRow, { gap: spacing.sm }]}>
             {sale.duePaisa > 0 ? (
               <AppButton
-                label="বাকি আদায়"
+                label={bi('বাকি আদায়', 'Collect Due')}
                 leftIcon={
                   <Wallet
                     size={16}
@@ -320,7 +332,7 @@ export function SaleDetailScreen() {
             ) : null}
             {canReturnAny ? (
               <AppButton
-                label="পণ্য রিটার্ন"
+                label={bi('পণ্য রিটার্ন', 'Return Items')}
                 variant="secondary"
                 leftIcon={
                   <RotateCcw
@@ -337,7 +349,7 @@ export function SaleDetailScreen() {
 
           {sale.payments.length > 0 ? (
             <View style={{ gap: spacing.sm }}>
-              <AppSectionHeader title="পেমেন্ট বিবরণ" />
+              <AppSectionHeader title={bi('পেমেন্ট বিবরণ', 'Payment History')} />
               <AppCard padding="none">
                 {sale.payments.map((pay, idx) => (
                   <React.Fragment key={pay.id}>
@@ -354,15 +366,13 @@ export function SaleDetailScreen() {
                       <View style={styles.lineTop}>
                         <View style={{ gap: 2 }}>
                           <AppBadge
-                            label={
-                              PAYMENT_METHOD_LABELS[pay.method] ?? pay.method
-                            }
+                            label={getPaymentMethodLabel(pay.method, locale)}
                             tone={
                               pay.direction === 'in' ? 'positive' : 'negative'
                             }
                           />
                           <AppText variant="caption" color="muted">
-                            {formatDateTimeBn(pay.paidAt)}
+                            {formatDateTimeBn(pay.paidAt, locale)}
                           </AppText>
                         </View>
                         <CurrencyText
@@ -403,11 +413,11 @@ export function SaleDetailScreen() {
       <AppBottomSheet
         visible={collectOpen}
         onClose={() => setCollectOpen(false)}
-        title="চালানের বাকি আদায়"
+        title={bi('চালানের বাকি আদায়', 'Collect Invoice Due')}
       >
         <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
           <AppInput
-            label="আদায়ের পরিমাণ (টাকা)"
+            label={bi('আদায়ের পরিমাণ (টাকা)', 'Amount (BDT)')}
             value={payAmountText}
             onChangeText={setPayAmountText}
             numericMode={{ allowDecimal: true }}
@@ -415,7 +425,7 @@ export function SaleDetailScreen() {
           />
           <PaymentMethodSelector value={payMethod} onChange={setPayMethod} />
           <AppButton
-            label="জমা নিশ্চিত করুন"
+            label={bi('জমা নিশ্চিত করুন', 'Confirm Payment')}
             loading={collectDueMutation.isPending}
             onPress={() => void handleConfirmCollect()}
             fullWidth

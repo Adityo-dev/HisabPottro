@@ -10,6 +10,7 @@ import React, { useEffect, useState } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
 import { getElevation } from '@/lib/theme/shadows';
 
@@ -27,6 +28,7 @@ export function FloatingTabBar({
   insets,
 }: FloatingTabBarProps) {
   const { colors, fonts, radius, spacing } = useAppTheme();
+  const { bi } = useTranslation();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   useEffect(() => {
@@ -114,7 +116,7 @@ export function FloatingTabBar({
                 key={route.key}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isFocused }}
-                accessibilityLabel="নতুন বিক্রি"
+                accessibilityLabel={bi('নতুন বিক্রি', 'New Sale')}
                 onPress={onPress}
                 style={({ pressed }) => [
                   styles.centerSlot,

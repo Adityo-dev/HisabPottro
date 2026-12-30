@@ -20,9 +20,9 @@ import {
   ListItem,
   LoadingState,
 } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import {
   useCategoriesQuery,
@@ -38,6 +38,7 @@ import {
 
 export function CategoriesScreen() {
   const { colors, spacing } = useAppTheme();
+  const { bi, t, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
 
   const categoriesQuery = useCategoriesQuery();
@@ -80,14 +81,14 @@ export function CategoriesScreen() {
     try {
       if (editing) {
         await updateMutation.mutateAsync({ id: editing.id, values: payload });
-        showToast('ক্যাটাগরি আপডেট হয়েছে', 'success');
+        showToast(bi('ক্যাটাগরি আপডেট হয়েছে', 'Category updated'), 'success');
       } else {
         await createMutation.mutateAsync(payload);
-        showToast('নতুন ক্যাটাগরি যোগ হয়েছে', 'success');
+        showToast(bi('নতুন ক্যাটাগরি যোগ হয়েছে', 'New category added'), 'success');
       }
       setSheetOpen(false);
     } catch {
-      showToast('সংরক্ষণ করা যায়নি', 'error');
+      showToast(bi('সংরক্ষণ করা যায়নি', 'Failed to save'), 'error');
     }
   });
 
@@ -95,15 +96,18 @@ export function CategoriesScreen() {
     if (!deleteTarget) return;
     try {
       await deleteMutation.mutateAsync(deleteTarget.id);
-      showToast('ক্যাটাগরি মুছে ফেলা হয়েছে', 'info');
+      showToast(bi('ক্যাটাগরি মুছে ফেলা হয়েছে', 'Category removed'), 'info');
       setDeleteTarget(null);
     } catch {
-      showToast('মুছে ফেলা যায়নি', 'error');
+      showToast(bi('মুছে ফেলা যায়নি', 'Could not delete'), 'error');
     }
   };
 
   const parentOptions = [
-    { value: 'none', label: 'মূল ক্যাটাগরি (কোনো প্যারেন্ট নেই)' },
+    {
+      value: 'none',
+      label: bi('মূল ক্যাটাগরি (কোনো প্যারেন্ট নেই)', 'Top-level category (no parent)'),
+    },
     ...categories
       .filter((c) => c.id !== editing?.id && !c.parentId)
       .map((c) => ({ value: c.id, label: c.name })),
@@ -113,12 +117,12 @@ export function CategoriesScreen() {
     <AppScreen
       header={
         <AppHeader
-          title="ক্যাটাগরি ও সাব-ক্যাটাগরি"
-          subtitle={`${toBengaliDigits(categories.length)}টি ক্যাটাগরি`}
+          title={bi('ক্যাটাগরি ও সাব-ক্যাটাগরি', 'Categories & Subcategories')}
+          subtitle={bi(`${digits(categories.length)}টি ক্যাটাগরি`, `${digits(categories.length)} categories`)}
           showBack
           rightAction={
             <AppButton
-              label="নতুন"
+              label={bi('নতুন', 'New')}
               size="sm"
               leftIcon={
                 <Plus
@@ -134,12 +138,15 @@ export function CategoriesScreen() {
       }
     >
       {categoriesQuery.isLoading ? (
-        <LoadingState label="ক্যাটাগরি লোড হচ্ছে" />
+        <LoadingState label={bi('ক্যাটাগরি লোড হচ্ছে', 'Loading categories...')} />
       ) : categories.length === 0 ? (
         <EmptyState
-          title="কোনো ক্যাটাগরি নেই"
-          description="পণ্যের ধরন সাজাতে নতুন ক্যাটাগরি তৈরি করুন।"
-          actionLabel="নতুন ক্যাটাগরি"
+          title={bi('কোনো ক্যাটাগরি নেই', 'No categories')}
+          description={bi(
+            'পণ্যের ধরন সাজাতে নতুন ক্যাটাগরি তৈরি করুন।',
+            'Create categories to organize your products.'
+          )}
+          actionLabel={bi('নতুন ক্যাটাগরি', 'New Category')}
           onAction={openCreate}
         />
       ) : (
@@ -150,8 +157,11 @@ export function CategoriesScreen() {
                 title={cat.name}
                 subtitle={
                   cat.parentName
-                    ? `মূল: ${cat.parentName} · ${toBengaliDigits(cat.productCount)}টি পণ্য`
-                    : `${toBengaliDigits(cat.productCount)}টি পণ্য`
+                    ? bi(
+                        `মূল: ${cat.parentName} · ${digits(cat.productCount)}টি পণ্য`,
+                        `Parent: ${cat.parentName} · ${digits(cat.productCount)} items`
+                      )
+                    : bi(`${digits(cat.productCount)}টি পণ্য`, `${digits(cat.productCount)} items`)
                 }
                 leftIcon={
                   <FolderTree
@@ -163,10 +173,10 @@ export function CategoriesScreen() {
                 rightContent={
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
                     {cat.parentName ? (
-                      <AppBadge label="সাব" tone="neutral" showDot={false} />
+                      <AppBadge label={bi('সাব', 'Sub')} tone="neutral" showDot={false} />
                     ) : null}
                     <AppIconButton
-                      accessibilityLabel="এডিট"
+                      accessibilityLabel={bi('এডিট', 'Edit')}
                       variant="ghost"
                       size={36}
                       onPress={() => openEdit(cat)}
@@ -179,7 +189,7 @@ export function CategoriesScreen() {
                       }
                     />
                     <AppIconButton
-                      accessibilityLabel="মুছুন"
+                      accessibilityLabel={bi('মুছুন', 'Delete')}
                       variant="ghost"
                       size={36}
                       onPress={() => setDeleteTarget(cat)}
@@ -203,25 +213,29 @@ export function CategoriesScreen() {
       <AppBottomSheet
         visible={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        title={editing ? 'ক্যাটাগরি এডিট' : 'নতুন ক্যাটাগরি'}
+        title={
+          editing
+            ? bi('ক্যাটাগরি এডিট', 'Edit Category')
+            : bi('নতুন ক্যাটাগরি', 'New Category')
+        }
       >
         <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
           <FormField
             control={control}
             name="name"
-            label="ক্যাটাগরির নাম"
-            placeholder="যেমন: চাল ও ডাল"
+            label={bi('ক্যাটাগরির নাম', 'Category Name')}
+            placeholder={bi('যেমন: চাল ও ডাল', 'e.g. Rice & Pulses')}
           />
 
           <AppSelect
-            label="মূল ক্যাটাগরি (ঐচ্ছিক)"
+            label={bi('মূল ক্যাটাগরি (ঐচ্ছিক)', 'Parent Category (Optional)')}
             value={parentId}
             options={parentOptions}
             onChange={setParentId}
           />
 
           <AppButton
-            label={editing ? 'আপডেট করুন' : 'সংরক্ষণ করুন'}
+            label={editing ? bi('আপডেট করুন', 'Update') : t('common.save')}
             loading={createMutation.isPending || updateMutation.isPending}
             onPress={onSubmit}
             fullWidth
@@ -231,9 +245,12 @@ export function CategoriesScreen() {
 
       <ConfirmDialog
         visible={Boolean(deleteTarget)}
-        title="ক্যাটাগরি মুছে ফেলবেন?"
-        description={`"${deleteTarget?.name ?? ''}" তালিকা থেকে সরানো হবে।`}
-        confirmLabel="মুছুন"
+        title={bi('ক্যাটাগরি মুছে ফেলবেন?', 'Delete category?')}
+        description={bi(
+          `"${deleteTarget?.name ?? ''}" তালিকা থেকে সরানো হবে।`,
+          `"${deleteTarget?.name ?? ''}" will be removed from categories.`
+        )}
+        confirmLabel={t('common.delete')}
         destructive
         loading={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}

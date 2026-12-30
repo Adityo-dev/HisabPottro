@@ -21,6 +21,7 @@ import {
 } from '@/components';
 import { CustomerFormSheet } from '@/features/customers/components/CustomerFormSheet';
 import { useCustomersQuery } from '@/features/customers/hooks/useCustomers';
+import { useTranslation } from '@/lib/i18n';
 import { useCartStore } from '@/lib/stores/cart.store';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
@@ -34,8 +35,8 @@ import {
   type DiscountMode,
 } from '@/lib/utils/calculations/sales.calculation';
 import { parseInputToPaisa } from '@/lib/utils/currency';
-import { parseBilingualNumber, toBengaliDigits } from '@/lib/utils/digits';
-import { formatQuantity } from '@/lib/utils/number';
+import { parseBilingualNumber } from '@/lib/utils/digits';
+import { formatQuantity, localizeUnitName } from '@/lib/utils/number';
 
 import {
   useCreateSaleMutation,
@@ -47,11 +48,6 @@ export interface PosCheckoutSheetProps {
   readonly onClose: () => void;
   readonly onSaleCreated: (saleId: string) => void;
 }
-
-const DISCOUNT_MODES = [
-  { id: 'fixed', label: 'টাকা (৳)' },
-  { id: 'percent', label: 'শতাংশ (%)' },
-] as const;
 
 function PosCheckoutBody({
   defaultTaxPercent,
@@ -65,7 +61,16 @@ function PosCheckoutBody({
   readonly onSaleCreated: (saleId: string) => void;
 }) {
   const { colors, radius, spacing } = useAppTheme();
+  const { locale, t, bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
+
+  const discountModes = useMemo(
+    () => [
+      { id: 'fixed' as const, label: bi('টাকা (৳)', 'Amount (৳)') },
+      { id: 'percent' as const, label: bi('শতাংশ (%)', 'Percent (%)') },
+    ],
+    [bi]
+  );
 
   const items = useCartStore((s) => s.items);
   const customerId = useCartStore((s) => s.customerId);
@@ -127,16 +132,19 @@ function PosCheckoutBody({
 
   const customerOptions = useMemo(
     () => [
-      { value: '__walkin__', label: 'নগদ কাস্টমার (সাধারণ বিক্রি)' },
+      {
+        value: '__walkin__',
+        label: bi('নগদ কাস্টমার (সাধারণ বিক্রি)', 'Walk-in Customer (Cash Sale)'),
+      },
       ...(customersQuery.data ?? []).map((c) => ({
         value: c.id,
         label: c.name,
-        subtitle: `${toBengaliDigits(c.phone)} · বাকি: ${toBengaliDigits(
+        subtitle: `${digits(c.phone)} · ${bi('বাকি:', 'Due:')} ${digits(
           Math.max(0, Math.round(c.currentDuePaisa / 100))
         )} ৳`,
       })),
     ],
-    [customersQuery.data]
+    [bi, customersQuery.data, digits]
   );
 
   const parsedPayments = parsePaymentLinesPaisa(effectivePaymentLines);
@@ -161,11 +169,14 @@ function PosCheckoutBody({
 
   const handleConfirmSale = async () => {
     if (items.length === 0) {
-      showToast('কার্টে কোনো পণ্য নেই', 'error');
+      showToast(bi('কার্টে কোনো পণ্য নেই', 'Cart is empty'), 'error');
       return;
     }
     if (duePaisa > 0 && !customerId) {
-      showToast('বাকি বিক্রির জন্য কাস্টমার নির্বাচন করুন', 'error');
+      showToast(
+        bi('বাকি বিক্রির জন্য কাস্টমার নির্বাচন করুন', 'Select a customer for credit sale'),
+        'error'
+      );
       return;
     }
 
@@ -194,11 +205,16 @@ function PosCheckoutBody({
 
       clearCart();
       onClose();
-      showToast('বিক্রি সফলভাবে সম্পন্ন হয়েছে', 'success');
+      showToast(
+        bi('বিক্রি সফলভাবে সম্পন্ন হয়েছে', 'Sale completed successfully'),
+        'success'
+      );
       onSaleCreated(saleId);
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : 'বিক্রি সংরক্ষণ করা যায়নি',
+        error instanceof Error
+          ? error.message
+          : bi('বিক্রি সংরক্ষণ করা যায়নি', 'Could not save sale'),
         'error'
       );
     }
@@ -233,11 +249,11 @@ function PosCheckoutBody({
                         variant="caption"
                         color="secondary"
                       />{' '}
-                      / {item.unitName}
+                      / {localizeUnitName(item.unitName, locale)}
                     </AppText>
                   </View>
                   <AppIconButton
-                    accessibilityLabel="কার্ট থেকে মুছুন"
+                    accessibilityLabel={bi('কার্ট থেকে মুছুন', 'Remove from cart')}
                     variant="ghost"
                     size={32}
                     onPress={() => removeItem(item.productId, item.variantId)}
@@ -254,7 +270,7 @@ function PosCheckoutBody({
                 <View style={styles.lineBottom}>
                   <View style={[styles.qtyRow, { gap: spacing.xs }]}>
                     <AppIconButton
-                      accessibilityLabel="পরিমাণ কমান"
+                      accessibilityLabel={bi('পরিমাণ কমান', 'Decrease quantity')}
                       variant="surface"
                       size={32}
                       onPress={() =>
@@ -280,7 +296,7 @@ function PosCheckoutBody({
                       {formatQuantity(item.quantity, item.unitName)}
                     </AppText>
                     <AppIconButton
-                      accessibilityLabel="পরিমাণ বাড়ান"
+                      accessibilityLabel={bi('পরিমাণ বাড়ান', 'Increase quantity')}
                       variant="surface"
                       size={32}
                       onPress={() =>
@@ -302,8 +318,14 @@ function PosCheckoutBody({
                       <AppButton
                         label={
                           item.unitMode === 'pack'
-                            ? `${item.baseUnit}-এ`
-                            : `${item.packUnit}-এ`
+                            ? bi(
+                                `${item.baseUnit}-এ`,
+                                `In ${localizeUnitName(item.baseUnit, 'en')}`
+                              )
+                            : bi(
+                                `${item.packUnit}-এ`,
+                                `In ${localizeUnitName(item.packUnit ?? '', 'en')}`
+                              )
                         }
                         variant="secondary"
                         size="sm"
@@ -318,7 +340,7 @@ function PosCheckoutBody({
 
                 <View style={styles.discountRow}>
                   <AppInput
-                    label="আইটেম ছাড় (টাকা)"
+                    label={bi('আইটেম ছাড় (টাকা)', 'Item Discount (৳)')}
                     value={
                       item.discountPaisa > 0
                         ? (item.discountPaisa / 100).toString()
@@ -333,7 +355,7 @@ function PosCheckoutBody({
                     }
                     numericMode={{ allowDecimal: true }}
                     keyboardType="decimal-pad"
-                    placeholder="০"
+                    placeholder={digits('0')}
                     containerStyle={{ flex: 1 }}
                   />
                 </View>
@@ -346,10 +368,10 @@ function PosCheckoutBody({
       <View style={{ gap: spacing.xs }}>
         <View style={styles.customerHeader}>
           <AppText variant="secondary" color="secondary" weight="medium">
-            কাস্টমার নির্বাচন
+            {bi('কাস্টমার নির্বাচন', 'Select Customer')}
           </AppText>
           <AppButton
-            label="নতুন কাস্টমার"
+            label={bi('নতুন কাস্টমার', 'New Customer')}
             variant="ghost"
             size="sm"
             leftIcon={
@@ -362,7 +384,7 @@ function PosCheckoutBody({
           value={customerId ?? '__walkin__'}
           options={customerOptions}
           searchable
-          sheetTitle="কাস্টমার নির্বাচন করুন"
+          sheetTitle={bi('কাস্টমার নির্বাচন করুন', 'Select Customer')}
           onChange={(val) =>
             setCustomerId(val === '__walkin__' ? null : val)
           }
@@ -372,11 +394,11 @@ function PosCheckoutBody({
       <AppCard padding="md">
         <View style={{ gap: spacing.md }}>
           <AppText variant="body" weight="semibold">
-            বিল ও ডিসকাউন্ট হিসাব
+            {bi('বিল ও ডিসকাউন্ট হিসাব', 'Bill & Discount Summary')}
           </AppText>
 
           <AppSegmentedTabs
-            options={DISCOUNT_MODES}
+            options={discountModes}
             selectedId={orderDiscountMode}
             onSelect={(nextMode) => {
               handleDiscountTextChange(discountInput, nextMode);
@@ -387,36 +409,36 @@ function PosCheckoutBody({
             <AppInput
               label={
                 orderDiscountMode === 'fixed'
-                  ? 'মোট ছাড় (টাকা)'
-                  : 'মোট ছাড় (%)'
+                  ? bi('মোট ছাড় (টাকা)', 'Order Discount (৳)')
+                  : bi('মোট ছাড় (%)', 'Order Discount (%)')
               }
               value={discountInput}
-              onChangeText={(t) => handleDiscountTextChange(t)}
+              onChangeText={(txt) => handleDiscountTextChange(txt)}
               numericMode={{ allowDecimal: true }}
               keyboardType="decimal-pad"
-              placeholder="০"
+              placeholder={digits('0')}
               containerStyle={styles.halfCol}
             />
             <AppInput
-              label="ভ্যাট / ট্যাক্স (%)"
+              label={bi('ভ্যাট / ট্যাক্স (%)', 'VAT / Tax (%)')}
               value={taxInput}
-              onChangeText={(t) => {
-                setTaxInput(t);
-                const n = parseBilingualNumber(t) ?? 0;
+              onChangeText={(txt) => {
+                setTaxInput(txt);
+                const n = parseBilingualNumber(txt) ?? 0;
                 setTaxRatePercent(
                   Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0
                 );
               }}
               numericMode={{ allowDecimal: true }}
               keyboardType="decimal-pad"
-              placeholder="০"
+              placeholder={digits('0')}
               containerStyle={styles.halfCol}
             />
           </View>
 
           <View style={styles.switchRow}>
             <AppText variant="secondary" color="secondary">
-              টাকার ভগ্নাংশ রাউন্ড-অফ
+              {bi('টাকার ভগ্নাংশ রাউন্ড-অফ', 'Round Total to Whole Taka')}
             </AppText>
             <AppSwitch value={roundToTaka} onValueChange={setRoundToTaka} />
           </View>
@@ -426,14 +448,14 @@ function PosCheckoutBody({
           <View style={{ gap: 4 }}>
             <View style={styles.sumRow}>
               <AppText variant="secondary" color="secondary">
-                উপমোট
+                {t('common.subtotal')}
               </AppText>
               <CurrencyText paisa={totals.subtotalPaisa} />
             </View>
             {totals.orderDiscountPaisa > 0 ? (
               <View style={styles.sumRow}>
                 <AppText variant="secondary" color="secondary">
-                  অর্ডার ডিসকাউন্ট
+                  {bi('অর্ডার ডিসকাউন্ট', 'Order Discount')}
                 </AppText>
                 <CurrencyText
                   paisa={-totals.orderDiscountPaisa}
@@ -444,14 +466,14 @@ function PosCheckoutBody({
             {totals.taxPaisa > 0 ? (
               <View style={styles.sumRow}>
                 <AppText variant="secondary" color="secondary">
-                  ট্যাক্স
+                  {t('common.tax')}
                 </AppText>
                 <CurrencyText paisa={totals.taxPaisa} />
               </View>
             ) : null}
             <View style={styles.sumRow}>
               <AppText variant="body" weight="semibold">
-                সর্বমোট বিল
+                {t('common.grandTotal')}
               </AppText>
               <CurrencyText
                 paisa={totals.grandTotalPaisa}
@@ -467,7 +489,7 @@ function PosCheckoutBody({
         grandTotalPaisa={totals.grandTotalPaisa}
         lines={effectivePaymentLines}
         onChangeLines={setCustomPaymentLines}
-        dueLabel="কাস্টমারের বাকি থাকবে"
+        dueLabel={bi('কাস্টমারের বাকি থাকবে', 'Customer Due')}
       />
 
       {duePaisa > 0 && !customerId ? (
@@ -483,20 +505,29 @@ function PosCheckoutBody({
           ]}
         >
           <AppText variant="secondary" color="negative" weight="medium">
-            বাকি রাখতে চাইলে উপরে একজন কাস্টমার নির্বাচন করুন
+            {bi(
+              'বাকি রাখতে চাইলে উপরে একজন কাস্টমার নির্বাচন করুন',
+              'Select a customer above to record credit due'
+            )}
           </AppText>
         </View>
       ) : null}
 
       <AppInput
-        label="চালান নোট (ঐচ্ছিক)"
+        label={bi('চালান নোট (ঐচ্ছিক)', 'Invoice Note (Optional)')}
         value={note}
         onChangeText={setNote}
-        placeholder="ক্রেতা বা ডেলিভারি সংক্রান্ত নোট"
+        placeholder={bi(
+          'ক্রেতা বা ডেলিভারি সংক্রান্ত নোট',
+          'Note about customer or delivery'
+        )}
       />
 
       <AppButton
-        label="বিক্রি নিশ্চিত করুন ও রসিদ দেখুন"
+        label={bi(
+          'বিক্রি নিশ্চিত করুন ও রসিদ দেখুন',
+          'Confirm Sale & View Receipt'
+        )}
         loading={createSaleMutation.isPending}
         disabled={duePaisa > 0 && !customerId}
         onPress={() => void handleConfirmSale()}
@@ -517,6 +548,7 @@ export function PosCheckoutSheet({
   onClose,
   onSaleCreated,
 }: PosCheckoutSheetProps) {
+  const { bi, digits } = useTranslation();
   const itemCount = useCartStore((s) => s.items.length);
   const settingsQuery = useShopCheckoutSettingsQuery();
 
@@ -524,7 +556,10 @@ export function PosCheckoutSheet({
     <AppBottomSheet
       visible={visible}
       onClose={onClose}
-      title={`কার্ট ও বিল (${toBengaliDigits(itemCount)})`}
+      title={bi(
+        `কার্ট ও বিল (${digits(itemCount)})`,
+        `Cart & Checkout (${digits(itemCount)})`
+      )}
       maxHeightPercent={92}
     >
       {visible ? (

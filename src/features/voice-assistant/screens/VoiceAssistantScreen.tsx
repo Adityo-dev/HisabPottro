@@ -29,6 +29,7 @@ import {
   ListItem,
 } from '@/components';
 import { SEED_SHOPS, SEED_USERS } from '@/data/authSeed';
+import { useTranslation } from '@/lib/i18n';
 import { useSessionStore } from '@/lib/stores/session.store';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useVoiceHistoryStore } from '@/lib/stores/voiceHistory.store';
@@ -38,18 +39,20 @@ import { formatDateTimeBn } from '@/lib/utils/date';
 import type { VoiceResolutionResult } from '../types/voice.types';
 import {
   commitVoiceExpenseAction,
+  getVoicePresetCommands,
   processBanglaVoiceCommand,
-  VOICE_PRESET_COMMANDS,
 } from '../utils/voiceCommandEngine';
 
 type ListeningPhase = 'idle' | 'listening' | 'processing';
 
 export function VoiceAssistantScreen() {
   const { colors, radius, spacing } = useAppTheme();
+  const { locale, t, bi, digits } = useTranslation();
   const queryClient = useQueryClient();
   const showToast = useUiStore((s) => s.showToast);
   const shopId = useSessionStore((s) => s.currentShopId) ?? SEED_SHOPS[0]!.id;
   const userId = useSessionStore((s) => s.currentUserId) ?? SEED_USERS[0]!.id;
+  const presetCommands = getVoicePresetCommands(locale);
 
   const historyItems = useVoiceHistoryStore((s) => s.items);
   const addHistoryItem = useVoiceHistoryStore((s) => s.addHistoryItem);
@@ -147,7 +150,13 @@ export function VoiceAssistantScreen() {
       });
       setActiveHistoryId(createdId);
     } catch {
-      showToast('ভয়েস কমান্ড প্রক্রিয়া করতে সমস্যা হয়েছে', 'error');
+      showToast(
+        bi(
+          'ভয়েস কমান্ড প্রক্রিয়া করতে সমস্যা হয়েছে',
+          'Could not process voice command'
+        ),
+        'error'
+      );
     } finally {
       setPhase('idle');
     }
@@ -167,9 +176,8 @@ export function VoiceAssistantScreen() {
     stopSpeech();
     setPhase('listening');
     const sample =
-      VOICE_PRESET_COMMANDS[
-        historyItems.length % VOICE_PRESET_COMMANDS.length
-      ] ?? VOICE_PRESET_COMMANDS[0]!;
+      presetCommands[historyItems.length % presetCommands.length] ??
+      presetCommands[0]!;
 
     listenTimeoutRef.current = setTimeout(() => {
       listenTimeoutRef.current = null;
@@ -193,7 +201,7 @@ export function VoiceAssistantScreen() {
         typeof SpeechSynthesisUtterance !== 'undefined'
       ) {
         const utterance = new SpeechSynthesisUtterance(activeResult.replyText);
-        utterance.lang = 'bn-BD';
+        utterance.lang = locale === 'en' ? 'en-US' : 'bn-BD';
         utterance.rate = 0.95;
         utterance.onend = () => setIsSpeaking(false);
         utterance.onerror = () => setIsSpeaking(false);
@@ -226,16 +234,27 @@ export function VoiceAssistantScreen() {
       }
       setActiveResult({
         ...activeResult,
-        replyText: `${action.summaryText} সফলভাবে খরচের খাতায় সংরক্ষণ করা হয়েছে।`,
+        replyText: bi(
+          `${action.summaryText} সফলভাবে খরচের খাতায় সংরক্ষণ করা হয়েছে।`,
+          `${action.summaryText} has been saved to Expenses.`
+        ),
         pendingAction: null,
       });
       void queryClient.invalidateQueries({ queryKey: ['expenses', shopId] });
       void queryClient.invalidateQueries({ queryKey: ['cashbook', shopId] });
       void queryClient.invalidateQueries({ queryKey: ['dashboard', shopId] });
-      showToast('ভয়েস কমান্ড অনুযায়ী খরচ সংরক্ষিত হয়েছে', 'success');
+      showToast(
+        bi(
+          'ভয়েস কমান্ড অনুযায়ী খরচ সংরক্ষিত হয়েছে',
+          'Expense saved from voice command'
+        ),
+        'success'
+      );
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : 'কাজটি সংরক্ষণ করা যায়নি',
+        err instanceof Error
+          ? err.message
+          : bi('কাজটি সংরক্ষণ করা যায়নি', 'Could not save action'),
         'error'
       );
     } finally {
@@ -247,7 +266,7 @@ export function VoiceAssistantScreen() {
     if (!activeResult) return;
     setActiveResult({
       ...activeResult,
-      replyText: 'অনুরোধটি বাতিল করা হয়েছে।',
+      replyText: bi('অনুরোধটি বাতিল করা হয়েছে।', 'Action cancelled.'),
       pendingAction: null,
     });
   };
@@ -257,8 +276,11 @@ export function VoiceAssistantScreen() {
       header={
         <AppHeader
           showBack
-          title="বাংলা ভয়েস অ্যাসিস্ট্যান্ট"
-          subtitle="কথা বা নমুনা কমান্ডে দ্রুত দোকানের তথ্য জানুন (ডেমো)"
+          title={bi('বাংলা ভয়েস অ্যাসিস্ট্যান্ট', 'Voice Assistant')}
+          subtitle={bi(
+            'কথা বা নমুনা কমান্ডে দ্রুত দোকানের তথ্য জানুন (ডেমো)',
+            'Ask or tap preset commands for quick shop insights (Demo)'
+          )}
         />
       }
     >
@@ -269,20 +291,29 @@ export function VoiceAssistantScreen() {
               <AppBadge
                 label={
                   phase === 'listening'
-                    ? 'শোনা হচ্ছে...'
+                    ? bi('শোনা হচ্ছে...', 'Listening...')
                     : phase === 'processing'
-                      ? 'তথ্য খোঁজা হচ্ছে...'
-                      : 'ভয়েস কমান্ড প্রস্তুত'
+                      ? bi('তথ্য খোঁজা হচ্ছে...', 'Processing...')
+                      : bi('ভয়েস কমান্ড প্রস্তুত', 'Ready for Voice Command')
                 }
                 tone={phase === 'listening' ? 'warning' : 'accent'}
               />
               <AppText variant="body" weight="semibold" align="center">
                 {phase === 'listening'
-                  ? 'আপনার বাংলা কথা শোনা হচ্ছে'
-                  : 'মাইক্রোফোনে চাপ দিয়ে জিজ্ঞাসা করুন'}
+                  ? bi(
+                      'আপনার বাংলা কথা শোনা হচ্ছে',
+                      'Listening to your voice command'
+                    )
+                  : bi(
+                      'মাইক্রোফোনে চাপ দিয়ে জিজ্ঞাসা করুন',
+                      'Tap the microphone to ask'
+                    )}
               </AppText>
               <AppText variant="caption" color="muted" align="center">
-                এটি ফ্রন্টএন্ড সিমুলেটেড ভয়েস সহকারী — আপনার দোকানের আসল SQLite তথ্য থেকেই উত্তর দেয়।
+                {bi(
+                  'এটি ফ্রন্টএন্ড সিমুলেটেড ভয়েস সহকারী — আপনার দোকানের আসল SQLite তথ্য থেকেই উত্তর দেয়।',
+                  'Simulated frontend voice assistant — answers directly from your local SQLite store records.'
+                )}
               </AppText>
             </View>
 
@@ -308,8 +339,8 @@ export function VoiceAssistantScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={
                     phase === 'listening'
-                      ? 'ভয়েস শোনা বন্ধ করুন'
-                      : 'বাংলা ভয়েস কমান্ড শুরু করুন'
+                      ? bi('ভয়েস শোনা বন্ধ করুন', 'Stop listening')
+                      : bi('বাংলা ভয়েস কমান্ড শুরু করুন', 'Start voice command')
                   }
                   onPress={handleMicToggle}
                   style={({ pressed }) => [
@@ -344,7 +375,10 @@ export function VoiceAssistantScreen() {
             <View style={[styles.manualInputRow, { gap: spacing.xs }]}>
               <View style={{ flex: 1 }}>
                 <AppInput
-                  placeholder="যেমন: আজকের বিক্রি কত? বা নাস্তা খরচ ২০০ টাকা লিখ"
+                  placeholder={bi(
+                    'যেমন: আজকের বিক্রি কত? বা নাস্তা খরচ ২০০ টাকা লিখ',
+                    'e.g. Today sales? or Record snacks expense 200 taka'
+                  )}
                   value={commandInput}
                   onChangeText={setCommandInput}
                   returnKeyType="send"
@@ -352,7 +386,7 @@ export function VoiceAssistantScreen() {
                 />
               </View>
               <AppIconButton
-                accessibilityLabel="কমান্ড পাঠান"
+                accessibilityLabel={bi('কমান্ড পাঠান', 'Send command')}
                 variant="accent"
                 size={46}
                 icon={
@@ -370,12 +404,14 @@ export function VoiceAssistantScreen() {
 
         {activeResult ? (
           <View style={{ gap: spacing.sm }}>
-            <AppSectionHeader title="ভয়েস উত্তর ও ফলাফল" />
+            <AppSectionHeader
+              title={bi('ভয়েস উত্তর ও ফলাফল', 'Assistant Response')}
+            />
             <AppCard padding="md">
               <View style={{ gap: spacing.sm }}>
                 <View>
                   <AppText variant="caption" color="muted">
-                    শনাক্তকৃত বাংলা কথা
+                    {bi('শনাক্তকৃত বাংলা কথা', 'Recognized Command')}
                   </AppText>
                   <AppText variant="body" weight="medium">
                     “{activeResult.recognizedText}”
@@ -393,11 +429,15 @@ export function VoiceAssistantScreen() {
                         color={colors.accentText}
                       />
                       <AppText variant="caption" weight="semibold" color="secondary">
-                        সহায়কের উত্তর
+                        {bi('সহায়কের উত্তর', 'Assistant Reply')}
                       </AppText>
                     </View>
                     <AppButton
-                      label={isSpeaking ? 'থামুন' : 'শুনুন'}
+                      label={
+                        isSpeaking
+                          ? bi('থামুন', 'Stop')
+                          : bi('শুনুন', 'Listen')
+                      }
                       variant="secondary"
                       size="sm"
                       leftIcon={
@@ -436,14 +476,14 @@ export function VoiceAssistantScreen() {
                     ]}
                   >
                     <AppText variant="secondary" weight="semibold">
-                      নিশ্চিতকরণ প্রয়োজন
+                      {bi('নিশ্চিতকরণ প্রয়োজন', 'Confirmation Required')}
                     </AppText>
                     <AppText variant="caption" color="secondary">
                       {activeResult.pendingAction.summaryText}
                     </AppText>
                     <View style={[styles.confirmBtns, { gap: spacing.sm }]}>
                       <AppButton
-                        label="বাতিল"
+                        label={t('common.cancel')}
                         variant="secondary"
                         size="sm"
                         leftIcon={
@@ -457,7 +497,7 @@ export function VoiceAssistantScreen() {
                         style={{ flex: 1 }}
                       />
                       <AppButton
-                        label="নিশ্চিত ও সংরক্ষণ করুন"
+                        label={bi('নিশ্চিত ও সংরক্ষণ করুন', 'Confirm & Save')}
                         size="sm"
                         loading={confirmPending}
                         leftIcon={
@@ -480,10 +520,10 @@ export function VoiceAssistantScreen() {
 
         <View style={{ gap: spacing.sm }}>
           <AppSectionHeader
-            title="দ্রুত বাংলা নমুনা কমান্ড"
+            title={bi('দ্রুত বাংলা নমুনা কমান্ড', 'Quick Sample Commands')}
             rightSlot={
               <AppText variant="caption" color="muted">
-                এক ক্লিকে পরীক্ষা
+                {bi('এক ক্লিকে পরীক্ষা', 'One-tap try')}
               </AppText>
             }
           />
@@ -492,7 +532,7 @@ export function VoiceAssistantScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={[styles.presetRow, { gap: spacing.xs }]}
           >
-            {VOICE_PRESET_COMMANDS.map((preset) => (
+            {presetCommands.map((preset) => (
               <Pressable
                 key={preset.id}
                 onPress={() => {
@@ -524,13 +564,15 @@ export function VoiceAssistantScreen() {
 
         <View style={{ gap: spacing.sm }}>
           <AppSectionHeader
-            title="ভয়েস কমান্ড ইতিহাস"
-            actionLabel={historyItems.length > 0 ? 'মুছুন' : undefined}
+            title={bi('ভয়েস কমান্ড ইতিহাস', 'Command History')}
+            actionLabel={
+              historyItems.length > 0 ? bi('মুছুন', 'Clear') : undefined
+            }
             onActionPress={historyItems.length > 0 ? clearHistory : undefined}
             rightSlot={
               historyItems.length === 0 ? (
                 <AppText variant="caption" color="muted" tabular>
-                  ০ টি
+                  {bi(`${digits(0)} টি`, `${digits(0)}`)}
                 </AppText>
               ) : undefined
             }
@@ -538,8 +580,11 @@ export function VoiceAssistantScreen() {
 
           {historyItems.length === 0 ? (
             <EmptyState
-              title="ইতিহাস খালি"
-              description="নতুন ভয়েস প্রশ্ন করলে এখানে সংরক্ষিত থাকবে।"
+              title={bi('ইতিহাস খালি', 'History is empty')}
+              description={bi(
+                'নতুন ভয়েস প্রশ্ন করলে এখানে সংরক্ষিত থাকবে।',
+                'Recent voice queries will be saved here.'
+              )}
             />
           ) : (
             <AppCard padding="none">
@@ -547,7 +592,10 @@ export function VoiceAssistantScreen() {
                 <React.Fragment key={`${item.id}-${idx}`}>
                   <ListItem
                     title={item.recognizedText}
-                    subtitle={`${item.replyText}\n${formatDateTimeBn(item.createdAt)}`}
+                    subtitle={`${item.replyText}\n${formatDateTimeBn(
+                      item.createdAt,
+                      locale
+                    )}`}
                     leftIcon={
                       <History
                         size={16}
@@ -557,10 +605,13 @@ export function VoiceAssistantScreen() {
                     }
                     rightContent={
                       item.actionExecuted ? (
-                        <AppBadge label="সংরক্ষিত" tone="positive" />
+                        <AppBadge
+                          label={bi('সংরক্ষিত', 'Saved')}
+                          tone="positive"
+                        />
                       ) : (
                         <AppIconButton
-                          accessibilityLabel="আবার চালান"
+                          accessibilityLabel={bi('আবার চালান', 'Run again')}
                           variant="ghost"
                           size={34}
                           icon={

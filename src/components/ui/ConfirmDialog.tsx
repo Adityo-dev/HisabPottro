@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
 
 import { AppButton } from './AppButton';
@@ -23,14 +24,17 @@ export function ConfirmDialog({
   visible,
   title,
   description,
-  confirmLabel = 'নিশ্চিত করুন',
-  cancelLabel = 'বাতিল',
+  confirmLabel,
+  cancelLabel,
   destructive = false,
   loading = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   const { spacing } = useAppTheme();
+  const { t } = useTranslation();
+  const resolvedConfirm = confirmLabel ?? t('common.confirm');
+  const resolvedCancel = cancelLabel ?? t('common.cancel');
 
   return (
     <AppModal
@@ -48,7 +52,7 @@ export function ConfirmDialog({
       <View style={[styles.actions, { gap: spacing.sm }]}>
         <View style={styles.actionItem}>
           <AppButton
-            label={cancelLabel}
+            label={resolvedCancel}
             variant="secondary"
             disabled={loading}
             onPress={onCancel}
@@ -57,7 +61,7 @@ export function ConfirmDialog({
         </View>
         <View style={styles.actionItem}>
           <AppButton
-            label={confirmLabel}
+            label={resolvedConfirm}
             variant={destructive ? 'danger' : 'primary'}
             loading={loading}
             onPress={onConfirm}

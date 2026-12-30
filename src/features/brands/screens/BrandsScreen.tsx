@@ -18,9 +18,9 @@ import {
   ListItem,
   LoadingState,
 } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import {
   useBrandsQuery,
@@ -32,6 +32,7 @@ import { brandSchema, type Brand, type BrandFormValues } from '../types/brand.ty
 
 export function BrandsScreen() {
   const { colors, spacing } = useAppTheme();
+  const { bi, t, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
 
   const brandsQuery = useBrandsQuery();
@@ -66,14 +67,14 @@ export function BrandsScreen() {
     try {
       if (editing) {
         await updateMutation.mutateAsync({ id: editing.id, values });
-        showToast('ব্র্যান্ড আপডেট হয়েছে', 'success');
+        showToast(bi('ব্র্যান্ড আপডেট হয়েছে', 'Brand updated'), 'success');
       } else {
         await createMutation.mutateAsync(values);
-        showToast('নতুন ব্র্যান্ড যোগ হয়েছে', 'success');
+        showToast(bi('নতুন ব্র্যান্ড যোগ হয়েছে', 'New brand added'), 'success');
       }
       setSheetOpen(false);
     } catch {
-      showToast('সংরক্ষণ করা যায়নি', 'error');
+      showToast(bi('সংরক্ষণ করা যায়নি', 'Failed to save'), 'error');
     }
   });
 
@@ -81,10 +82,10 @@ export function BrandsScreen() {
     if (!deleteTarget) return;
     try {
       await deleteMutation.mutateAsync(deleteTarget.id);
-      showToast('ব্র্যান্ড মুছে ফেলা হয়েছে', 'info');
+      showToast(bi('ব্র্যান্ড মুছে ফেলা হয়েছে', 'Brand removed'), 'info');
       setDeleteTarget(null);
     } catch {
-      showToast('মুছে ফেলা যায়নি', 'error');
+      showToast(bi('মুছে ফেলা যায়নি', 'Could not delete'), 'error');
     }
   };
 
@@ -92,12 +93,12 @@ export function BrandsScreen() {
     <AppScreen
       header={
         <AppHeader
-          title="ব্র্যান্ড সমূহ"
-          subtitle={`${toBengaliDigits(brands.length)}টি ব্র্যান্ড`}
+          title={bi('ব্র্যান্ড সমূহ', 'Brands')}
+          subtitle={bi(`${digits(brands.length)}টি ব্র্যান্ড`, `${digits(brands.length)} brands`)}
           showBack
           rightAction={
             <AppButton
-              label="নতুন"
+              label={bi('নতুন', 'New')}
               size="sm"
               leftIcon={
                 <Plus
@@ -113,12 +114,15 @@ export function BrandsScreen() {
       }
     >
       {brandsQuery.isLoading ? (
-        <LoadingState label="ব্র্যান্ড লোড হচ্ছে" />
+        <LoadingState label={bi('ব্র্যান্ড লোড হচ্ছে', 'Loading brands...')} />
       ) : brands.length === 0 ? (
         <EmptyState
-          title="কোনো ব্র্যান্ড নেই"
-          description="পণ্যের ব্র্যান্ড অনুযায়ী সাজাতে নতুন ব্র্যান্ড যোগ করুন।"
-          actionLabel="নতুন ব্র্যান্ড"
+          title={bi('কোনো ব্র্যান্ড নেই', 'No brands')}
+          description={bi(
+            'পণ্যের ব্র্যান্ড অনুযায়ী সাজাতে নতুন ব্র্যান্ড যোগ করুন।',
+            'Add brands to group your products.'
+          )}
+          actionLabel={bi('নতুন ব্র্যান্ড', 'New Brand')}
           onAction={openCreate}
         />
       ) : (
@@ -127,14 +131,14 @@ export function BrandsScreen() {
             <React.Fragment key={brand.id}>
               <ListItem
                 title={brand.name}
-                subtitle={`${toBengaliDigits(brand.productCount)}টি পণ্য`}
+                subtitle={bi(`${digits(brand.productCount)}টি পণ্য`, `${digits(brand.productCount)} items`)}
                 leftIcon={
                   <Tag size={18} strokeWidth={1.5} color={colors.accentText} />
                 }
                 rightContent={
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
                     <AppIconButton
-                      accessibilityLabel="এডিট"
+                      accessibilityLabel={bi('এডিট', 'Edit')}
                       variant="ghost"
                       size={36}
                       onPress={() => openEdit(brand)}
@@ -147,7 +151,7 @@ export function BrandsScreen() {
                       }
                     />
                     <AppIconButton
-                      accessibilityLabel="মুছুন"
+                      accessibilityLabel={bi('মুছুন', 'Delete')}
                       variant="ghost"
                       size={36}
                       onPress={() => setDeleteTarget(brand)}
@@ -171,17 +175,21 @@ export function BrandsScreen() {
       <AppBottomSheet
         visible={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        title={editing ? 'ব্র্যান্ড এডিট' : 'নতুন ব্র্যান্ড'}
+        title={
+          editing
+            ? bi('ব্র্যান্ড এডিট', 'Edit Brand')
+            : bi('নতুন ব্র্যান্ড', 'New Brand')
+        }
       >
         <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
           <FormField
             control={control}
             name="name"
-            label="ব্র্যান্ডের নাম"
-            placeholder="যেমন: প্রাণ (PRAN)"
+            label={bi('ব্র্যান্ডের নাম', 'Brand Name')}
+            placeholder={bi('যেমন: প্রাণ (PRAN)', 'e.g. PRAN')}
           />
           <AppButton
-            label={editing ? 'আপডেট করুন' : 'সংরক্ষণ করুন'}
+            label={editing ? bi('আপডেট করুন', 'Update') : t('common.save')}
             loading={createMutation.isPending || updateMutation.isPending}
             onPress={onSubmit}
             fullWidth
@@ -191,9 +199,12 @@ export function BrandsScreen() {
 
       <ConfirmDialog
         visible={Boolean(deleteTarget)}
-        title="ব্র্যান্ড মুছে ফেলবেন?"
-        description={`"${deleteTarget?.name ?? ''}" তালিকা থেকে সরানো হবে।`}
-        confirmLabel="মুছুন"
+        title={bi('ব্র্যান্ড মুছে ফেলবেন?', 'Delete brand?')}
+        description={bi(
+          `"${deleteTarget?.name ?? ''}" তালিকা থেকে সরানো হবে।`,
+          `"${deleteTarget?.name ?? ''}" will be removed from brands.`
+        )}
+        confirmLabel={t('common.delete')}
         destructive
         loading={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}

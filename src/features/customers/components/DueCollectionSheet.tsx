@@ -11,6 +11,7 @@ import {
   PaymentMethodSelector,
 } from '@/components';
 import type { PaymentMethodCode } from '@/lib/constants/app';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { parseInputToPaisa } from '@/lib/utils/currency';
@@ -34,11 +35,6 @@ export interface DueCollectionSheetProps {
   readonly onClose: () => void;
 }
 
-const MODE_TABS = [
-  { id: 'collect', label: 'টাকা পেলাম (আদায়)' },
-  { id: 'give_due', label: 'বাকি দিলাম (+ যোগ)' },
-] as const;
-
 interface KhataSheetBodyProps {
   readonly customer: CustomerListItem;
   readonly initialMode: CustomerKhataActionMode;
@@ -51,7 +47,13 @@ function KhataSheetBody({
   onClose,
 }: KhataSheetBodyProps) {
   const { colors, radius, spacing } = useAppTheme();
+  const { bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
+
+  const modeTabs = [
+    { id: 'collect' as const, label: bi('টাকা পেলাম (আদায়)', 'Collect Payment') },
+    { id: 'give_due' as const, label: bi('বাকি দিলাম (+ যোগ)', 'Add New Due (+)') },
+  ] as const;
 
   const collectMutation = useCollectDueMutation();
   const addDueMutation = useAddCustomerDueMutation();
@@ -101,11 +103,16 @@ function KhataSheetBody({
           amountPaisa: parseInputToPaisa(parsed.data.amountText),
           note: parsed.data.note?.trim() || null,
         });
-        showToast('বাকি আদায় খাতায় যুক্ত হয়েছে', 'success');
+        showToast(
+          bi('বাকি আদায় খাতায় যুক্ত হয়েছে', 'Payment recorded in ledger'),
+          'success'
+        );
         onClose();
       } catch (error) {
         showToast(
-          error instanceof Error ? error.message : 'বাকি আদায় করা যায়নি',
+          error instanceof Error
+            ? error.message
+            : bi('বাকি আদায় করা যায়নি', 'Failed to record payment'),
           'error'
         );
       }
@@ -117,7 +124,9 @@ function KhataSheetBody({
       note,
     });
     if (!parsedDue.success) {
-      setAmountError(parsedDue.error.issues[0]?.message ?? 'সঠিক পরিমাণ লিখুন');
+      setAmountError(
+        parsedDue.error.issues[0]?.message ?? bi('সঠিক পরিমাণ লিখুন', 'Enter a valid amount')
+      );
       return;
     }
     setAmountError(undefined);
@@ -127,11 +136,16 @@ function KhataSheetBody({
         amountPaisa: parseInputToPaisa(parsedDue.data.amountText),
         note: parsedDue.data.note?.trim() || null,
       });
-      showToast('নতুন বাকি কাস্টমারের খাতায় যুক্ত হয়েছে', 'success');
+      showToast(
+        bi('নতুন বাকি কাস্টমারের খাতায় যুক্ত হয়েছে', 'New due added to ledger'),
+        'success'
+      );
       onClose();
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : 'বাকি যোগ করা যায়নি',
+        error instanceof Error
+          ? error.message
+          : bi('বাকি যোগ করা যায়নি', 'Failed to add due'),
         'error'
       );
     }
@@ -155,7 +169,7 @@ function KhataSheetBody({
             {customer.name}
           </AppText>
           <AppText variant="caption" color="muted">
-            বর্তমান মোট বাকি
+            {bi('বর্তমান মোট বাকি', 'Current Net Due')}
           </AppText>
         </View>
         <CurrencyText
@@ -167,7 +181,7 @@ function KhataSheetBody({
       </View>
 
       <AppSegmentedTabs<CustomerKhataActionMode>
-        options={MODE_TABS}
+        options={modeTabs}
         selectedId={mode}
         onSelect={handleModeSwitch}
       />
@@ -175,7 +189,7 @@ function KhataSheetBody({
       {isCollect && customer.currentDuePaisa > 0 ? (
         <View style={{ flexDirection: 'row', gap: spacing.xs }}>
           <AppButton
-            label="পুরো বাকি"
+            label={bi('পুরো বাকি', 'Full Due')}
             variant="secondary"
             size="sm"
             onPress={() => {
@@ -185,7 +199,7 @@ function KhataSheetBody({
             style={{ flex: 1 }}
           />
           <AppButton
-            label="অর্ধেক"
+            label={bi('অর্ধেক', 'Half')}
             variant="secondary"
             size="sm"
             onPress={() => {
@@ -200,7 +214,11 @@ function KhataSheetBody({
       ) : null}
 
       <AppInput
-        label={isCollect ? 'আদায়ের পরিমাণ (টাকা)' : 'নতুন বাকির পরিমাণ (টাকা)'}
+        label={
+          isCollect
+            ? bi('আদায়ের পরিমাণ (টাকা)', 'Payment Amount (BDT)')
+            : bi('নতুন বাকির পরিমাণ (টাকা)', 'New Due Amount (BDT)')
+        }
         value={amountText}
         onChangeText={(text) => {
           setAmountText(text);
@@ -208,7 +226,7 @@ function KhataSheetBody({
         }}
         numericMode={{ allowDecimal: true }}
         keyboardType="decimal-pad"
-        placeholder="০.০০"
+        placeholder={digits('0.00')}
         errorText={amountError}
       />
 
@@ -217,13 +235,17 @@ function KhataSheetBody({
       ) : null}
 
       <AppInput
-        label={isCollect ? 'নোট / বিবরণ (ঐচ্ছিক)' : 'কী বাবদ বাকি? (ঐচ্ছিক)'}
+        label={
+          isCollect
+            ? bi('নোট / বিবরণ (ঐচ্ছিক)', 'Note / Reference (Optional)')
+            : bi('কী বাবদ বাকি? (ঐচ্ছিক)', 'Reason / Items (Optional)')
+        }
         value={note}
         onChangeText={setNote}
         placeholder={
           isCollect
-            ? 'যেমন: আংশিক বাকি পরিশোধ'
-            : 'যেমন: মিনিকেট চাল ৫ কেজি ও সয়াবিন তেল'
+            ? bi('যেমন: আংশিক বাকি পরিশোধ', 'e.g. Partial due collection')
+            : bi('যেমন: মিনিকেট চাল ৫ কেজি ও সয়াবিন তেল', 'e.g. 5 kg rice & cooking oil')
         }
       />
 
@@ -241,7 +263,9 @@ function KhataSheetBody({
           ]}
         >
           <AppText variant="caption" color="secondary">
-            {isCollect ? 'আদায়ের পর সম্ভাব্য জের' : 'নতুন মোট বাকি হবে'}
+            {isCollect
+              ? bi('আদায়ের পর সম্ভাব্য জের', 'Projected balance after payment')
+              : bi('নতুন মোট বাকি হবে', 'New total due')}
           </AppText>
           <CurrencyText
             paisa={projectedBalancePaisa}
@@ -253,7 +277,11 @@ function KhataSheetBody({
       ) : null}
 
       <AppButton
-        label={isCollect ? 'আদায় নিশ্চিত করুন' : 'বাকি খাতায় তুলুন'}
+        label={
+          isCollect
+            ? bi('আদায় নিশ্চিত করুন', 'Confirm Payment')
+            : bi('বাকি খাতায় তুলুন', 'Save New Due')
+        }
         loading={collectMutation.isPending || addDueMutation.isPending}
         onPress={() => void handleSubmit()}
         fullWidth
@@ -268,11 +296,12 @@ export function DueCollectionSheet({
   initialMode = 'collect',
   onClose,
 }: DueCollectionSheetProps) {
+  const { bi } = useTranslation();
   return (
     <AppBottomSheet
       visible={visible}
       onClose={onClose}
-      title="বাকি-খাতা লেনদেন"
+      title={bi('বাকি-খাতা লেনদেন', 'Credit Ledger Transaction')}
     >
       {visible && customer ? (
         <KhataSheetBody

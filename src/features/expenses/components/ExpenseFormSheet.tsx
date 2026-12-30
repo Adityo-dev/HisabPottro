@@ -10,6 +10,7 @@ import {
   AppSelect,
   PaymentMethodSelector,
 } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { parseInputToPaisa } from '@/lib/utils/currency';
@@ -39,6 +40,7 @@ function ExpenseFormBody({
   readonly onClose: () => void;
 }) {
   const { spacing } = useAppTheme();
+  const { bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
   const categoriesQuery = useExpenseCategoriesQuery();
   const createMutation = useCreateExpenseMutation();
@@ -84,15 +86,17 @@ function ExpenseFormBody({
           id: existingExpense.id,
           input: payload,
         });
-        showToast('খরচের তথ্য হালনাগাদ হয়েছে', 'success');
+        showToast(bi('খরচের তথ্য হালনাগাদ হয়েছে', 'Expense updated'), 'success');
       } else {
         await createMutation.mutateAsync(payload);
-        showToast('নতুন খরচ সংরক্ষণ করা হয়েছে', 'success');
+        showToast(bi('নতুন খরচ সংরক্ষণ করা হয়েছে', 'Expense saved'), 'success');
       }
       onClose();
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : 'খরচ সংরক্ষণ করা যায়নি',
+        error instanceof Error
+          ? error.message
+          : bi('খরচ সংরক্ষণ করা যায়নি', 'Could not save expense'),
         'error'
       );
     }
@@ -105,10 +109,10 @@ function ExpenseFormBody({
         name="categoryId"
         render={({ field }) => (
           <AppSelect
-            label="খরচের খাত"
+            label={bi('খরচের খাত', 'Expense Category')}
             value={field.value || defaultCategoryId}
             options={categoryOptions}
-            placeholder="খাত নির্বাচন করুন"
+            placeholder={bi('খাত নির্বাচন করুন', 'Select category')}
             onChange={field.onChange}
             errorText={errors.categoryId?.message}
           />
@@ -120,10 +124,13 @@ function ExpenseFormBody({
         name="title"
         render={({ field }) => (
           <AppInput
-            label="খরচের বিবরণ"
+            label={bi('খরচের বিবরণ', 'Expense Title')}
             value={field.value}
             onChangeText={field.onChange}
-            placeholder="যেমন: দোকানের বিদ্যুৎ বিল বা ভ্যান ভাড়া"
+            placeholder={bi(
+              'যেমন: দোকানের বিদ্যুৎ বিল বা ভ্যান ভাড়া',
+              'e.g. Store electricity bill or transport'
+            )}
             errorText={errors.title?.message}
           />
         )}
@@ -134,12 +141,12 @@ function ExpenseFormBody({
         name="amountText"
         render={({ field }) => (
           <AppInput
-            label="পরিমাণ (টাকা)"
+            label={bi('পরিমাণ (টাকা)', 'Amount (৳)')}
             value={field.value}
             onChangeText={field.onChange}
             numericMode={{ allowDecimal: true }}
             keyboardType="decimal-pad"
-            placeholder="০.০০"
+            placeholder={digits('0.00')}
             errorText={errors.amountText?.message}
           />
         )}
@@ -150,7 +157,7 @@ function ExpenseFormBody({
         name="paymentMethod"
         render={({ field }) => (
           <PaymentMethodSelector
-            label="পরিশোধের মাধ্যম"
+            label={bi('পরিশোধের মাধ্যম', 'Payment Method')}
             value={field.value}
             onChange={field.onChange}
           />
@@ -162,16 +169,20 @@ function ExpenseFormBody({
         name="note"
         render={({ field }) => (
           <AppInput
-            label="মন্তব্য (ঐচ্ছিক)"
+            label={bi('মন্তব্য (ঐচ্ছিক)', 'Note (Optional)')}
             value={field.value ?? ''}
             onChangeText={field.onChange}
-            placeholder="ভাউচার নম্বর বা নোট"
+            placeholder={bi('ভাউচার নম্বর বা নোট', 'Voucher number or note')}
           />
         )}
       />
 
       <AppButton
-        label={existingExpense ? 'পরিবর্তন সংরক্ষণ করুন' : 'খরচ যোগ করুন'}
+        label={
+          existingExpense
+            ? bi('পরিবর্তন সংরক্ষণ করুন', 'Save Changes')
+            : bi('খরচ যোগ করুন', 'Add Expense')
+        }
         loading={createMutation.isPending || updateMutation.isPending}
         onPress={handleSubmit(onSubmit)}
         fullWidth
@@ -185,11 +196,16 @@ export function ExpenseFormSheet({
   existingExpense,
   onClose,
 }: ExpenseFormSheetProps) {
+  const { bi } = useTranslation();
   return (
     <AppBottomSheet
       visible={visible}
       onClose={onClose}
-      title={existingExpense ? 'খরচ সম্পাদনা' : 'নতুন খরচ এন্ট্রি'}
+      title={
+        existingExpense
+          ? bi('খরচ সম্পাদনা', 'Edit Expense')
+          : bi('নতুন খরচ এন্ট্রি', 'New Expense')
+      }
     >
       {visible ? (
         <ExpenseFormBody

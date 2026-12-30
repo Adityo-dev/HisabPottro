@@ -12,7 +12,8 @@ import {
   ConfirmDialog,
   CurrencyText,
 } from '@/components';
-import { PAYMENT_METHOD_LABELS } from '@/lib/constants/app';
+import { getPaymentMethodLabel } from '@/lib/constants/app';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { formatDateTimeBn } from '@/lib/utils/date';
@@ -34,6 +35,7 @@ export function ExpenseDetailSheet({
   onClose,
 }: ExpenseDetailSheetProps) {
   const { colors, spacing } = useAppTheme();
+  const { locale, t, bi } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
   const deleteMutation = useDeleteExpenseMutation();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -45,14 +47,18 @@ export function ExpenseDetailSheet({
       await deleteMutation.mutateAsync(expense.id);
       setConfirmDelete(false);
       onClose();
-      showToast('খরচটি মুছে ফেলা হয়েছে', 'info');
+      showToast(bi('খরচটি মুছে ফেলা হয়েছে', 'Expense deleted'), 'info');
     } catch {
-      showToast('খরচ মুছা যায়নি', 'error');
+      showToast(bi('খরচ মুছা যায়নি', 'Could not delete expense'), 'error');
     }
   };
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title="খরচের বিবরণ">
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={bi('খরচের বিবরণ', 'Expense Details')}
+    >
       <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
         <AppCard padding="md">
           <View style={{ gap: spacing.sm }}>
@@ -75,27 +81,26 @@ export function ExpenseDetailSheet({
 
             <View style={styles.metaRow}>
               <AppText variant="secondary" color="secondary">
-                তারিখ ও সময়
+                {bi('তারিখ ও সময়', 'Date & Time')}
               </AppText>
               <AppText variant="secondary" weight="medium">
-                {formatDateTimeBn(expense.spentAt)}
+                {formatDateTimeBn(expense.spentAt, locale)}
               </AppText>
             </View>
 
             <View style={styles.metaRow}>
               <AppText variant="secondary" color="secondary">
-                পরিশোধের মাধ্যম
+                {bi('পরিশোধের মাধ্যম', 'Payment Method')}
               </AppText>
               <AppText variant="secondary" weight="medium">
-                {PAYMENT_METHOD_LABELS[expense.paymentMethod] ??
-                  expense.paymentMethod}
+                {getPaymentMethodLabel(expense.paymentMethod, locale)}
               </AppText>
             </View>
 
             {expense.note ? (
               <View style={styles.metaRow}>
                 <AppText variant="secondary" color="secondary">
-                  নোট
+                  {t('common.note')}
                 </AppText>
                 <AppText variant="secondary">{expense.note}</AppText>
               </View>
@@ -105,7 +110,7 @@ export function ExpenseDetailSheet({
 
         <View style={[styles.actionsRow, { gap: spacing.sm }]}>
           <AppButton
-            label="সম্পাদনা"
+            label={t('common.edit')}
             variant="secondary"
             leftIcon={
               <Pencil size={15} strokeWidth={1.5} color={colors.textPrimary} />
@@ -117,7 +122,7 @@ export function ExpenseDetailSheet({
             style={styles.halfBtn}
           />
           <AppButton
-            label="মুছুন"
+            label={t('common.delete')}
             variant="danger"
             leftIcon={<Trash2 size={15} strokeWidth={1.5} color="#FDFBF7" />}
             onPress={() => setConfirmDelete(true)}
@@ -128,9 +133,12 @@ export function ExpenseDetailSheet({
 
       <ConfirmDialog
         visible={confirmDelete}
-        title="খরচটি মুছে ফেলবেন?"
-        description="খরচের এন্ট্রি ও সংশ্লিষ্ট ক্যাশবুক হিসাব মুছে যাবে।"
-        confirmLabel="মুছে ফেলুন"
+        title={bi('খরচটি মুছে ফেলবেন?', 'Delete this expense?')}
+        description={bi(
+          'খরচের এন্ট্রি ও সংশ্লিষ্ট ক্যাশবুক হিসাব মুছে যাবে।',
+          'This will remove the expense and its linked cashbook entry.'
+        )}
+        confirmLabel={t('common.delete')}
         destructive
         loading={deleteMutation.isPending}
         onConfirm={() => void handleConfirmDelete()}

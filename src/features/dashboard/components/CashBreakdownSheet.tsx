@@ -10,6 +10,8 @@ import {
   CurrencyText,
   ListItem,
 } from '@/components';
+import { getPaymentMethodLabel } from '@/lib/constants/app';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
 
 import type { CashAccountBalance } from '../types/dashboard.types';
@@ -28,18 +30,19 @@ export function CashBreakdownSheet({
   onClose,
 }: CashBreakdownSheetProps) {
   const { colors, spacing } = useAppTheme();
+  const { bi, locale } = useTranslation();
 
   return (
     <AppBottomSheet
       visible={visible}
       onClose={onClose}
-      title="ক্যাশ ও অ্যাকাউন্ট ব্যালেন্স"
+      title={bi('ক্যাশ ও অ্যাকাউন্ট ব্যালেন্স', 'Cash & Account Balance')}
     >
       <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
         <AppCard variant="raised" padding="md">
           <View style={styles.totalRow}>
             <AppText variant="secondary" color="secondary">
-              মোট সমন্বিত ব্যালেন্স
+              {bi('মোট সমন্বিত ব্যালেন্স', 'Combined Balance')}
             </AppText>
             <CurrencyText variant="title" paisa={totalCashPaisa} />
           </View>
@@ -75,7 +78,7 @@ export function CashBreakdownSheet({
             return (
               <React.Fragment key={acc.method}>
                 <ListItem
-                  title={acc.label}
+                  title={getPaymentMethodLabel(acc.method, locale)}
                   leftIcon={icon}
                   rightContent={
                     <CurrencyText

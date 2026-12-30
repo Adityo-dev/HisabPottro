@@ -16,11 +16,11 @@ import {
   ListItem,
   LoadingState,
 } from '@/components';
-import { USER_ROLE_LABELS } from '@/lib/constants/app';
+import { getUserRoleLabel } from '@/lib/constants/app';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { formatDateTimeBn } from '@/lib/utils/date';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import {
   useMemberDetailQuery,
@@ -44,6 +44,7 @@ export function UserDetailSheet({
   onEdit,
 }: UserDetailSheetProps) {
   const { colors, radius, spacing } = useAppTheme();
+  const { locale, t, bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
   const detailQuery = useMemberDetailQuery(memberId);
   const deleteMutation = useSoftDeleteMemberMutation();
@@ -57,10 +58,12 @@ export function UserDetailSheet({
       await deleteMutation.mutateAsync(detail.member.id);
       setConfirmDelete(false);
       onClose();
-      showToast('সদস্যকে তালিকা থেকে সরানো হয়েছে', 'success');
+      showToast(bi('সদস্যকে তালিকা থেকে সরানো হয়েছে', 'Member removed'), 'success');
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : 'সদস্য সরানো যায়নি',
+        err instanceof Error
+          ? err.message
+          : bi('সদস্য সরানো যায়নি', 'Could not remove member'),
         'error'
       );
     }
@@ -70,15 +73,20 @@ export function UserDetailSheet({
     <AppBottomSheet
       visible={Boolean(memberId)}
       onClose={onClose}
-      title="সদস্যের বিবরণ ও কার্যক্রম"
+      title={bi('সদস্যের বিবরণ ও কার্যক্রম', 'Member Details & Activity')}
     >
       <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
         {detailQuery.isLoading ? (
-          <LoadingState label="সদস্যের তথ্য লোড হচ্ছে..." />
+          <LoadingState
+            label={bi('সদস্যের তথ্য লোড হচ্ছে...', 'Loading member details...')}
+          />
         ) : !detail ? (
           <EmptyState
-            title="সদস্য পাওয়া যায়নি"
-            description="এই সদস্যের তথ্য মুছে ফেলা হয়ে থাকতে পারে।"
+            title={bi('সদস্য পাওয়া যায়নি', 'Member not found')}
+            description={bi(
+              'এই সদস্যের তথ্য মুছে ফেলা হয়ে থাকতে পারে।',
+              'This member record may have been removed.'
+            )}
           />
         ) : (
           <>
@@ -92,17 +100,21 @@ export function UserDetailSheet({
                     <View style={[styles.metaRow, { gap: spacing.xs }]}>
                       <Phone size={14} strokeWidth={1.5} color={colors.textMuted} />
                       <AppText variant="secondary" color="secondary" tabular>
-                        {toBengaliDigits(detail.member.phone)}
+                        {digits(detail.member.phone)}
                       </AppText>
                     </View>
                   </View>
                   <View style={{ alignItems: 'flex-end', gap: 4 }}>
                     <AppBadge
-                      label={USER_ROLE_LABELS[detail.member.role]}
+                      label={getUserRoleLabel(detail.member.role, locale)}
                       tone="accent"
                     />
                     <AppBadge
-                      label={detail.member.isActive ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
+                      label={
+                        detail.member.isActive
+                          ? bi('সক্রিয়', 'Active')
+                          : bi('নিষ্ক্রিয়', 'Inactive')
+                      }
                       tone={detail.member.isActive ? 'positive' : 'negative'}
                     />
                   </View>
@@ -113,15 +125,16 @@ export function UserDetailSheet({
                 <View style={[styles.metaRow, { gap: spacing.xs }]}>
                   <Store size={14} strokeWidth={1.5} color={colors.textMuted} />
                   <AppText variant="caption" color="secondary">
-                    দোকান: {detail.member.shopName}
+                    {bi('দোকান:', 'Shop:')} {detail.member.shopName}
                   </AppText>
                 </View>
 
                 <View style={[styles.metaRow, { gap: spacing.xs }]}>
                   <KeyRound size={14} strokeWidth={1.5} color={colors.textMuted} />
                   <AppText variant="caption" color="muted" tabular>
-                    ডেমো পিন: {toBengaliDigits(detail.member.demoPin)} · পাসওয়ার্ড:{' '}
-                    {detail.member.demoPassword}
+                    {bi('ডেমো পিন:', 'Demo PIN:')}{' '}
+                    {digits(detail.member.demoPin)} ·{' '}
+                    {bi('পাসওয়ার্ড:', 'Password:')} {detail.member.demoPassword}
                   </AppText>
                 </View>
 
@@ -139,26 +152,35 @@ export function UserDetailSheet({
                 >
                   <View style={styles.kpiItem}>
                     <AppText variant="caption" color="muted">
-                      মোট বিক্রি
+                      {bi('মোট বিক্রি', 'Total Sales')}
                     </AppText>
                     <AppText variant="body" weight="semibold" tabular>
-                      {toBengaliDigits(detail.totalSalesCount)} টি
+                      {bi(
+                        `${digits(detail.totalSalesCount)} টি`,
+                        `${digits(detail.totalSalesCount)}`
+                      )}
                     </AppText>
                   </View>
                   <View style={styles.kpiItem}>
                     <AppText variant="caption" color="muted">
-                      মোট ক্রয়
+                      {bi('মোট ক্রয়', 'Total Purchases')}
                     </AppText>
                     <AppText variant="body" weight="semibold" tabular>
-                      {toBengaliDigits(detail.totalPurchasesCount)} টি
+                      {bi(
+                        `${digits(detail.totalPurchasesCount)} টি`,
+                        `${digits(detail.totalPurchasesCount)}`
+                      )}
                     </AppText>
                   </View>
                   <View style={styles.kpiItem}>
                     <AppText variant="caption" color="muted">
-                      খরচ এন্ট্রি
+                      {bi('খরচ এন্ট্রি', 'Expenses')}
                     </AppText>
                     <AppText variant="body" weight="semibold" tabular>
-                      {toBengaliDigits(detail.totalExpensesCount)} টি
+                      {bi(
+                        `${digits(detail.totalExpensesCount)} টি`,
+                        `${digits(detail.totalExpensesCount)}`
+                      )}
                     </AppText>
                   </View>
                 </View>
@@ -168,7 +190,7 @@ export function UserDetailSheet({
             {canManageUsers ? (
               <View style={[styles.actionsRow, { gap: spacing.sm }]}>
                 <AppButton
-                  label="তথ্য ও রোল সম্পাদনা"
+                  label={bi('তথ্য ও রোল সম্পাদনা', 'Edit Details & Role')}
                   variant="secondary"
                   size="sm"
                   leftIcon={
@@ -179,7 +201,7 @@ export function UserDetailSheet({
                 />
                 {!isCurrentUser ? (
                   <AppButton
-                    label="সরান"
+                    label={bi('সরান', 'Remove')}
                     variant="danger"
                     size="sm"
                     leftIcon={
@@ -196,11 +218,16 @@ export function UserDetailSheet({
             ) : null}
 
             <View style={{ gap: spacing.sm }}>
-              <AppSectionHeader title="সাম্প্রতিক কাজের ইতিহাস" />
+              <AppSectionHeader
+                title={bi('সাম্প্রতিক কাজের ইতিহাস', 'Recent Activity')}
+              />
               {detail.activities.length === 0 ? (
                 <AppCard padding="md">
                   <AppText variant="secondary" color="muted">
-                    এই সদস্যের মাধ্যমে কোনো লেনদেন এখনো রেকর্ড হয়নি।
+                    {bi(
+                      'এই সদস্যের মাধ্যমে কোনো লেনদেন এখনো রেকর্ড হয়নি।',
+                      'No transactions recorded by this member yet.'
+                    )}
                   </AppText>
                 </AppCard>
               ) : (
@@ -209,7 +236,10 @@ export function UserDetailSheet({
                     <React.Fragment key={act.id}>
                       <ListItem
                         title={act.title}
-                        subtitle={`${act.subtitle} · ${formatDateTimeBn(act.occurredAt)}`}
+                        subtitle={`${act.subtitle} · ${formatDateTimeBn(
+                          act.occurredAt,
+                          locale
+                        )}`}
                         rightContent={
                           act.amountPaisa !== null ? (
                             <CurrencyText
@@ -218,7 +248,7 @@ export function UserDetailSheet({
                               weight="semibold"
                             />
                           ) : (
-                            <AppBadge label="স্টক" tone="neutral" />
+                            <AppBadge label={t('nav.stock')} tone="neutral" />
                           )
                         }
                       />
@@ -234,10 +264,13 @@ export function UserDetailSheet({
 
       <ConfirmDialog
         visible={confirmDelete}
-        title="সদস্য সরিয়ে ফেলবেন?"
-        description="এই সদস্যের অ্যাকাউন্টটি আর্কাইভ হবে এবং আর লগইন করতে পারবে না।"
-        confirmLabel="হ্যাঁ, সরান"
-        cancelLabel="বাতিল"
+        title={bi('সদস্য সরিয়ে ফেলবেন?', 'Remove this member?')}
+        description={bi(
+          'এই সদস্যের অ্যাকাউন্টটি আর্কাইভ হবে এবং আর লগইন করতে পারবে না।',
+          'This account will be archived and will no longer be able to log in.'
+        )}
+        confirmLabel={bi('হ্যাঁ, সরান', 'Yes, Remove')}
+        cancelLabel={t('common.cancel')}
         destructive
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => void handleDelete()}

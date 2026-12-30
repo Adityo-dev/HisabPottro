@@ -2,18 +2,11 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppBadge, AppCard, AppText, CurrencyText } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import type { DashboardDatePreset } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import type { DashboardSummary } from '../types/dashboard.types';
-
-const PRESET_LABEL: Record<DashboardDatePreset, string> = {
-  today: 'আজকের',
-  week: 'সপ্তাহের',
-  month: 'মাসের',
-  year: 'বছরের',
-};
 
 export interface DashboardKpiGridProps {
   readonly summary: DashboardSummary;
@@ -39,7 +32,14 @@ export function DashboardKpiGrid({
   onPressMore,
 }: DashboardKpiGridProps) {
   const { colors, radius, spacing } = useAppTheme();
-  const prefix = PRESET_LABEL[datePreset];
+  const { bi, digits } = useTranslation();
+  const prefixMap: Record<DashboardDatePreset, string> = {
+    today: bi('আজকের', "Today's"),
+    week: bi('সপ্তাহের', 'Weekly'),
+    month: bi('মাসের', 'Monthly'),
+    year: bi('বছরের', 'Yearly'),
+  };
+  const prefix = prefixMap[datePreset];
   const profitPositive = summary.periodNetProfitPaisa >= 0;
 
   const receivable = Math.max(0, summary.customerReceivablesPaisa);
@@ -62,10 +62,13 @@ export function DashboardKpiGrid({
           ]}
         >
           <AppText variant="secondary" weight="semibold" color="secondary">
-            {prefix} ব্যবসায়িক সারসংক্ষেপ
+            {bi(`${prefix} ব্যবসায়িক সারসংক্ষেপ`, `${prefix} Business Summary`)}
           </AppText>
           <AppBadge
-            label={`${toBengaliDigits(summary.periodSalesCount)}টি চালান`}
+            label={bi(
+              `${digits(summary.periodSalesCount)}টি চালান`,
+              `${digits(summary.periodSalesCount)} invoices`
+            )}
             tone="positive"
           />
         </View>
@@ -90,7 +93,7 @@ export function DashboardKpiGrid({
             ]}
           >
             <AppText variant="caption" color="muted">
-              {prefix} বিক্রি
+              {bi(`${prefix} বিক্রি`, `${prefix} Sales`)}
             </AppText>
             <CurrencyText
               paisa={summary.periodSalesPaisa}
@@ -99,7 +102,10 @@ export function DashboardKpiGrid({
               numberOfLines={1}
             />
             <AppText variant="caption" color="positive">
-              {toBengaliDigits(summary.periodSalesCount)}টি চালান
+              {bi(
+                `${digits(summary.periodSalesCount)}টি চালান`,
+                `${digits(summary.periodSalesCount)} invoices`
+              )}
             </AppText>
           </Pressable>
 
@@ -115,7 +121,7 @@ export function DashboardKpiGrid({
             ]}
           >
             <AppText variant="caption" color="muted">
-              {prefix} ক্রয়
+              {bi(`${prefix} ক্রয়`, `${prefix} Purchases`)}
             </AppText>
             <CurrencyText
               paisa={summary.periodPurchasesPaisa}
@@ -124,7 +130,7 @@ export function DashboardKpiGrid({
               numberOfLines={1}
             />
             <AppText variant="caption" color="secondary">
-              স্টক ক্রয়
+              {bi('স্টক ক্রয়', 'Stock purchase')}
             </AppText>
           </Pressable>
         </View>
@@ -144,7 +150,7 @@ export function DashboardKpiGrid({
             ]}
           >
             <AppText variant="caption" color="muted">
-              {prefix} খরচ
+              {bi(`${prefix} খরচ`, `${prefix} Expenses`)}
             </AppText>
             <CurrencyText
               paisa={summary.periodExpensesPaisa}
@@ -153,7 +159,7 @@ export function DashboardKpiGrid({
               numberOfLines={1}
             />
             <AppText variant="caption" color="warning">
-              পরিচালনা ব্যয়
+              {bi('পরিচালনা ব্যয়', 'Operating cost')}
             </AppText>
           </Pressable>
 
@@ -169,7 +175,7 @@ export function DashboardKpiGrid({
             ]}
           >
             <AppText variant="caption" color="muted">
-              {prefix} নিট লাভ
+              {bi(`${prefix} নিট লাভ`, `${prefix} Net Profit`)}
             </AppText>
             <CurrencyText
               paisa={summary.periodNetProfitPaisa}
@@ -182,7 +188,9 @@ export function DashboardKpiGrid({
               variant="caption"
               color={profitPositive ? 'positive' : 'negative'}
             >
-              {profitPositive ? 'খরচ বাদে আয়' : 'খরচ বেশি'}
+              {profitPositive
+                ? bi('খরচ বাদে আয়', 'After expenses')
+                : bi('খরচ বেশি', 'Loss in period')}
             </AppText>
           </Pressable>
         </View>
@@ -192,17 +200,17 @@ export function DashboardKpiGrid({
         <View style={{ gap: spacing.sm }}>
           <View style={styles.capitalHeader}>
             <AppText variant="secondary" weight="semibold" color="secondary">
-              বাকি ও দেনা অবস্থান
+              {bi('বাকি ও দেনা অবস্থান', 'Receivables & Payables')}
             </AppText>
             <AppText variant="caption" color="accent" weight="medium">
-              খাতা দেখুন
+              {bi('খাতা দেখুন', 'Open Book')}
             </AppText>
           </View>
 
           <View style={styles.capitalColumns}>
             <View style={{ flex: 1, gap: 2 }}>
               <AppText variant="caption" color="muted">
-                কাস্টমার বাকি (পাওনা)
+                {bi('কাস্টমার বাকি (পাওনা)', 'Customer Receivables')}
               </AppText>
               <CurrencyText
                 paisa={receivable}
@@ -213,7 +221,7 @@ export function DashboardKpiGrid({
             </View>
             <View style={{ flex: 1, alignItems: 'flex-end', gap: 2 }}>
               <AppText variant="caption" color="muted">
-                সাপ্লায়ার পাওনা (দেনা)
+                {bi('সাপ্লায়ার পাওনা (দেনা)', 'Supplier Payables')}
               </AppText>
               <CurrencyText
                 paisa={payable}
@@ -261,10 +269,10 @@ export function DashboardKpiGrid({
             ]}
           >
             <AppText variant="caption" color="muted">
-              মোট সক্রিয় পণ্য
+              {bi('মোট সক্রিয় পণ্য', 'Active Products')}
             </AppText>
             <AppText variant="title" weight="semibold" tabular>
-              {toBengaliDigits(summary.totalProductsCount)}
+              {digits(summary.totalProductsCount)}
             </AppText>
           </View>
 
@@ -280,7 +288,7 @@ export function DashboardKpiGrid({
             ]}
           >
             <AppText variant="caption" color="muted">
-              কম স্টক পণ্য
+              {bi('কম স্টক পণ্য', 'Low Stock')}
             </AppText>
             <AppText
               variant="title"
@@ -288,7 +296,7 @@ export function DashboardKpiGrid({
               color={summary.lowStockCount > 0 ? 'warning' : 'primary'}
               tabular
             >
-              {toBengaliDigits(summary.lowStockCount)}
+              {digits(summary.lowStockCount)}
             </AppText>
           </View>
 
@@ -302,7 +310,7 @@ export function DashboardKpiGrid({
             ]}
           >
             <AppText variant="caption" color="muted">
-              স্টক শেষ
+              {bi('স্টক শেষ', 'Out of Stock')}
             </AppText>
             <AppText
               variant="title"
@@ -310,7 +318,7 @@ export function DashboardKpiGrid({
               color={summary.outOfStockCount > 0 ? 'negative' : 'positive'}
               tabular
             >
-              {toBengaliDigits(summary.outOfStockCount)}
+              {digits(summary.outOfStockCount)}
             </AppText>
           </View>
         </View>

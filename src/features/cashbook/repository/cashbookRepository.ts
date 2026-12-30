@@ -4,6 +4,7 @@ import {
 } from '@/lib/constants/app';
 import { ensureShopDataSeeded } from '@/lib/db/seedShopData';
 import { getDatabase } from '@/lib/db/sqlite';
+import { biText } from '@/lib/i18n';
 import type { DashboardDatePreset } from '@/lib/stores/ui.store';
 import type { CashbookEntryType } from '@/lib/types/common.types';
 import { getDateRange } from '@/lib/utils/date';
@@ -176,7 +177,9 @@ export const cashbookRepository = {
     const amount = Math.round(input.amountPaisa);
 
     if (amount <= 0) {
-      throw new Error('টাকার পরিমাণ ০-এর বেশি হতে হবে');
+      throw new Error(
+        biText('টাকার পরিমাণ ০-এর বেশি হতে হবে', 'Amount must be greater than 0')
+      );
     }
 
     await db.runAsync(

@@ -1,4 +1,5 @@
 import type { ShopSummary } from '@/features/auth/types/auth.types';
+import type { AppLocale } from '@/lib/stores/session.store';
 
 export interface ShopSettingsConfig {
   readonly id: string;
@@ -8,6 +9,8 @@ export interface ShopSettingsConfig {
   readonly roundToTaka: boolean;
   readonly receiptWidthMm: 58 | 80;
   readonly voiceAssistantEnabled: boolean;
+  readonly appLocale?: AppLocale;
+  readonly receiptLocale?: AppLocale;
   readonly updatedAt: string;
 }
 
@@ -48,6 +51,8 @@ export interface UpdateShopConfigInput {
   readonly roundToTaka: boolean;
   readonly receiptWidthMm: 58 | 80;
   readonly voiceAssistantEnabled: boolean;
+  readonly appLocale?: AppLocale;
+  readonly receiptLocale?: AppLocale;
 }
 
 export interface ChangeCredentialsInput {

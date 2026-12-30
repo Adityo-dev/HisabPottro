@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
@@ -10,10 +10,11 @@ import {
   AppText,
   FormField,
 } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { parseInputToPaisa } from '@/lib/utils/currency';
-import { parseBilingualNumber, toBengaliDigits } from '@/lib/utils/digits';
+import { parseBilingualNumber } from '@/lib/utils/digits';
 
 import { useBulkPriceUpdateMutation } from '../hooks/useProducts';
 import {
@@ -32,19 +33,6 @@ export interface BulkPriceSheetProps {
   readonly onCompleted: () => void;
 }
 
-const TARGET_OPTIONS: { value: BulkPriceTargetField; label: string }[] = [
-  { value: 'selling_price_paisa', label: 'বিক্রয়মূল্য' },
-  { value: 'wholesale_price_paisa', label: 'পাইকারি মূল্য' },
-  { value: 'purchase_price_paisa', label: 'ক্রয়মূল্য' },
-];
-
-const MODE_OPTIONS: { value: BulkPriceAdjustmentMode; label: string }[] = [
-  { value: 'percent_increase', label: 'শতাংশ (%) বাড়ান' },
-  { value: 'percent_decrease', label: 'শতাংশ (%) কমান' },
-  { value: 'fixed_increase', label: 'নির্দিষ্ট টাকা (৳) বাড়ান' },
-  { value: 'fixed_decrease', label: 'নির্দিষ্ট টাকা (৳) কমান' },
-];
-
 export function BulkPriceSheet({
   visible,
   selectedIds,
@@ -52,8 +40,34 @@ export function BulkPriceSheet({
   onCompleted,
 }: BulkPriceSheetProps) {
   const { spacing } = useAppTheme();
+  const { t, bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
   const mutation = useBulkPriceUpdateMutation();
+
+  const targetOptions = useMemo<{ value: BulkPriceTargetField; label: string }[]>(
+    () => [
+      { value: 'selling_price_paisa', label: bi('বিক্রয়মূল্য', 'Selling Price') },
+      { value: 'wholesale_price_paisa', label: bi('পাইকারি মূল্য', 'Wholesale Price') },
+      { value: 'purchase_price_paisa', label: bi('ক্রয়মূল্য', 'Purchase Price') },
+    ],
+    [bi]
+  );
+
+  const modeOptions = useMemo<{ value: BulkPriceAdjustmentMode; label: string }[]>(
+    () => [
+      { value: 'percent_increase', label: bi('শতাংশ (%) বাড়ান', 'Increase (%)') },
+      { value: 'percent_decrease', label: bi('শতাংশ (%) কমান', 'Decrease (%)') },
+      {
+        value: 'fixed_increase',
+        label: bi('নির্দিষ্ট টাকা (৳) বাড়ান', 'Increase Fixed (৳)'),
+      },
+      {
+        value: 'fixed_decrease',
+        label: bi('নির্দিষ্ট টাকা (৳) কমান', 'Decrease Fixed (৳)'),
+      },
+    ],
+    [bi]
+  );
 
   const [targetField, setTargetField] =
     useState<BulkPriceTargetField>('selling_price_paisa');
@@ -73,7 +87,7 @@ export function BulkPriceSheet({
       : parseInputToPaisa(form.value);
 
     if (numericValue <= 0) {
-      showToast('সঠিক ধনাত্মক মান দিন', 'error');
+      showToast(bi('সঠিক ধনাত্মক মান দিন', 'Enter a positive value'), 'error');
       return;
     }
 
@@ -85,13 +99,16 @@ export function BulkPriceSheet({
         value: numericValue,
       });
       showToast(
-        `${toBengaliDigits(updated)}টি পণ্যের দাম আপডেট হয়েছে`,
+        bi(
+          `${digits(updated)}টি পণ্যের দাম আপডেট হয়েছে`,
+          `Updated prices for ${digits(updated)} products`
+        ),
         'success'
       );
       reset({ value: '' });
       onCompleted();
     } catch {
-      showToast('দাম আপডেট করা যায়নি', 'error');
+      showToast(bi('দাম আপডেট করা যায়নি', 'Could not update prices'), 'error');
     }
   });
 
@@ -99,32 +116,41 @@ export function BulkPriceSheet({
     <AppBottomSheet
       visible={visible}
       onClose={onClose}
-      title="বাল্ক মূল্য পরিবর্তন"
+      title={bi('বাল্ক মূল্য পরিবর্তন', 'Bulk Price Update')}
     >
       <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
         <AppText variant="secondary" color="secondary">
-          নির্বাচিত {toBengaliDigits(selectedIds.length)}টি পণ্যের দাম একসাথে পরিবর্তন করুন।
+          {bi(
+            `নির্বাচিত ${digits(selectedIds.length)}টি পণ্যের দাম একসাথে পরিবর্তন করুন।`,
+            `Update prices for ${digits(selectedIds.length)} selected products.`
+          )}
         </AppText>
 
         <AppSelect
-          label="কোন দাম পরিবর্তন হবে"
+          label={bi('কোন দাম পরিবর্তন হবে', 'Target Price Field')}
           value={targetField}
-          options={TARGET_OPTIONS}
+          options={targetOptions}
           onChange={setTargetField}
         />
 
         <AppSelect
-          label="পরিবর্তনের ধরন"
+          label={bi('পরিবর্তনের ধরন', 'Adjustment Mode')}
           value={mode}
-          options={MODE_OPTIONS}
+          options={modeOptions}
           onChange={setMode}
         />
 
         <FormField
           control={control}
           name="value"
-          label={isPercent ? 'শতাংশ (%)' : 'টাকার পরিমাণ (৳)'}
-          placeholder={isPercent ? 'যেমন: ৫' : 'যেমন: ১০.০০'}
+          label={
+            isPercent
+              ? bi('শতাংশ (%)', 'Percentage (%)')
+              : bi('টাকার পরিমাণ (৳)', 'Amount (৳)')
+          }
+          placeholder={
+            isPercent ? bi('যেমন: ৫', 'e.g. 5') : bi('যেমন: ১০.০০', 'e.g. 10.00')
+          }
           keyboardType="decimal-pad"
           numericMode={{ allowDecimal: true, maxDecimals: 2 }}
         />
@@ -132,7 +158,7 @@ export function BulkPriceSheet({
         <View style={[styles.actions, { gap: spacing.sm }]}>
           <View style={styles.btn}>
             <AppButton
-              label="বাতিল"
+              label={t('common.cancel')}
               variant="secondary"
               onPress={onClose}
               fullWidth
@@ -140,7 +166,7 @@ export function BulkPriceSheet({
           </View>
           <View style={styles.btn}>
             <AppButton
-              label="দাম আপডেট করুন"
+              label={bi('দাম আপডেট করুন', 'Update Prices')}
               loading={mutation.isPending}
               onPress={onSubmit}
               fullWidth

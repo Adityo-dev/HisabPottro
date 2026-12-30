@@ -4,6 +4,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { View } from 'react-native';
 
 import { AppBottomSheet, AppButton, AppInput } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { parseInputToPaisa } from '@/lib/utils/currency';
@@ -32,6 +33,7 @@ export function CustomerFormSheet({
   onSaved,
 }: CustomerFormSheetProps) {
   const { spacing } = useAppTheme();
+  const { bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
   const createMutation = useCreateCustomerMutation();
   const updateMutation = useUpdateCustomerMutation();
@@ -83,16 +85,25 @@ export function CustomerFormSheet({
           id: existingCustomer.id,
           input: payload,
         });
-        showToast('কাস্টমারের তথ্য হালনাগাদ হয়েছে', 'success');
+        showToast(
+          bi('কাস্টমারের তথ্য হালনাগাদ হয়েছে', 'Customer updated'),
+          'success'
+        );
         onSaved?.(existingCustomer.id);
       } else {
         const createdId = await createMutation.mutateAsync(payload);
-        showToast('নতুন কাস্টমার যোগ হয়েছে', 'success');
+        showToast(
+          bi('নতুন কাস্টমার যোগ হয়েছে', 'New customer added'),
+          'success'
+        );
         onSaved?.(createdId);
       }
       onClose();
     } catch {
-      showToast('কাস্টমারের তথ্য সংরক্ষণ করা যায়নি', 'error');
+      showToast(
+        bi('কাস্টমারের তথ্য সংরক্ষণ করা যায়নি', 'Failed to save customer'),
+        'error'
+      );
     }
   };
 
@@ -100,7 +111,11 @@ export function CustomerFormSheet({
     <AppBottomSheet
       visible={visible}
       onClose={onClose}
-      title={isEdit ? 'কাস্টমার সম্পাদনা' : 'নতুন কাস্টমার যোগ'}
+      title={
+        isEdit
+          ? bi('কাস্টমার সম্পাদনা', 'Edit Customer')
+          : bi('নতুন কাস্টমার যোগ', 'Add New Customer')
+      }
     >
       <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
         <Controller
@@ -108,10 +123,10 @@ export function CustomerFormSheet({
           name="name"
           render={({ field }) => (
             <AppInput
-              label="কাস্টমারের নাম"
+              label={bi('কাস্টমারের নাম', 'Customer Name')}
               value={field.value}
               onChangeText={field.onChange}
-              placeholder="যেমন: মো. রফিকুল ইসলাম"
+              placeholder={bi('যেমন: মো. রফিকুল ইসলাম', 'e.g. Rafiqul Islam')}
               errorText={errors.name?.message}
             />
           )}
@@ -121,7 +136,7 @@ export function CustomerFormSheet({
           name="phone"
           render={({ field }) => (
             <AppInput
-              label="মোবাইল নম্বর"
+              label={bi('মোবাইল নম্বর', 'Mobile Number')}
               value={field.value}
               onChangeText={field.onChange}
               keyboardType="phone-pad"
@@ -135,10 +150,10 @@ export function CustomerFormSheet({
           name="address"
           render={({ field }) => (
             <AppInput
-              label="ঠিকানা"
+              label={bi('ঠিকানা', 'Address')}
               value={field.value}
               onChangeText={field.onChange}
-              placeholder="এলাকা বা বাজারের নাম"
+              placeholder={bi('এলাকা বা বাজারের নাম', 'Area or market name')}
               errorText={errors.address?.message}
             />
           )}
@@ -149,12 +164,12 @@ export function CustomerFormSheet({
             name="openingDueText"
             render={({ field }) => (
               <AppInput
-                label="পূর্বের বাকি (যদি থাকে, টাকা)"
+                label={bi('পূর্বের বাকি (যদি থাকে, টাকা)', 'Opening Due (Optional, BDT)')}
                 value={field.value ?? ''}
                 onChangeText={field.onChange}
                 numericMode={{ allowDecimal: true }}
                 keyboardType="decimal-pad"
-                placeholder="০.০০"
+                placeholder={digits('0.00')}
                 errorText={errors.openingDueText?.message}
               />
             )}
@@ -165,16 +180,20 @@ export function CustomerFormSheet({
           name="notes"
           render={({ field }) => (
             <AppInput
-              label="মন্তব্য (ঐচ্ছিক)"
+              label={bi('মন্তব্য (ঐচ্ছিক)', 'Notes (Optional)')}
               value={field.value ?? ''}
               onChangeText={field.onChange}
-              placeholder="ব্যক্তিগত বা ব্যবসার নোট"
+              placeholder={bi('ব্যক্তিগত বা ব্যবসার নোট', 'Personal or business notes')}
               errorText={errors.notes?.message}
             />
           )}
         />
         <AppButton
-          label={isEdit ? 'পরিবর্তন সংরক্ষণ করুন' : 'কাস্টমার যোগ করুন'}
+          label={
+            isEdit
+              ? bi('পরিবর্তন সংরক্ষণ করুন', 'Save Changes')
+              : bi('কাস্টমার যোগ করুন', 'Add Customer')
+          }
           loading={createMutation.isPending || updateMutation.isPending}
           onPress={handleSubmit(onSubmit)}
           fullWidth

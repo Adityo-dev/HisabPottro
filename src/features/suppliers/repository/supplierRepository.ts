@@ -1,5 +1,6 @@
 import { ensureShopDataSeeded } from '@/lib/db/seedShopData';
 import { getDatabase } from '@/lib/db/sqlite';
+import { biText } from '@/lib/i18n';
 import type { PaymentMethodCode } from '@/lib/constants/app';
 import type { LedgerEntryType } from '@/lib/types/common.types';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
@@ -275,7 +276,12 @@ export const supplierRepository = {
     const db = await getDatabase();
     const amount = Math.round(input.amountPaisa);
     if (amount <= 0) {
-      throw new Error('পরিশোধের পরিমাণ ০-এর বেশি হতে হবে');
+      throw new Error(
+        biText(
+          'পরিশোধের পরিমাণ ০-এর বেশি হতে হবে',
+          'Payment amount must be greater than 0'
+        )
+      );
     }
 
     const supplier = await db.getFirstAsync<{ id: string; name: string }>(
@@ -283,12 +289,13 @@ export const supplierRepository = {
       [input.supplierId, shopId]
     );
     if (!supplier) {
-      throw new Error('সাপ্লায়ার পাওয়া যায়নি');
+      throw new Error(biText('সাপ্লায়ার পাওয়া যায়নি', 'Supplier not found'));
     }
 
     const ts = nowIso();
     const paymentId = createUuid();
-    const noteText = input.note?.trim() || 'বকেয়া পরিশোধ';
+    const noteText =
+      input.note?.trim() || biText('বকেয়া পরিশোধ', 'Supplier Payment');
 
     await db.withTransactionAsync(async () => {
       await db.runAsync(

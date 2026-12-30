@@ -29,13 +29,13 @@ import {
 import { useCategoriesQuery } from '@/features/categories/hooks/useCategories';
 import { ROUTES } from '@/lib/constants/routes';
 import { useDebounce } from '@/lib/hooks/useDebounce';
+import { useTranslation } from '@/lib/i18n';
 import { useCartStore } from '@/lib/stores/cart.store';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { calculateInvoiceTotals } from '@/lib/utils/calculations/sales.calculation';
 import { formatDateTimeBn } from '@/lib/utils/date';
-import { toBengaliDigits } from '@/lib/utils/digits';
-import { formatQuantity } from '@/lib/utils/number';
+import { formatQuantity, localizeUnitName } from '@/lib/utils/number';
 
 import { BarcodeScanSheet } from '../components/BarcodeScanSheet';
 import { PosCheckoutSheet } from '../components/PosCheckoutSheet';
@@ -46,23 +46,24 @@ import {
 } from '../hooks/useSales';
 import type { PosProductOption } from '../types/sales.types';
 
-const MODE_TABS = [
-  { id: 'pos', label: 'নতুন বিক্রি (POS)' },
-  { id: 'history', label: 'বিক্রয় তালিকা' },
-] as const;
-
-const HISTORY_FILTERS = [
-  { id: 'all', label: 'সকল' },
-  { id: 'paid', label: 'পরিশোধিত' },
-  { id: 'partial', label: 'আংশিক' },
-  { id: 'due', label: 'বাকি' },
-  { id: 'returned', label: 'রিটার্ন' },
-] as const;
-
 export function SalesScreen() {
   const router = useRouter();
   const { colors, radius, spacing } = useAppTheme();
+  const { bi, locale, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
+
+  const modeTabs = [
+    { id: 'pos' as const, label: bi('নতুন বিক্রি (POS)', 'New Sale (POS)') },
+    { id: 'history' as const, label: bi('বিক্রয় তালিকা', 'Sales History') },
+  ] as const;
+
+  const historyFilters = [
+    { id: 'all', label: bi('সকল', 'All') },
+    { id: 'paid', label: bi('পরিশোধিত', 'Paid') },
+    { id: 'partial', label: bi('আংশিক', 'Partial') },
+    { id: 'due', label: bi('বাকি', 'Due') },
+    { id: 'returned', label: bi('রিটার্ন', 'Returned') },
+  ] as const;
 
   const [mode, setMode] = useState<'pos' | 'history'>('pos');
   const [posSearch, setPosSearch] = useState('');
@@ -96,13 +97,13 @@ export function SalesScreen() {
 
   const categoryFilterOptions = useMemo(
     () => [
-      { id: 'all', label: 'সব পণ্য' },
+      { id: 'all', label: bi('সব পণ্য', 'All Items') },
       ...(categoriesQuery.data ?? []).slice(0, 12).map((c) => ({
         id: c.id,
         label: c.name,
       })),
     ],
-    [categoriesQuery.data]
+    [categoriesQuery.data, bi]
   );
 
   const cartTotals = useMemo(
@@ -126,7 +127,10 @@ export function SalesScreen() {
       existing?.unitMode === 'pack' ? product.packConversionFactor : 1;
 
     if (!allowNegativeStock && nextQty * factor > product.currentStock) {
-      showToast(`${product.name}-এর পর্যাপ্ত স্টক নেই`, 'error');
+      showToast(
+        bi(`${product.name}-এর পর্যাপ্ত স্টক নেই`, `Insufficient stock for ${product.name}`),
+        'error'
+      );
       return;
     }
 
@@ -162,17 +166,17 @@ export function SalesScreen() {
         }
         header={
           <AppHeader
-            title="বিক্রি ও POS"
+            title={bi('বিক্রি ও POS', 'Sales & POS')}
             subtitle={
               mode === 'pos'
-                ? 'দ্রুত বিল ও রসিদ তৈরি'
-                : 'পূর্বের বিক্রয় চালান ও রিটার্ন'
+                ? bi('দ্রুত বিল ও রসিদ তৈরি', 'Quick billing & receipt')
+                : bi('পূর্বের বিক্রয় চালান ও রিটার্ন', 'Past invoices & returns')
             }
           />
         }
       >
         <AppSegmentedTabs
-          options={MODE_TABS}
+          options={modeTabs}
           selectedId={mode}
           onSelect={setMode}
         />
@@ -182,10 +186,10 @@ export function SalesScreen() {
             <AppSearchInput
               value={posSearch}
               onChangeText={setPosSearch}
-              placeholder="পণ্যের নাম, SKU বা বারকোড খুঁজুন"
+              placeholder={bi('পণ্যের নাম, SKU বা বারকোড খুঁজুন', 'Search item, SKU, or barcode')}
               rightAction={
                 <AppIconButton
-                  accessibilityLabel="বারকোড স্ক্যান (ডেমো)"
+                  accessibilityLabel={bi('বারকোড স্ক্যান (ডেমো)', 'Barcode scan (demo)')}
                   variant="ghost"
                   size={32}
                   onPress={() => setScannerOpen(true)}
@@ -207,16 +211,16 @@ export function SalesScreen() {
             />
 
             {posProductsQuery.isLoading ? (
-              <LoadingState label="বিক্রয়ের পণ্য লোড হচ্ছে" />
+              <LoadingState label={bi('বিক্রয়ের পণ্য লোড হচ্ছে', 'Loading POS catalog...')} />
             ) : posProductsQuery.isError ? (
               <ErrorState
-                title="পণ্য লোড করা যায়নি"
+                title={bi('পণ্য লোড করা যায়নি', 'Failed to load catalog')}
                 onRetry={() => void posProductsQuery.refetch()}
               />
             ) : posProducts.length === 0 ? (
               <EmptyState
-                title="কোনো পণ্য পাওয়া যায়নি"
-                description="সার্চ বা ক্যাটাগরি পরিবর্তন করে দেখুন।"
+                title={bi('কোনো পণ্য পাওয়া যায়নি', 'No products found')}
+                description={bi('সার্চ বা ক্যাটাগরি পরিবর্তন করে দেখুন।', 'Try another search or category.')}
               />
             ) : (
               <View style={{ gap: spacing.sm }}>
@@ -247,12 +251,12 @@ export function SalesScreen() {
                               color="accent"
                             />
                             <AppText variant="caption" color="muted">
-                              / {product.baseUnit}
+                              / {localizeUnitName(product.baseUnit, locale)}
                             </AppText>
                             <AppBadge
                               label={
                                 isOut
-                                  ? 'স্টক শেষ'
+                                  ? bi('স্টক শেষ', 'Out of stock')
                                   : formatQuantity(
                                       product.currentStock,
                                       product.baseUnit
@@ -272,7 +276,7 @@ export function SalesScreen() {
                         {inCart ? (
                           <View style={[styles.stepper, { gap: spacing.xs }]}>
                             <AppIconButton
-                              accessibilityLabel="পরিমাণ কমান"
+                              accessibilityLabel={bi('পরিমাণ কমান', 'Decrease quantity')}
                               variant="surface"
                               size={34}
                               onPress={() =>
@@ -295,10 +299,10 @@ export function SalesScreen() {
                               weight="semibold"
                               style={styles.cartQtyLabel}
                             >
-                              {toBengaliDigits(inCart.quantity)}
+                              {digits(inCart.quantity)}
                             </AppText>
                             <AppIconButton
-                              accessibilityLabel="পরিমাণ বাড়ান"
+                              accessibilityLabel={bi('পরিমাণ বাড়ান', 'Increase quantity')}
                               variant="accent"
                               size={34}
                               onPress={() => handleAddProduct(product)}
@@ -313,7 +317,7 @@ export function SalesScreen() {
                           </View>
                         ) : (
                           <AppButton
-                            label="যোগ করুন"
+                            label={bi('যোগ করুন', 'Add')}
                             size="sm"
                             variant={isOut && !allowNegativeStock ? 'secondary' : 'primary'}
                             disabled={isOut && !allowNegativeStock}
@@ -332,20 +336,20 @@ export function SalesScreen() {
             <AppSearchInput
               value={historySearch}
               onChangeText={setHistorySearch}
-              placeholder="চালান নম্বর বা কাস্টমারের নাম খুঁজুন"
+              placeholder={bi('চালান নম্বর বা কাস্টমারের নাম খুঁজুন', 'Search invoice no or customer')}
             />
 
             <FilterBar<string>
-              options={HISTORY_FILTERS}
+              options={historyFilters}
               selectedId={historyFilter}
               onSelect={setHistoryFilter}
             />
 
             {historyQuery.isLoading ? (
-              <LoadingState label="বিক্রয় তালিকা লোড হচ্ছে" />
+              <LoadingState label={bi('বিক্রয় তালিকা লোড হচ্ছে', 'Loading sales history...')} />
             ) : historyQuery.isError ? (
               <ErrorState
-                title="বিক্রয় তালিকা লোড করা যায়নি"
+                title={bi('বিক্রয় তালিকা লোড করা যায়নি', 'Failed to load sales')}
                 onRetry={() => void historyQuery.refetch()}
               />
             ) : salesHistory.length === 0 ? (
@@ -357,8 +361,8 @@ export function SalesScreen() {
                     color={colors.textMuted}
                   />
                 }
-                title="কোনো বিক্রি পাওয়া যায়নি"
-                description="নতুন বিক্রি তৈরি করলে এখানে চালান দেখা যাবে।"
+                title={bi('কোনো বিক্রি পাওয়া যায়নি', 'No sales found')}
+                description={bi('নতুন বিক্রি তৈরি করলে এখানে চালান দেখা যাবে।', 'Completed sales will appear here.')}
               />
             ) : (
               <View style={{ gap: spacing.sm }}>
@@ -379,8 +383,8 @@ export function SalesScreen() {
                               {sale.invoiceNo} · {sale.customerName}
                             </AppText>
                             <AppText variant="caption" color="muted">
-                              {formatDateTimeBn(sale.soldAt)} ·{' '}
-                              {toBengaliDigits(sale.itemCount)}টি আইটেম
+                              {formatDateTimeBn(sale.soldAt, locale)} ·{' '}
+                              {bi(`${digits(sale.itemCount)}টি আইটেম`, `${digits(sale.itemCount)} items`)}
                             </AppText>
                           </View>
                           <View style={{ alignItems: 'flex-end', gap: 4 }}>
@@ -391,12 +395,12 @@ export function SalesScreen() {
                             <AppBadge
                               label={
                                 sale.status === 'returned'
-                                  ? 'রিটার্ন'
+                                  ? bi('রিটার্ন', 'Returned')
                                   : sale.paymentStatus === 'paid'
-                                    ? 'পরিশোধিত'
+                                    ? bi('পরিশোধিত', 'Paid')
                                     : sale.paymentStatus === 'partial'
-                                      ? 'আংশিক'
-                                      : 'বাকি'
+                                      ? bi('আংশিক', 'Partial')
+                                      : bi('বাকি', 'Due')
                               }
                               tone={
                                 sale.status === 'returned'
@@ -412,7 +416,7 @@ export function SalesScreen() {
                         </View>
                         {sale.duePaisa > 0 ? (
                           <AppText variant="caption" color="negative">
-                            বাকি:{' '}
+                            {bi('বাকি: ', 'Due: ')}
                             <CurrencyText
                               paisa={sale.duePaisa}
                               variant="caption"
@@ -458,7 +462,7 @@ export function SalesScreen() {
                 variant="caption"
                 style={{ color: colors.heroTextMuted }}
               >
-                {toBengaliDigits(cartItems.length)}টি পণ্য নির্বাচিত
+                {bi(`${digits(cartItems.length)}টি পণ্য নির্বাচিত`, `${digits(cartItems.length)} items selected`)}
               </AppText>
               <CurrencyText
                 paisa={cartTotals.grandTotalPaisa}
@@ -468,7 +472,7 @@ export function SalesScreen() {
               />
             </View>
             <AppButton
-              label="কার্ট ও বিল"
+              label={bi('কার্ট ও বিল', 'Cart & Bill')}
               variant="accent"
               size="sm"
               leftIcon={
@@ -489,7 +493,10 @@ export function SalesScreen() {
         products={allPosProductsQuery.data ?? []}
         onSelectProduct={(prod) => {
           handleAddProduct(prod);
-          showToast(`${prod.name} কার্টে যোগ হয়েছে`, 'success');
+          showToast(
+            bi(`${prod.name} কার্টে যোগ হয়েছে`, `${prod.name} added to cart`),
+            'success'
+          );
         }}
         onClose={() => setScannerOpen(false)}
       />

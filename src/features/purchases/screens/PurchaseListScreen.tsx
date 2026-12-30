@@ -19,23 +19,24 @@ import {
 } from '@/components';
 import { ROUTES } from '@/lib/constants/routes';
 import { useDebounce } from '@/lib/hooks/useDebounce';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
 import { formatDateTimeBn } from '@/lib/utils/date';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import { usePurchasesHistoryQuery } from '../hooks/usePurchases';
-
-const FILTER_OPTIONS = [
-  { id: 'all', label: 'সকল' },
-  { id: 'paid', label: 'পরিশোধিত' },
-  { id: 'partial', label: 'আংশিক' },
-  { id: 'due', label: 'বকেয়া দেনা' },
-  { id: 'returned', label: 'রিটার্ন' },
-] as const;
 
 export function PurchaseListScreen() {
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
+  const { bi, locale, digits } = useTranslation();
+
+  const filterOptions = [
+    { id: 'all', label: bi('সকল', 'All') },
+    { id: 'paid', label: bi('পরিশোধিত', 'Paid') },
+    { id: 'partial', label: bi('আংশিক', 'Partial') },
+    { id: 'due', label: bi('বকেয়া দেনা', 'Payable') },
+    { id: 'returned', label: bi('রিটার্ন', 'Returned') },
+  ] as const;
 
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebounce(searchInput, 250);
@@ -52,12 +53,12 @@ export function PurchaseListScreen() {
     <AppScreen
       header={
         <AppHeader
-          title="ক্রয় ব্যবস্থাপনা"
-          subtitle="মালামাল ক্রয় চালান ও সাপ্লায়ার হিসাব"
+          title={bi('ক্রয় ব্যবস্থাপনা', 'Purchase Management')}
+          subtitle={bi('মালামাল ক্রয় চালান ও সাপ্লায়ার হিসাব', 'Purchase bills & supplier payables')}
           showBack
           rightAction={
             <AppButton
-              label="নতুন ক্রয়"
+              label={bi('নতুন ক্রয়', 'New Purchase')}
               size="sm"
               leftIcon={
                 <Plus
@@ -75,20 +76,20 @@ export function PurchaseListScreen() {
       <AppSearchInput
         value={searchInput}
         onChangeText={setSearchInput}
-        placeholder="চালান নম্বর বা সাপ্লায়ারের নাম খুঁজুন"
+        placeholder={bi('চালান নম্বর বা সাপ্লায়ারের নাম খুঁজুন', 'Search invoice or supplier')}
       />
 
       <FilterBar<string>
-        options={FILTER_OPTIONS}
+        options={filterOptions}
         selectedId={filter}
         onSelect={setFilter}
       />
 
       {purchasesQuery.isLoading ? (
-        <LoadingState label="ক্রয় তালিকা লোড হচ্ছে" />
+        <LoadingState label={bi('ক্রয় তালিকা লোড হচ্ছে', 'Loading purchases...')} />
       ) : purchasesQuery.isError ? (
         <ErrorState
-          title="ক্রয় তালিকা লোড করা যায়নি"
+          title={bi('ক্রয় তালিকা লোড করা যায়নি', 'Failed to load purchases')}
           onRetry={() => void purchasesQuery.refetch()}
         />
       ) : purchases.length === 0 ? (
@@ -96,9 +97,9 @@ export function PurchaseListScreen() {
           icon={
             <ShoppingBag size={20} strokeWidth={1.5} color={colors.textMuted} />
           }
-          title="কোনো ক্রয় চালান পাওয়া যায়নি"
-          description="নতুন মালামাল ক্রয় যোগ করলে এখানে দেখা যাবে।"
-          actionLabel="নতুন ক্রয় করুন"
+          title={bi('কোনো ক্রয় চালান পাওয়া যায়নি', 'No purchase bills found')}
+          description={bi('নতুন মালামাল ক্রয় যোগ করলে এখানে দেখা যাবে।', 'New purchases will appear here.')}
+          actionLabel={bi('নতুন ক্রয় করুন', 'New Purchase')}
           onAction={() => router.push(ROUTES.purchases.new)}
         />
       ) : (
@@ -119,8 +120,8 @@ export function PurchaseListScreen() {
                       </AppText>
                       <AppText variant="caption" color="muted">
                         {item.supplierName} ·{' '}
-                        {formatDateTimeBn(item.purchasedAt)} ·{' '}
-                        {toBengaliDigits(item.itemCount)}টি পণ্য
+                        {formatDateTimeBn(item.purchasedAt, locale)} ·{' '}
+                        {bi(`${digits(item.itemCount)}টি পণ্য`, `${digits(item.itemCount)} items`)}
                       </AppText>
                     </View>
                     <View style={{ alignItems: 'flex-end', gap: 4 }}>
@@ -131,12 +132,12 @@ export function PurchaseListScreen() {
                       <AppBadge
                         label={
                           item.status === 'returned'
-                            ? 'রিটার্ন'
+                            ? bi('রিটার্ন', 'Returned')
                             : item.paymentStatus === 'paid'
-                              ? 'পরিশোধিত'
+                              ? bi('পরিশোধিত', 'Paid')
                               : item.paymentStatus === 'partial'
-                                ? 'আংশিক'
-                                : 'বকেয়া'
+                                ? bi('আংশিক', 'Partial')
+                                : bi('বকেয়া', 'Payable')
                         }
                         tone={
                           item.status === 'returned'
@@ -153,7 +154,7 @@ export function PurchaseListScreen() {
 
                   {item.payablePaisa > 0 ? (
                     <AppText variant="caption" color="warning">
-                      বকেয়া দেনা:{' '}
+                      {bi('বকেয়া দেনা: ', 'Payable: ')}
                       <CurrencyText
                         paisa={item.payablePaisa}
                         variant="caption"

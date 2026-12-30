@@ -26,27 +26,28 @@ import { useSuppliersQuery } from '@/features/suppliers/hooks/useSuppliers';
 import type { SupplierListItem } from '@/features/suppliers/types/supplier.types';
 import { ROUTES } from '@/lib/constants/routes';
 import { useDebounce } from '@/lib/hooks/useDebounce';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import { CustomerFormSheet } from '../components/CustomerFormSheet';
 import { DueCollectionSheet } from '../components/DueCollectionSheet';
 import { useCustomersQuery } from '../hooks/useCustomers';
 import type { CustomerListItem } from '../types/customer.types';
 
-const PARTY_TABS = [
-  { id: 'customers', label: 'কাস্টমার' },
-  { id: 'suppliers', label: 'সাপ্লায়ার' },
-] as const;
-
-const FILTER_OPTIONS = [
-  { id: 'all', label: 'সকল' },
-  { id: 'outstanding', label: 'শুধু বাকি / দেনা' },
-] as const;
-
 export function PartiesScreen() {
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
+  const { bi, t, digits } = useTranslation();
+
+  const partyTabs = [
+    { id: 'customers' as const, label: bi('কাস্টমার', 'Customers') },
+    { id: 'suppliers' as const, label: bi('সাপ্লায়ার', 'Suppliers') },
+  ] as const;
+
+  const filterOptions = [
+    { id: 'all' as const, label: t('common.all') },
+    { id: 'outstanding' as const, label: bi('শুধু বাকি / দেনা', 'Due / Payable') },
+  ] as const;
 
   const [partyType, setPartyType] = useState<'customers' | 'suppliers'>(
     'customers'
@@ -101,11 +102,15 @@ export function PartiesScreen() {
       hasTabBar
       header={
         <AppHeader
-          title="বাকি-খাতা"
-          subtitle="কাস্টমার পাওনা ও সাপ্লায়ার দেনা"
+          title={t('nav.parties')}
+          subtitle={bi('কাস্টমার পাওনা ও সাপ্লায়ার দেনা', 'Customer receivables & supplier payables')}
           rightAction={
             <AppButton
-              label={isCustomers ? 'নতুন কাস্টমার' : 'নতুন সাপ্লায়ার'}
+              label={
+                isCustomers
+                  ? bi('নতুন কাস্টমার', 'New Customer')
+                  : bi('নতুন সাপ্লায়ার', 'New Supplier')
+              }
               size="sm"
               leftIcon={
                 <Plus
@@ -128,13 +133,13 @@ export function PartiesScreen() {
     >
       <View style={[styles.kpiRow, { gap: spacing.sm }]}>
         <AppStatCard
-          label="কাস্টমার পাওনা"
+          label={bi('কাস্টমার পাওনা', 'Receivables')}
           amountPaisa={totalReceivablePaisa}
           valueColor={totalReceivablePaisa > 0 ? 'negative' : 'positive'}
           style={styles.kpiHalf}
         />
         <AppStatCard
-          label="সাপ্লায়ার দেনা"
+          label={bi('সাপ্লায়ার দেনা', 'Payables')}
           amountPaisa={totalPayablePaisa}
           valueColor={totalPayablePaisa > 0 ? 'warning' : 'primary'}
           style={styles.kpiHalf}
@@ -142,7 +147,7 @@ export function PartiesScreen() {
       </View>
 
       <AppSegmentedTabs
-        options={PARTY_TABS}
+        options={partyTabs}
         selectedId={partyType}
         onSelect={setPartyType}
       />
@@ -152,30 +157,33 @@ export function PartiesScreen() {
         onChangeText={setSearchInput}
         placeholder={
           isCustomers
-            ? 'কাস্টমারের নাম, ফোন বা ঠিকানা খুঁজুন'
-            : 'সাপ্লায়ার, প্রতিষ্ঠান বা ফোন খুঁজুন'
+            ? bi('কাস্টমারের নাম, ফোন বা ঠিকানা খুঁজুন', 'Search customer name, phone, or address')
+            : bi('সাপ্লায়ার, প্রতিষ্ঠান বা ফোন খুঁজুন', 'Search supplier, company, or phone')
         }
       />
 
       <FilterBar<'all' | 'outstanding'>
-        options={FILTER_OPTIONS}
+        options={filterOptions}
         selectedId={filterMode}
         onSelect={setFilterMode}
       />
 
       {isCustomers ? (
         customersQuery.isLoading ? (
-          <LoadingState label="কাস্টমার তালিকা লোড হচ্ছে" />
+          <LoadingState label={bi('কাস্টমার তালিকা লোড হচ্ছে', 'Loading customers...')} />
         ) : customersQuery.isError ? (
           <ErrorState
-            title="কাস্টমার লোড করা যায়নি"
+            title={bi('কাস্টমার লোড করা যায়নি', 'Failed to load customers')}
             onRetry={() => void customersQuery.refetch()}
           />
         ) : customers.length === 0 ? (
           <EmptyState
             icon={<User size={20} strokeWidth={1.5} color={colors.textMuted} />}
-            title="কোনো কাস্টমার পাওয়া যায়নি"
-            description="নতুন কাস্টমার যোগ করুন বা সার্চ ফিল্টার বদলান।"
+            title={bi('কোনো কাস্টমার পাওয়া যায়নি', 'No customers found')}
+            description={bi(
+              'নতুন কাস্টমার যোগ করুন বা সার্চ ফিল্টার বদলান।',
+              'Add a customer or change your search filter.'
+            )}
           />
         ) : (
           <View style={{ gap: spacing.sm }}>
@@ -195,7 +203,7 @@ export function PartiesScreen() {
                           {customer.name}
                         </AppText>
                         <AppText variant="caption" color="muted">
-                          {toBengaliDigits(customer.phone)} · {customer.address}
+                          {digits(customer.phone)} · {customer.address}
                         </AppText>
                       </View>
                       <View style={{ alignItems: 'flex-end', gap: 4 }}>
@@ -205,7 +213,7 @@ export function PartiesScreen() {
                           color={hasDue ? 'negative' : 'positive'}
                         />
                         <AppBadge
-                          label={hasDue ? 'বাকি' : 'পরিশোধিত'}
+                          label={hasDue ? bi('বাকি', 'Due') : bi('পরিশোধিত', 'Settled')}
                           tone={hasDue ? 'negative' : 'positive'}
                         />
                       </View>
@@ -215,7 +223,7 @@ export function PartiesScreen() {
 
                     <View style={[styles.cardActions, { gap: spacing.sm }]}>
                       <AppButton
-                        label="খাতা দেখুন"
+                        label={bi('খাতা দেখুন', 'Open Ledger')}
                         variant="secondary"
                         size="sm"
                         onPress={() =>
@@ -224,7 +232,7 @@ export function PartiesScreen() {
                         style={styles.halfBtn}
                       />
                       <AppButton
-                        label="বাকি / আদায়"
+                        label={bi('বাকি / আদায়', 'Due / Collect')}
                         variant={hasDue ? 'primary' : 'secondary'}
                         size="sm"
                         onPress={() => setCollectTarget(customer)}
@@ -238,10 +246,10 @@ export function PartiesScreen() {
           </View>
         )
       ) : suppliersQuery.isLoading ? (
-        <LoadingState label="সাপ্লায়ার তালিকা লোড হচ্ছে" />
+        <LoadingState label={bi('সাপ্লায়ার তালিকা লোড হচ্ছে', 'Loading suppliers...')} />
       ) : suppliersQuery.isError ? (
         <ErrorState
-          title="সাপ্লায়ার লোড করা যায়নি"
+          title={bi('সাপ্লায়ার লোড করা যায়নি', 'Failed to load suppliers')}
           onRetry={() => void suppliersQuery.refetch()}
         />
       ) : suppliers.length === 0 ? (
@@ -249,8 +257,11 @@ export function PartiesScreen() {
           icon={
             <Building2 size={20} strokeWidth={1.5} color={colors.textMuted} />
           }
-          title="কোনো সাপ্লায়ার পাওয়া যায়নি"
-          description="নতুন সাপ্লায়ার যোগ করুন বা সার্চ ফিল্টার বদলান।"
+          title={bi('কোনো সাপ্লায়ার পাওয়া যায়নি', 'No suppliers found')}
+          description={bi(
+            'নতুন সাপ্লায়ার যোগ করুন বা সার্চ ফিল্টার বদলান।',
+            'Add a supplier or change your search filter.'
+          )}
         />
       ) : (
         <View style={{ gap: spacing.sm }}>
@@ -270,7 +281,7 @@ export function PartiesScreen() {
                         {supplier.companyName}
                       </AppText>
                       <AppText variant="caption" color="muted">
-                        {supplier.name} · {toBengaliDigits(supplier.phone)}
+                        {supplier.name} · {digits(supplier.phone)}
                       </AppText>
                     </View>
                     <View style={{ alignItems: 'flex-end', gap: 4 }}>
@@ -280,7 +291,7 @@ export function PartiesScreen() {
                         color={hasPayable ? 'warning' : 'positive'}
                       />
                       <AppBadge
-                        label={hasPayable ? 'দেনা' : 'পরিশোধিত'}
+                        label={hasPayable ? bi('দেনা', 'Payable') : bi('পরিশোধিত', 'Settled')}
                         tone={hasPayable ? 'warning' : 'positive'}
                       />
                     </View>
@@ -290,7 +301,7 @@ export function PartiesScreen() {
 
                   <View style={[styles.cardActions, { gap: spacing.sm }]}>
                     <AppButton
-                      label="খাতা দেখুন"
+                      label={bi('খাতা দেখুন', 'Open Ledger')}
                       variant="secondary"
                       size="sm"
                       onPress={() =>
@@ -299,7 +310,7 @@ export function PartiesScreen() {
                       style={styles.halfBtn}
                     />
                     <AppButton
-                      label="পরিশোধ করুন"
+                      label={bi('পরিশোধ করুন', 'Pay Supplier')}
                       variant={hasPayable ? 'primary' : 'secondary'}
                       size="sm"
                       onPress={() => setPayTarget(supplier)}

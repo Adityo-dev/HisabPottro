@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { ArrowDownLeft, ArrowUpRight, Wallet } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
@@ -20,34 +20,44 @@ import {
   ListItem,
   LoadingState,
 } from '@/components';
-import { PAYMENT_METHOD_LABELS, type PaymentMethodCode } from '@/lib/constants/app';
+import {
+  getPaymentMethodLabel,
+  type PaymentMethodCode,
+} from '@/lib/constants/app';
 import { ROUTES } from '@/lib/constants/routes';
 import { useDebounce } from '@/lib/hooks/useDebounce';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
 import { formatDateTimeBn } from '@/lib/utils/date';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import { usePaymentsOverviewQuery } from '../hooks/usePayments';
 import type { PaymentRecordItem } from '../types/payment.types';
 
-const DIRECTION_FILTERS = [
-  { id: 'all', label: 'সকল' },
-  { id: 'in', label: 'প্রাপ্ত (IN)' },
-  { id: 'out', label: 'প্রদান (OUT)' },
-] as const;
-
-const REFERENCE_LABELS: Record<string, string> = {
-  sale: 'বিক্রি বিল',
-  purchase: 'ক্রয় বিল',
-  due_collection: 'বাকি আদায়',
-  supplier_payment: 'সাপ্লায়ার পরিশোধ',
-  sale_return: 'বিক্রি রিটার্ন ফেরত',
-  purchase_return: 'ক্রয় রিটার্ন প্রাপ্তি',
-};
-
 export function PaymentsScreen() {
   const router = useRouter();
   const { colors, radius, spacing } = useAppTheme();
+  const { locale, t, bi, digits } = useTranslation();
+
+  const directionFilters = useMemo(
+    () => [
+      { id: 'all' as const, label: t('common.all') },
+      { id: 'in' as const, label: bi('প্রাপ্ত (IN)', 'Received (IN)') },
+      { id: 'out' as const, label: bi('প্রদান (OUT)', 'Paid (OUT)') },
+    ],
+    [bi, t]
+  );
+
+  const referenceLabels = useMemo<Record<string, string>>(
+    () => ({
+      sale: bi('বিক্রি বিল', 'Sale Invoice'),
+      purchase: bi('ক্রয় বিল', 'Purchase Bill'),
+      due_collection: bi('বাকি আদায়', 'Due Collection'),
+      supplier_payment: bi('সাপ্লায়ার পরিশোধ', 'Supplier Payment'),
+      sale_return: bi('বিক্রি রিটার্ন ফেরত', 'Sale Return Refund'),
+      purchase_return: bi('ক্রয় রিটার্ন প্রাপ্তি', 'Purchase Return Credit'),
+    }),
+    [bi]
+  );
 
   const [direction, setDirection] = useState<'all' | 'in' | 'out'>('all');
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodCode | 'all'>('all');
@@ -91,21 +101,24 @@ export function PaymentsScreen() {
     <AppScreen
       header={
         <AppHeader
-          title="পেমেন্ট ও অ্যাকাউন্ট"
-          subtitle="নগদ, বিকাশ, নগদ, রকেট, ব্যাংক ও কার্ড হিসাব"
+          title={bi('পেমেন্ট ও অ্যাকাউন্ট', 'Payments & Accounts')}
+          subtitle={bi(
+            'নগদ, বিকাশ, নগদ, রকেট, ব্যাংক ও কার্ড হিসাব',
+            'Cash, bKash, Nagad, Rocket, Bank & Card accounts'
+          )}
           showBack
         />
       }
     >
       <View style={[styles.kpiRow, { gap: spacing.sm }]}>
         <AppStatCard
-          label="মোট প্রাপ্ত"
+          label={bi('মোট প্রাপ্ত', 'Total Received')}
           amountPaisa={data?.totalInPaisa ?? 0}
           valueColor="positive"
           style={styles.halfCol}
         />
         <AppStatCard
-          label="মোট প্রদান"
+          label={bi('মোট প্রদান', 'Total Paid Out')}
           amountPaisa={data?.totalOutPaisa ?? 0}
           valueColor="warning"
           style={styles.halfCol}
@@ -115,8 +128,12 @@ export function PaymentsScreen() {
       {data ? (
         <View style={{ gap: spacing.xs }}>
           <AppSectionHeader
-            title="মাধ্যম অনুযায়ী ব্যালেন্স"
-            actionLabel={selectedMethod !== 'all' ? 'সব মাধ্যম' : undefined}
+            title={bi('মাধ্যম অনুযায়ী ব্যালেন্স', 'Balance by Method')}
+            actionLabel={
+              selectedMethod !== 'all'
+                ? bi('সব মাধ্যম', 'All Methods')
+                : undefined
+            }
             onActionPress={() => setSelectedMethod('all')}
           />
           <ScrollView
@@ -159,7 +176,8 @@ export function PaymentsScreen() {
                         : colors.textSecondary,
                     }}
                   >
-                    {acc.label} ({toBengaliDigits(acc.txCount)})
+                    {getPaymentMethodLabel(acc.method, locale)} (
+                    {digits(acc.txCount)})
                   </AppText>
                   <CurrencyText
                     paisa={acc.netPaisa}
@@ -181,38 +199,52 @@ export function PaymentsScreen() {
       <AppSearchInput
         value={searchInput}
         onChangeText={setSearchInput}
-        placeholder="কাস্টমার, সাপ্লায়ার, মাধ্যম বা নোট খুঁজুন"
+        placeholder={bi(
+          'কাস্টমার, সাপ্লায়ার, মাধ্যম বা নোট খুঁজুন',
+          'Search customer, supplier, method or note'
+        )}
       />
 
       <FilterBar<'all' | 'in' | 'out'>
-        options={DIRECTION_FILTERS}
+        options={directionFilters}
         selectedId={direction}
         onSelect={setDirection}
       />
 
       {query.isLoading ? (
-        <LoadingState label="পেমেন্ট তালিকা লোড হচ্ছে" />
+        <LoadingState
+          label={bi('পেমেন্ট তালিকা লোড হচ্ছে', 'Loading payments')}
+        />
       ) : query.isError ? (
         <ErrorState
-          title="পেমেন্ট তথ্য লোড করা যায়নি"
+          title={bi(
+            'পেমেন্ট তথ্য লোড করা যায়নি',
+            'Could not load payment records'
+          )}
           onRetry={() => void query.refetch()}
         />
       ) : !data || data.records.length === 0 ? (
         <EmptyState
           icon={<Wallet size={20} strokeWidth={1.5} color={colors.textMuted} />}
-          title="কোনো পেমেন্ট রেকর্ড নেই"
-          description="বিক্রি, ক্রয় বা বাকি আদায়ের সাথে সাথে এখানে তালিকা তৈরি হবে।"
+          title={bi('কোনো পেমেন্ট রেকর্ড নেই', 'No payment records found')}
+          description={bi(
+            'বিক্রি, ক্রয় বা বাকি আদায়ের সাথে সাথে এখানে তালিকা তৈরি হবে।',
+            'Payments from sales, purchases, and due collections will appear here.'
+          )}
         />
       ) : (
         <View style={{ gap: spacing.sm }}>
           <AppSectionHeader
-            title={`পেমেন্ট লেনদেন (${toBengaliDigits(data.records.length)})`}
+            title={bi(
+              `পেমেন্ট লেনদেন (${digits(data.records.length)})`,
+              `Payment Transactions (${digits(data.records.length)})`
+            )}
           />
           <AppCard padding="none">
             {data.records.map((item, idx) => {
               const isIn = item.direction === 'in';
               const refLabel =
-                REFERENCE_LABELS[item.referenceType] ?? item.referenceType;
+                referenceLabels[item.referenceType] ?? item.referenceType;
               const titleText = item.partyName
                 ? `${refLabel} · ${item.partyName}`
                 : refLabel;
@@ -221,7 +253,7 @@ export function PaymentsScreen() {
                 <React.Fragment key={item.id}>
                   <ListItem
                     title={titleText}
-                    subtitle={`${formatDateTimeBn(item.paidAt)}${item.note ? ` · ${item.note}` : ''}`}
+                    subtitle={`${formatDateTimeBn(item.paidAt, locale)}${item.note ? ` · ${item.note}` : ''}`}
                     leftIcon={
                       isIn ? (
                         <ArrowDownLeft
@@ -245,7 +277,7 @@ export function PaymentsScreen() {
                           color={isIn ? 'positive' : 'primary'}
                         />
                         <AppBadge
-                          label={PAYMENT_METHOD_LABELS[item.method] ?? item.method}
+                          label={getPaymentMethodLabel(item.method, locale)}
                           tone={isIn ? 'positive' : 'neutral'}
                         />
                       </View>

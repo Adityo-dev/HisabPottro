@@ -2,6 +2,7 @@ import { Search, X } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
 
 import { AppInput } from './AppInput';
@@ -18,18 +19,19 @@ export interface AppSearchInputProps {
 export function AppSearchInput({
   value,
   onChangeText,
-  placeholder = 'খুঁজুন',
+  placeholder,
   rightAction,
   containerStyle,
   testID,
 }: AppSearchInputProps) {
   const { colors, spacing } = useAppTheme();
+  const { t, bi } = useTranslation();
 
   return (
     <AppInput
       value={value}
       onChangeText={onChangeText}
-      placeholder={placeholder}
+      placeholder={placeholder ?? t('common.search')}
       returnKeyType="search"
       autoCorrect={false}
       autoCapitalize="none"
@@ -41,7 +43,7 @@ export function AppSearchInput({
           {value.length > 0 ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="সার্চ মুছুন"
+              accessibilityLabel={bi('সার্চ মুছুন', 'Clear search')}
               onPress={() => onChangeText('')}
               hitSlop={8}
               style={styles.clearBtn}

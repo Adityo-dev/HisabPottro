@@ -19,16 +19,9 @@ import {
   CurrencyText,
   HisabPottroMark,
 } from '@/components';
-import { APP_CONFIG } from '@/lib/constants/app';
+import { useTranslation } from '@/lib/i18n';
 import type { DashboardDatePreset } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
-
-const DATE_SCOPES: readonly { id: DashboardDatePreset; label: string }[] = [
-  { id: 'today', label: 'আজ' },
-  { id: 'week', label: 'সপ্তাহ' },
-  { id: 'month', label: 'মাস' },
-  { id: 'year', label: 'বছর' },
-];
 
 export interface DashboardHeroProps {
   readonly contextLabel: string;
@@ -58,7 +51,15 @@ export function DashboardHero({
   onCollectDue,
 }: DashboardHeroProps) {
   const { colors, radius, resolvedScheme, spacing } = useAppTheme();
+  const { bi, t } = useTranslation();
   const [hideBalance, setHideBalance] = useState(true);
+
+  const dateScopes: readonly { id: DashboardDatePreset; label: string }[] = [
+    { id: 'today', label: bi('আজ', 'Today') },
+    { id: 'week', label: bi('সপ্তাহ', 'Week') },
+    { id: 'month', label: bi('মাস', 'Month') },
+    { id: 'year', label: bi('বছর', 'Year') },
+  ];
 
   return (
     <View
@@ -96,7 +97,7 @@ export function DashboardHero({
                 numberOfLines={1}
                 style={{ color: colors.heroText }}
               >
-                {APP_CONFIG.appNameBn}
+                {t('common.appName')}
               </AppText>
               <View
                 style={[
@@ -118,7 +119,7 @@ export function DashboardHero({
                   variant="caption"
                   style={[styles.liveText, { color: colors.heroTextMuted }]}
                 >
-                  লাইভ খাতা
+                  {bi('লাইভ খাতা', 'Live Ledger')}
                 </AppText>
               </View>
             </View>
@@ -134,7 +135,7 @@ export function DashboardHero({
 
         <View style={[styles.topActions, { gap: spacing.xs }]}>
           <AppIconButton
-            accessibilityLabel="থিম পরিবর্তন করুন"
+            accessibilityLabel={bi('থিম পরিবর্তন করুন', 'Toggle theme')}
             variant="hero"
             size={38}
             onPress={onToggleTheme}
@@ -148,7 +149,7 @@ export function DashboardHero({
           />
           <View style={styles.bellWrap}>
             <AppIconButton
-              accessibilityLabel="সতর্কতা ও নোটিফিকেশন"
+              accessibilityLabel={bi('সতর্কতা ও নোটিফিকেশন', 'Alerts & Notifications')}
               variant="hero"
               size={38}
               onPress={onOpenAlerts}
@@ -189,7 +190,7 @@ export function DashboardHero({
             style={[styles.balanceTrigger, { gap: spacing.xs }]}
           >
             <AppText variant="caption" style={{ color: colors.heroTextMuted }}>
-              মোট ক্যাশ ও অ্যাকাউন্ট স্থিতি
+              {bi('মোট ক্যাশ ও অ্যাকাউন্ট স্থিতি', 'Cash & Account Balance')}
             </AppText>
             <ChevronDown
               size={14}
@@ -208,7 +209,7 @@ export function DashboardHero({
             ]}
           >
             <AppText variant="caption" style={{ color: colors.heroTextMuted }}>
-              নিট লাভ:{' '}
+              {bi('নিট লাভ: ', 'Net Profit: ')}
             </AppText>
             {hideBalance ? (
               <AppText
@@ -253,7 +254,11 @@ export function DashboardHero({
           )}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={hideBalance ? 'টাকা দেখান' : 'টাকা লুকান'}
+            accessibilityLabel={
+              hideBalance
+                ? bi('টাকা দেখান', 'Show balance')
+                : bi('টাকা লুকান', 'Hide balance')
+            }
             onPress={() => setHideBalance((prev) => !prev)}
             hitSlop={8}
             style={styles.eyeBtn}
@@ -274,7 +279,7 @@ export function DashboardHero({
       <View style={[styles.ctaRow, { gap: spacing.sm }]}>
         <View style={styles.ctaItem}>
           <AppButton
-            label="নতুন বিক্রি"
+            label={bi('নতুন বিক্রি', 'New Sale')}
             variant="accent"
             size="md"
             fullWidth
@@ -286,7 +291,7 @@ export function DashboardHero({
         </View>
         <View style={styles.ctaItem}>
           <AppButton
-            label="বাকি আদায়"
+            label={bi('বাকি আদায়', 'Collect Due')}
             variant="tonalDark"
             size="md"
             fullWidth
@@ -299,7 +304,7 @@ export function DashboardHero({
       </View>
 
       <AppSegmentedTabs<DashboardDatePreset>
-        options={DATE_SCOPES}
+        options={dateScopes}
         selectedId={datePreset}
         onSelect={onChangeDatePreset}
         tone="hero"

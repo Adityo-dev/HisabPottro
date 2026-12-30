@@ -1,5 +1,5 @@
 import { CheckCircle2, Lock } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -9,20 +9,16 @@ import {
   AppText,
   FilterBar,
 } from '@/components';
-import { USER_ROLE_LABELS, type UserRole } from '@/lib/constants/app';
+import { getUserRoleLabel, type UserRole } from '@/lib/constants/app';
 import {
+  getPermissionLabel,
   hasPermission,
   PERMISSION_KEYS,
-  PERMISSION_LABELS,
 } from '@/lib/constants/permissions';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
 
 import { USER_ROLE_VALUES } from '../schemas/user.schema';
-
-const ROLE_FILTER_OPTIONS = USER_ROLE_VALUES.map((role) => ({
-  id: role,
-  label: USER_ROLE_LABELS[role],
-}));
 
 export function RolePermissionsCard({
   activeRole,
@@ -30,23 +26,33 @@ export function RolePermissionsCard({
   readonly activeRole?: UserRole | null;
 }) {
   const { colors, spacing } = useAppTheme();
+  const { locale, bi } = useTranslation();
   const [selectedRole, setSelectedRole] = useState<UserRole>(
     activeRole ?? 'manager'
+  );
+
+  const roleFilterOptions = useMemo(
+    () =>
+      USER_ROLE_VALUES.map((role) => ({
+        id: role,
+        label: getUserRoleLabel(role, locale),
+      })),
+    [locale]
   );
 
   return (
     <View style={{ gap: spacing.sm }}>
       <AppSectionHeader
-        title="রোল ও অনুমতি তালিকা"
+        title={bi('রোল ও অনুমতি তালিকা', 'Role & Permission Matrix')}
         rightSlot={
           <AppText variant="caption" color="muted">
-            ফ্রন্টএন্ড সিমুলেশন
+            {bi('ফ্রন্টএন্ড সিমুলেশন', 'Frontend Simulation')}
           </AppText>
         }
       />
 
       <FilterBar<UserRole>
-        options={ROLE_FILTER_OPTIONS}
+        options={roleFilterOptions}
         selectedId={selectedRole}
         onSelect={setSelectedRole}
       />
@@ -63,7 +69,7 @@ export function RolePermissionsCard({
                     weight={allowed ? 'medium' : 'regular'}
                     color={allowed ? 'primary' : 'muted'}
                   >
-                    {PERMISSION_LABELS[key]}
+                    {getPermissionLabel(key, locale)}
                   </AppText>
                 </View>
                 <View style={[styles.statusWrap, { gap: spacing.xs }]}>
@@ -80,7 +86,9 @@ export function RolePermissionsCard({
                     variant="caption"
                     color={allowed ? 'positive' : 'muted'}
                   >
-                    {allowed ? 'অনুমোদিত' : 'সীমিত'}
+                    {allowed
+                      ? bi('অনুমোদিত', 'Allowed')
+                      : bi('সীমিত', 'Restricted')}
                   </AppText>
                 </View>
               </View>

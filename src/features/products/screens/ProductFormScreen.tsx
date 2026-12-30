@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { Camera, ImagePlus, ScanBarcode } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -20,6 +20,7 @@ import {
 } from '@/components';
 import { useBrandsQuery } from '@/features/brands/hooks/useBrands';
 import { useCategoriesQuery } from '@/features/categories/hooks/useCategories';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { parseInputToPaisa } from '@/lib/utils/currency';
@@ -40,12 +41,21 @@ export interface ProductFormScreenProps {
   readonly productId?: string;
 }
 
-const IMAGE_PRESET_LABELS = ['সাধারণ পণ্য', 'গ্রোসারি', 'কসমেটিকস', 'ইলেকট্রনিক্স'] as const;
-
 export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
   const router = useRouter();
   const { colors, radius, spacing } = useAppTheme();
+  const { locale, bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
+
+  const imagePresetLabels = useMemo(
+    () => [
+      bi('সাধারণ পণ্য', 'General'),
+      bi('গ্রোসারি', 'Grocery'),
+      bi('কসমেটিকস', 'Cosmetics'),
+      bi('ইলেকট্রনিক্স', 'Electronics'),
+    ],
+    [bi]
+  );
 
   const categoriesQuery = useCategoriesQuery();
   const brandsQuery = useBrandsQuery();
@@ -70,7 +80,7 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
       brandId: null,
       sku: '',
       barcode: '',
-      baseUnit: 'পিস',
+      baseUnit: locale === 'en' ? 'pcs' : 'পিস',
       packUnit: '',
       packConversionFactor: '1',
       purchasePrice: '',
@@ -121,7 +131,7 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
   }));
 
   const brandOptions = [
-    { value: 'none', label: 'কোনো ব্র্যান্ড নেই' },
+    { value: 'none', label: bi('কোনো ব্র্যান্ড নেই', 'No Brand') },
     ...(brandsQuery.data ?? []).map((b) => ({
       value: b.id,
       label: b.name,
@@ -131,7 +141,7 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
   const handleGenerateBarcode = () => {
     const code = `890100${Math.floor(100000 + Math.random() * 899999)}`;
     setValue('barcode', code, { shouldValidate: true });
-    showToast('নতুন বারকোড তৈরি হয়েছে', 'info');
+    showToast(bi('নতুন বারকোড তৈরি হয়েছে', 'Barcode generated'), 'info');
   };
 
   const onSubmit = handleSubmit(async (values) => {
@@ -157,22 +167,30 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
     try {
       if (mode === 'edit' && productId) {
         await updateMutation.mutateAsync({ id: productId, input: payload });
-        showToast('পণ্যের তথ্য আপডেট হয়েছে', 'success');
+        showToast(bi('পণ্যের তথ্য আপডেট হয়েছে', 'Product updated'), 'success');
         router.back();
       } else {
         await createMutation.mutateAsync(payload);
-        showToast('নতুন পণ্য সফলভাবে যোগ হয়েছে', 'success');
+        showToast(
+          bi('নতুন পণ্য সফলভাবে যোগ হয়েছে', 'Product added successfully'),
+          'success'
+        );
         router.back();
       }
     } catch {
-      showToast('পণ্য সংরক্ষণ করা যায়নি', 'error');
+      showToast(
+        bi('পণ্য সংরক্ষণ করা যায়নি', 'Could not save product'),
+        'error'
+      );
     }
   });
 
   if (mode === 'edit' && detailQuery.isLoading) {
     return (
-      <AppScreen header={<AppHeader title="পণ্য এডিট" showBack />}>
-        <LoadingState label="পণ্যের তথ্য লোড হচ্ছে" />
+      <AppScreen
+        header={<AppHeader title={bi('পণ্য এডিট', 'Edit Product')} showBack />}
+      >
+        <LoadingState label={bi('পণ্যের তথ্য লোড হচ্ছে', 'Loading product details')} />
       </AppScreen>
     );
   }
@@ -181,18 +199,25 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
     <AppScreen
       header={
         <AppHeader
-          title={mode === 'edit' ? 'পণ্য এডিট করুন' : 'নতুন পণ্য যোগ করুন'}
+          title={
+            mode === 'edit'
+              ? bi('পণ্য এডিট করুন', 'Edit Product')
+              : bi('নতুন পণ্য যোগ করুন', 'Add New Product')
+          }
           showBack
         />
       }
     >
-      <FormSection title="পণ্যের ছবি (ডেমো UI)">
+      <FormSection title={bi('পণ্যের ছবি (ডেমো UI)', 'Product Image (Demo UI)')}>
         <View style={[styles.imageRow, { gap: spacing.md }]}>
           <Pressable
             accessibilityRole="button"
             onPress={() => {
-              setImageLabel('প্রোডাক্ট ফটো যুক্ত');
-              showToast('ডেমো পণ্যের ছবি নির্বাচিত হয়েছে', 'info');
+              setImageLabel(bi('প্রোডাক্ট ফটো যুক্ত', 'Photo Selected'));
+              showToast(
+                bi('ডেমো পণ্যের ছবি নির্বাচিত হয়েছে', 'Demo product image selected'),
+                'info'
+              );
             }}
             style={[
               styles.imageBox,
@@ -205,15 +230,18 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
           >
             <ImagePlus size={22} strokeWidth={1.5} color={colors.accentText} />
             <AppText variant="caption" color="secondary" align="center">
-              {imageLabel ?? 'ছবি নির্বাচন'}
+              {imageLabel ?? bi('ছবি নির্বাচন', 'Select Image')}
             </AppText>
           </Pressable>
           <View style={[styles.presetWrap, { gap: spacing.xs }]}>
             <AppText variant="caption" color="muted">
-              গ্যালারি বা ক্যামেরা থেকে ছবি যোগ করার ডেমো প্রিভিউ
+              {bi(
+                'গ্যালারি বা ক্যামেরা থেকে ছবি যোগ করার ডেমো প্রিভিউ',
+                'Demo preview for attaching an image from gallery or camera'
+              )}
             </AppText>
             <View style={[styles.presetRow, { gap: spacing.xs }]}>
-              {IMAGE_PRESET_LABELS.map((label) => (
+              {imagePresetLabels.map((label) => (
                 <AppButton
                   key={label}
                   label={label}
@@ -227,12 +255,15 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
         </View>
       </FormSection>
 
-      <FormSection title="মৌলিক তথ্য">
+      <FormSection title={bi('মৌলিক তথ্য', 'Basic Information')}>
         <FormField
           control={control}
           name="name"
-          label="পণ্যের নাম"
-          placeholder="যেমন: মিনিকেট চাল (৫ কেজি)"
+          label={bi('পণ্যের নাম', 'Product Name')}
+          placeholder={bi(
+            'যেমন: মিনিকেট চাল (৫ কেজি)',
+            'e.g. Miniket Rice (5 kg)'
+          )}
         />
 
         <Controller
@@ -240,7 +271,7 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
           name="categoryId"
           render={({ field: { value, onChange }, fieldState: { error } }) => (
             <AppSelect
-              label="ক্যাটাগরি"
+              label={bi('ক্যাটাগরি', 'Category')}
               value={value}
               options={categoryOptions}
               onChange={onChange}
@@ -255,7 +286,7 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
           name="brandId"
           render={({ field: { value, onChange } }) => (
             <AppSelect
-              label="ব্র্যান্ড (ঐচ্ছিক)"
+              label={bi('ব্র্যান্ড (ঐচ্ছিক)', 'Brand (Optional)')}
               value={value ?? 'none'}
               options={brandOptions}
               onChange={(val) => onChange(val === 'none' ? null : val)}
@@ -269,7 +300,7 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
             <FormField
               control={control}
               name="sku"
-              label="SKU কোড"
+              label={bi('SKU কোড', 'SKU Code')}
               placeholder="GRC-001"
             />
           </View>
@@ -277,12 +308,12 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
             <FormField
               control={control}
               name="barcode"
-              label="বারকোড"
+              label={bi('বারকোড', 'Barcode')}
               placeholder="890100..."
               numericMode={{ allowDecimal: false, allowNegative: false }}
               rightSlot={
                 <AppIconButton
-                  accessibilityLabel="বারকোড তৈরি করুন"
+                  accessibilityLabel={bi('বারকোড তৈরি করুন', 'Generate barcode')}
                   variant="ghost"
                   size={32}
                   onPress={handleGenerateBarcode}
@@ -300,14 +331,14 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
         </View>
       </FormSection>
 
-      <FormSection title="মূল্য নির্ধারণ (৳)">
+      <FormSection title={bi('মূল্য নির্ধারণ (৳)', 'Pricing (৳)')}>
         <View style={[styles.twoCol, { gap: spacing.sm }]}>
           <View style={styles.col}>
             <FormField
               control={control}
               name="purchasePrice"
-              label="ক্রয়মূল্য"
-              placeholder="০.০০"
+              label={bi('ক্রয়মূল্য', 'Purchase Price')}
+              placeholder={digits('0.00')}
               keyboardType="decimal-pad"
               numericMode={{ allowDecimal: true, maxDecimals: 2 }}
             />
@@ -316,8 +347,8 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
             <FormField
               control={control}
               name="sellingPrice"
-              label="খুচরা বিক্রয়মূল্য"
-              placeholder="০.০০"
+              label={bi('খুচরা বিক্রয়মূল্য', 'Retail Selling Price')}
+              placeholder={digits('0.00')}
               keyboardType="decimal-pad"
               numericMode={{ allowDecimal: true, maxDecimals: 2 }}
             />
@@ -327,29 +358,29 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
         <FormField
           control={control}
           name="wholesalePrice"
-          label="পাইকারি মূল্য"
-          placeholder="০.০০"
+          label={bi('পাইকারি মূল্য', 'Wholesale Price')}
+          placeholder={digits('0.00')}
           keyboardType="decimal-pad"
           numericMode={{ allowDecimal: true, maxDecimals: 2 }}
         />
       </FormSection>
 
-      <FormSection title="ইউনিট ও স্টক">
+      <FormSection title={bi('ইউনিট ও স্টক', 'Units & Stock')}>
         <View style={[styles.twoCol, { gap: spacing.sm }]}>
           <View style={styles.col}>
             <FormField
               control={control}
               name="baseUnit"
-              label="মূল একক"
-              placeholder="পিস / কেজি / বোতল"
+              label={bi('মূল একক', 'Base Unit')}
+              placeholder={bi('পিস / কেজি / বোতল', 'pcs / kg / btl')}
             />
           </View>
           <View style={styles.col}>
             <FormField
               control={control}
               name="minStock"
-              label="সতর্কতা সীমা (Min)"
-              placeholder="৫"
+              label={bi('সতর্কতা সীমা (Min)', 'Alert Limit (Min)')}
+              placeholder={digits('5')}
               keyboardType="decimal-pad"
               numericMode={{ allowDecimal: true, maxDecimals: 2 }}
             />
@@ -361,16 +392,16 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
             <FormField
               control={control}
               name="packUnit"
-              label="প্যাক একক (ঐচ্ছিক)"
-              placeholder="ডজন / কার্টন"
+              label={bi('প্যাক একক (ঐচ্ছিক)', 'Pack Unit (Optional)')}
+              placeholder={bi('ডজন / কার্টন', 'doz / ctn')}
             />
           </View>
           <View style={styles.col}>
             <FormField
               control={control}
               name="packConversionFactor"
-              label="১ প্যাকে কত একক"
-              placeholder="১২"
+              label={bi('১ প্যাকে কত একক', 'Units per Pack')}
+              placeholder={digits('12')}
               keyboardType="decimal-pad"
               numericMode={{ allowDecimal: true, maxDecimals: 2 }}
             />
@@ -381,9 +412,12 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
           <FormField
             control={control}
             name="initialStock"
-            label="প্রারম্ভিক স্টক পরিমাণ"
-            placeholder="০"
-            helperText="স্টক মুভমেন্ট লেজারে প্রারম্ভিক জমা হিসেবে সংরক্ষিত হবে"
+            label={bi('প্রারম্ভিক স্টক পরিমাণ', 'Initial Stock Quantity')}
+            placeholder={digits('0')}
+            helperText={bi(
+              'স্টক মুভমেন্ট লেজারে প্রারম্ভিক জমা হিসেবে সংরক্ষিত হবে',
+              'Recorded as an opening entry in the stock movement ledger'
+            )}
             keyboardType="decimal-pad"
             numericMode={{ allowDecimal: true, maxDecimals: 2 }}
           />
@@ -392,7 +426,10 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
             <View style={[styles.noteRow, { gap: spacing.xs }]}>
               <Camera size={16} strokeWidth={1.5} color={colors.textMuted} />
               <AppText variant="caption" color="secondary" style={styles.flex}>
-                স্টক পরিমাণ সরাসরি এডিট না করে ইনভেন্টরি অ্যাডজাস্টমেন্ট বা ক্রয়ের মাধ্যমে পরিবর্তন হয়।
+                {bi(
+                  'স্টক পরিমাণ সরাসরি এডিট না করে ইনভেন্টরি অ্যাডজাস্টমেন্ট বা ক্রয়ের মাধ্যমে পরিবর্তন হয়।',
+                  'Stock quantity is updated via Inventory Adjustment or Purchases rather than direct edits.'
+                )}
               </AppText>
             </View>
           </AppCard>
@@ -403,8 +440,11 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
           name="trackExpiry"
           render={({ field: { value, onChange } }) => (
             <AppSwitch
-              label="ব্যাচ ও মেয়াদ (Expiry) ট্র্যাকিং"
-              description="ফার্মেসি-স্টাইল পণ্য বা প্যাকেট খাবারের মেয়াদ ট্র্যাক করতে চালু করুন"
+              label={bi('ব্যাচ ও মেয়াদ (Expiry) ট্র্যাকিং', 'Batch & Expiry Tracking')}
+              description={bi(
+                'ফার্মেসি-স্টাইল পণ্য বা প্যাকেট খাবারের মেয়াদ ট্র্যাক করতে চালু করুন',
+                'Enable to track batch numbers and expiry dates for packaged items'
+              )}
               value={value}
               onValueChange={onChange}
             />
@@ -417,7 +457,7 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
               <FormField
                 control={control}
                 name="batchNumber"
-                label="ব্যাচ নম্বর (ঐচ্ছিক)"
+                label={bi('ব্যাচ নম্বর (ঐচ্ছিক)', 'Batch Number (Optional)')}
                 placeholder="B-2612"
               />
             </View>
@@ -425,7 +465,7 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
               <FormField
                 control={control}
                 name="expiryDate"
-                label="মেয়াদ (YYYY-MM-DD)"
+                label={bi('মেয়াদ (YYYY-MM-DD)', 'Expiry (YYYY-MM-DD)')}
                 placeholder="2027-12-31"
               />
             </View>
@@ -434,7 +474,11 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
       </FormSection>
 
       <AppButton
-        label={mode === 'edit' ? 'আপডেট সংরক্ষণ করুন' : 'পণ্য সংরক্ষণ করুন'}
+        label={
+          mode === 'edit'
+            ? bi('আপডেট সংরক্ষণ করুন', 'Save Changes')
+            : bi('পণ্য সংরক্ষণ করুন', 'Save Product')
+        }
         size="lg"
         loading={
           isSubmitting || createMutation.isPending || updateMutation.isPending

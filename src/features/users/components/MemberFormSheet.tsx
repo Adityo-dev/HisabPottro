@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -9,7 +9,8 @@ import {
   AppSwitch,
   AppText,
 } from '@/components';
-import { USER_ROLE_LABELS, type UserRole } from '@/lib/constants/app';
+import { getUserRoleLabel, type UserRole } from '@/lib/constants/app';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 
@@ -27,10 +28,25 @@ export interface MemberFormSheetProps {
   readonly onClose: () => void;
 }
 
-const ROLE_OPTIONS = USER_ROLE_VALUES.map((role) => ({
-  value: role,
-  label: USER_ROLE_LABELS[role],
-}));
+function MemberFormBody({
+  member,
+  isCurrentUser,
+  onClose,
+}: Omit<MemberFormSheetProps, 'visible'>) {
+  const { spacing } = useAppTheme();
+  const { locale, t, bi, digits } = useTranslation();
+  const showToast = useUiStore((s) => s.showToast);
+  const createMutation = useCreateMemberMutation();
+  const updateMutation = useUpdateMemberMutation();
+
+  const roleOptions = useMemo(
+    () =>
+      USER_ROLE_VALUES.map((r) => ({
+        value: r,
+        label: getUserRoleLabel(r, locale),
+      })),
+    [locale]
+  );
 
 interface FormErrors {
   fullName?: string;
@@ -38,16 +54,6 @@ interface FormErrors {
   password?: string;
   pin?: string;
 }
-
-function MemberFormBody({
-  member,
-  isCurrentUser,
-  onClose,
-}: Omit<MemberFormSheetProps, 'visible'>) {
-  const { spacing } = useAppTheme();
-  const showToast = useUiStore((s) => s.showToast);
-  const createMutation = useCreateMemberMutation();
-  const updateMutation = useUpdateMemberMutation();
 
   const isEdit = Boolean(member);
   const [fullName, setFullName] = useState(member?.fullName ?? '');
@@ -94,7 +100,7 @@ function MemberFormBody({
           pin: parsed.data.pin,
           isActive: parsed.data.isActive,
         });
-        showToast('সদস্যের তথ্য আপডেট হয়েছে', 'success');
+        showToast(bi('সদস্যের তথ্য আপডেট হয়েছে', 'Member updated'), 'success');
       } else {
         await createMutation.mutateAsync({
           fullName: parsed.data.fullName,
@@ -103,12 +109,14 @@ function MemberFormBody({
           password: parsed.data.password,
           pin: parsed.data.pin,
         });
-        showToast('নতুন সদস্য যুক্ত করা হয়েছে', 'success');
+        showToast(bi('নতুন সদস্য যুক্ত করা হয়েছে', 'Member added'), 'success');
       }
       onClose();
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : 'সদস্য সংরক্ষণ করা যায়নি',
+        err instanceof Error
+          ? err.message
+          : bi('সদস্য সংরক্ষণ করা যায়নি', 'Could not save member'),
         'error'
       );
     }
@@ -117,16 +125,16 @@ function MemberFormBody({
   return (
     <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
       <AppInput
-        label="সদস্যের পুরো নাম"
-        placeholder="যেমন: তানভীর আহমেদ"
+        label={bi('সদস্যের পুরো নাম', 'Full Name')}
+        placeholder={bi('যেমন: তানভীর আহমেদ', 'e.g. Tanvir Ahmed')}
         value={fullName}
         onChangeText={setFullName}
         errorText={errors.fullName}
       />
 
       <AppInput
-        label="মোবাইল নম্বর"
-        placeholder="০১৭১১১২২৩৩"
+        label={bi('মোবাইল নম্বর', 'Mobile Number')}
+        placeholder={digits('01711112233')}
         value={phone}
         onChangeText={setPhone}
         numericMode={{ allowDecimal: false }}
@@ -135,16 +143,16 @@ function MemberFormBody({
       />
 
       <AppSelect<UserRole>
-        label="দায়িত্ব ও রোল"
+        label={bi('দায়িত্ব ও রোল', 'Role')}
         value={role}
-        options={ROLE_OPTIONS}
+        options={roleOptions}
         onChange={setRole}
       />
 
       <View style={[styles.row, { gap: spacing.sm }]}>
         <View style={styles.half}>
           <AppInput
-            label="লগইন পাসওয়ার্ড"
+            label={bi('লগইন পাসওয়ার্ড', 'Login Password')}
             placeholder="demo1234"
             value={password}
             onChangeText={setPassword}
@@ -153,8 +161,8 @@ function MemberFormBody({
         </View>
         <View style={styles.half}>
           <AppInput
-            label="৪ সংখ্যার পিন"
-            placeholder="১২৩৪"
+            label={bi('৪ সংখ্যার পিন', '4-Digit PIN')}
+            placeholder={digits('1234')}
             value={pin}
             onChangeText={setPin}
             numericMode={{ allowDecimal: false }}
@@ -166,11 +174,17 @@ function MemberFormBody({
 
       {isEdit ? (
         <AppSwitch
-          label="সদস্য অ্যাকাউন্ট সক্রিয়"
+          label={bi('সদস্য অ্যাকাউন্ট সক্রিয়', 'Member Account Active')}
           description={
             isCurrentUser
-              ? 'নিজের সক্রিয় অ্যাকাউন্ট বন্ধ করা যাবে না'
-              : 'নিষ্ক্রিয় করলে এই অ্যাকাউন্টে লগইন করা যাবে না'
+              ? bi(
+                  'নিজের সক্রিয় অ্যাকাউন্ট বন্ধ করা যাবে না',
+                  'Cannot deactivate your own active account'
+                )
+              : bi(
+                  'নিষ্ক্রিয় করলে এই অ্যাকাউন্টে লগইন করা যাবে না',
+                  'Inactive members cannot sign in'
+                )
           }
           value={isActive}
           onValueChange={setIsActive}
@@ -178,19 +192,26 @@ function MemberFormBody({
         />
       ) : (
         <AppText variant="caption" color="muted">
-          নোট: ফ্রন্টএন্ড ডেমো মোডে এই পাসওয়ার্ড ও পিন ব্যবহার করে সরাসরি লগইন করা যাবে।
+          {bi(
+            'নোট: ফ্রন্টএন্ড ডেমো মোডে এই পাসওয়ার্ড ও পিন ব্যবহার করে সরাসরি লগইন করা যাবে।',
+            'Note: In frontend demo mode, this password and PIN can be used directly to sign in.'
+          )}
         </AppText>
       )}
 
       <View style={[styles.actions, { gap: spacing.sm, marginTop: spacing.xs }]}>
         <AppButton
-          label="বাতিল"
+          label={t('common.cancel')}
           variant="secondary"
           onPress={onClose}
           style={styles.half}
         />
         <AppButton
-          label={isEdit ? 'আপডেট করুন' : 'সদস্য যুক্ত করুন'}
+          label={
+            isEdit
+              ? bi('আপডেট করুন', 'Update Member')
+              : bi('সদস্য যুক্ত করুন', 'Add Member')
+          }
           loading={isSubmitting}
           onPress={() => void handleSubmit()}
           style={styles.half}
@@ -206,11 +227,16 @@ export function MemberFormSheet({
   isCurrentUser,
   onClose,
 }: MemberFormSheetProps) {
+  const { bi } = useTranslation();
   return (
     <AppBottomSheet
       visible={visible}
       onClose={onClose}
-      title={member ? 'সদস্যের তথ্য সম্পাদনা' : 'নতুন পারিবারিক সদস্য / কর্মী'}
+      title={
+        member
+          ? bi('সদস্যের তথ্য সম্পাদনা', 'Edit Team Member')
+          : bi('নতুন পারিবারিক সদস্য / কর্মী', 'New Family Member / Staff')
+      }
     >
       {visible ? (
         <MemberFormBody

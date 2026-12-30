@@ -9,6 +9,7 @@ import {
   AppText,
   FormField,
 } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 
@@ -30,6 +31,7 @@ export function ForgotPasswordSheet({
   onClose,
 }: ForgotPasswordSheetProps) {
   const { spacing } = useAppTheme();
+  const { bi, t } = useTranslation();
   const showToast = useUiStore((state) => state.showToast);
   const resetMutation = useResetPasswordMutation();
   const { reset: resetMutationState } = resetMutation;
@@ -57,11 +59,16 @@ export function ForgotPasswordSheet({
   const onSubmit = handleSubmit(async (values) => {
     try {
       await resetMutation.mutateAsync(values);
-      showToast('নতুন পাসওয়ার্ড সংরক্ষণ করা হয়েছে', 'success');
+      showToast(
+        bi('নতুন পাসওয়ার্ড সংরক্ষণ করা হয়েছে', 'New password saved'),
+        'success'
+      );
       onClose();
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : 'পাসওয়ার্ড পরিবর্তন করা যায়নি';
+        error instanceof Error
+          ? error.message
+          : bi('পাসওয়ার্ড পরিবর্তন করা যায়নি', 'Failed to reset password');
       showToast(message, 'error');
     }
   });
@@ -70,18 +77,21 @@ export function ForgotPasswordSheet({
     <AppBottomSheet
       visible={visible}
       onClose={onClose}
-      title="পাসওয়ার্ড রিসেট (ডেমো)"
+      title={bi('পাসওয়ার্ড রিসেট (ডেমো)', 'Reset Password (Demo)')}
     >
       <View style={[styles.form, { gap: spacing.md, paddingBottom: spacing.lg }]}>
         <AppText variant="secondary" color="secondary">
-          রেজিস্টার্ড মোবাইল নম্বর ও ডেমো যাচাই কোড (১২৩৪) দিয়ে নতুন পাসওয়ার্ড সেট করুন।
+          {bi(
+            'রেজিস্টার্ড মোবাইল নম্বর ও ডেমো যাচাই কোড (১২৩৪) দিয়ে নতুন পাসওয়ার্ড সেট করুন।',
+            'Enter your registered phone and demo OTP (1234) to set a new password.'
+          )}
         </AppText>
 
         <FormField
           control={control}
           name="phone"
-          label="মোবাইল নম্বর"
-          placeholder="০১৭১১-১১২২৩৩"
+          label={t('auth.phoneLabel')}
+          placeholder={bi('০১৭১১-১১২২৩৩', '01711-112233')}
           keyboardType="phone-pad"
           numericMode={{ allowDecimal: false, allowNegative: false }}
         />
@@ -89,8 +99,8 @@ export function ForgotPasswordSheet({
         <FormField
           control={control}
           name="otp"
-          label="ডেমো যাচাই কোড"
-          placeholder="১২৩৪"
+          label={bi('ডেমো যাচাই কোড', 'Demo Verification Code')}
+          placeholder={bi('১২৩৪', '1234')}
           keyboardType="number-pad"
           numericMode={{ allowDecimal: false, allowNegative: false }}
         />
@@ -98,8 +108,8 @@ export function ForgotPasswordSheet({
         <FormField
           control={control}
           name="newPassword"
-          label="নতুন পাসওয়ার্ড"
-          placeholder="নতুন পাসওয়ার্ড লিখুন"
+          label={bi('নতুন পাসওয়ার্ড', 'New Password')}
+          placeholder={bi('নতুন পাসওয়ার্ড লিখুন', 'Enter new password')}
           secureTextEntry
         />
 
@@ -112,7 +122,7 @@ export function ForgotPasswordSheet({
         <View style={[styles.actions, { gap: spacing.sm }]}>
           <View style={styles.btnWrap}>
             <AppButton
-              label="বাতিল"
+              label={t('common.cancel')}
               variant="secondary"
               onPress={onClose}
               fullWidth
@@ -120,7 +130,7 @@ export function ForgotPasswordSheet({
           </View>
           <View style={styles.btnWrap}>
             <AppButton
-              label="পাসওয়ার্ড পরিবর্তন"
+              label={bi('পাসওয়ার্ড পরিবর্তন', 'Update Password')}
               loading={resetMutation.isPending}
               onPress={onSubmit}
               fullWidth

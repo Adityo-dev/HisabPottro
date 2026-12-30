@@ -24,31 +24,18 @@ import {
   LoadingState,
   type LedgerTimelineRowData,
 } from '@/components';
-import { PAYMENT_METHOD_LABELS } from '@/lib/constants/app';
+import { getPaymentMethodLabel } from '@/lib/constants/app';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
-import type { LedgerEntryType } from '@/lib/types/common.types';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import { SupplierFormSheet } from '../components/SupplierFormSheet';
 import { SupplierPaymentSheet } from '../components/SupplierPaymentSheet';
 import { useSupplierDetailQuery } from '../hooks/useSuppliers';
 
-const LEDGER_LABELS: Record<LedgerEntryType, string> = {
-  SALE_CHARGE: 'বিক্রি বিল',
-  SALE_PAYMENT: 'নগদ জমা',
-  SALE_RETURN_CREDIT: 'বিক্রি রিটার্ন',
-  KHATA_DUE: 'খাতায় নতুন বাকি',
-  PURCHASE_BILL: 'ক্রয় বিল',
-  PURCHASE_PAYMENT: 'ক্রয়ের বিপরীতে পরিশোধ',
-  PURCHASE_RETURN_DEBIT: 'ক্রয় রিটার্ন',
-  DUE_COLLECTION: 'বাকি আদায়',
-  SUPPLIER_PAYMENT: 'বকেয়া পরিশোধ',
-  OPENING_BALANCE: 'পূর্বের দেনা জের',
-};
-
 export function SupplierDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, radius, spacing } = useAppTheme();
+  const { bi, t, locale, digits } = useTranslation();
 
   const detailQuery = useSupplierDetailQuery(id ?? '');
   const [editOpen, setEditOpen] = useState(false);
@@ -61,37 +48,40 @@ export function SupplierDetailScreen() {
     return supplier.ledgerEntries.map((entry) => {
       const isBill = entry.creditPaisa > 0;
       const methodLabel = entry.paymentMethod
-        ? PAYMENT_METHOD_LABELS[entry.paymentMethod]
+        ? getPaymentMethodLabel(entry.paymentMethod, locale)
         : null;
 
       return {
         id: entry.id,
         direction: isBill ? 'increase' : 'decrease',
-        title: LEDGER_LABELS[entry.entryType],
+        title: t(`ledger.${entry.entryType}`),
         badgeLabel: methodLabel,
         timestamp: entry.entryDate,
         note: entry.note,
         amountPaisa: isBill ? entry.creditPaisa : entry.debitPaisa,
         runningBalancePaisa: entry.runningPayablePaisa,
-        increaseLabel: 'ক্রয়/দেনা',
-        decreaseLabel: 'পরিশোধ',
-        runningLabel: 'দেনা',
+        increaseLabel: bi('ক্রয়/দেনা', 'Purchase'),
+        decreaseLabel: bi('পরিশোধ', 'Paid'),
+        runningLabel: bi('দেনা', 'Due'),
         increaseTone: 'warning',
       };
     });
-  }, [supplier]);
+  }, [supplier, locale, bi, t]);
 
   return (
     <AppScreen
       header={
         <AppHeader
-          title={supplier?.companyName ?? 'সাপ্লায়ার খাতা'}
-          subtitle={supplier?.name ?? 'একই তালিকায় ক্রয় ও পরিশোধের হিসাব'}
+          title={supplier?.companyName ?? bi('সাপ্লায়ার খাতা', 'Supplier Ledger')}
+          subtitle={
+            supplier?.name ??
+            bi('একই তালিকায় ক্রয় ও পরিশোধের হিসাব', 'Unified purchase & payment ledger')
+          }
           showBack
           rightAction={
             supplier ? (
               <AppIconButton
-                accessibilityLabel="সাপ্লায়ার সম্পাদনা"
+                accessibilityLabel={bi('সাপ্লায়ার সম্পাদনা', 'Edit Supplier')}
                 variant="surface"
                 onPress={() => setEditOpen(true)}
                 icon={
@@ -108,10 +98,10 @@ export function SupplierDetailScreen() {
       }
     >
       {detailQuery.isLoading ? (
-        <LoadingState label="সাপ্লায়ারের হিসাব লোড হচ্ছে" />
+        <LoadingState label={bi('সাপ্লায়ারের হিসাব লোড হচ্ছে', 'Loading supplier ledger...')} />
       ) : detailQuery.isError || !supplier ? (
         <ErrorState
-          title="সাপ্লায়ারের তথ্য পাওয়া যায়নি"
+          title={bi('সাপ্লায়ারের তথ্য পাওয়া যায়নি', 'Supplier not found')}
           onRetry={() => void detailQuery.refetch()}
         />
       ) : (
@@ -131,7 +121,7 @@ export function SupplierDetailScreen() {
               <View style={styles.infoRow}>
                 <Phone size={16} strokeWidth={1.5} color={colors.textMuted} />
                 <AppText variant="body" color="secondary" tabular>
-                  {toBengaliDigits(supplier.phone)}
+                  {digits(supplier.phone)}
                 </AppText>
               </View>
               <View style={styles.infoRow}>
@@ -142,7 +132,7 @@ export function SupplierDetailScreen() {
               </View>
               {supplier.notes ? (
                 <AppText variant="caption" color="muted">
-                  নোট: {supplier.notes}
+                  {bi('নোট', 'Note')}: {supplier.notes}
                 </AppText>
               ) : null}
             </View>
@@ -150,12 +140,12 @@ export function SupplierDetailScreen() {
 
           <View style={[styles.kpiRow, { gap: spacing.sm }]}>
             <AppStatCard
-              label="মোট ক্রয়"
+              label={bi('মোট ক্রয়', 'Total Purchase')}
               amountPaisa={supplier.totalPurchasePaisa}
               style={styles.kpiHalf}
             />
             <AppStatCard
-              label="বর্তমান দেনা"
+              label={bi('বর্তমান দেনা', 'Current Payable')}
               amountPaisa={Math.max(0, supplier.currentPayablePaisa)}
               valueColor={supplier.currentPayablePaisa > 0 ? 'warning' : 'positive'}
               style={styles.kpiHalf}
@@ -174,7 +164,7 @@ export function SupplierDetailScreen() {
             ]}
           >
             <AppText variant="secondary" color="secondary">
-              মোট পরিশোধিত
+              {bi('মোট পরিশোধিত', 'Total Paid')}
             </AppText>
             <CurrencyText
               paisa={supplier.totalPaidPaisa}
@@ -184,7 +174,7 @@ export function SupplierDetailScreen() {
           </View>
 
           <AppButton
-            label="সাপ্লায়ারকে পরিশোধ করুন"
+            label={bi('সাপ্লায়ারকে পরিশোধ করুন', 'Pay Supplier')}
             leftIcon={
               <Wallet
                 size={17}
@@ -198,18 +188,24 @@ export function SupplierDetailScreen() {
 
           <View style={{ gap: spacing.sm }}>
             <AppSectionHeader
-              title="সম্পূর্ণ লেনদেনের খাতা"
+              title={bi('সম্পূর্ণ লেনদেনের খাতা', 'Unified Transaction Ledger')}
               rightSlot={
                 <AppText variant="caption" color="muted" tabular>
-                  মোট {toBengaliDigits(timelineEntries.length)} টি এন্ট্রি
+                  {bi(
+                    `মোট ${digits(timelineEntries.length)} টি এন্ট্রি`,
+                    `${digits(timelineEntries.length)} entries`
+                  )}
                 </AppText>
               }
             />
 
             <LedgerTimelineCard
               entries={timelineEntries}
-              emptyTitle="কোনো লেজার এন্ট্রি নেই"
-              emptyDescription="এই সাপ্লায়ারের কোনো দেনা বা ক্রয়ের হিসাব নেই।"
+              emptyTitle={bi('কোনো লেজার এন্ট্রি নেই', 'No ledger entries')}
+              emptyDescription={bi(
+                'এই সাপ্লায়ারের কোনো দেনা বা ক্রয়ের হিসাব নেই।',
+                'No purchases or payments recorded for this supplier.'
+              )}
             />
           </View>
         </View>

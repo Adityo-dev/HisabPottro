@@ -22,20 +22,24 @@ import {
   useSalesHistoryQuery,
   useShopCheckoutSettingsQuery,
 } from '@/features/sales/hooks/useSales';
+import { useTranslation } from '@/lib/i18n';
+import { useSessionStore } from '@/lib/stores/session.store';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { formatDateTimeBn } from '@/lib/utils/date';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import {
   buildReceiptShareMessage,
-  RECEIPT_FORMAT_TABS,
+  getReceiptFormatTabs,
   ThermalReceiptPreview,
   type ReceiptPaperFormat,
 } from '../components/ThermalReceiptPreview';
 
 export function ReceiptsCenterScreen() {
   const { colors, radius, spacing } = useAppTheme();
+  const { locale, t, bi, digits } = useTranslation();
+  const receiptLocale = useSessionStore((s) => s.receiptLocale);
+  const setReceiptLocale = useSessionStore((s) => s.setReceiptLocale);
   const showToast = useUiStore((s) => s.showToast);
 
   const settingsQuery = useShopCheckoutSettingsQuery();
@@ -49,6 +53,15 @@ export function ReceiptsCenterScreen() {
   const defaultFormat: ReceiptPaperFormat =
     settingsQuery.data?.receiptWidthMm === 80 ? '80' : '58';
   const activeFormat = overrideFormat ?? defaultFormat;
+
+  const formatTabs = useMemo(() => getReceiptFormatTabs(locale), [locale]);
+  const receiptLanguageTabs = useMemo(
+    () => [
+      { id: 'bn' as const, label: bi('বাংলা রসিদ', 'Bangla Receipt') },
+      { id: 'en' as const, label: bi('English রসিদ', 'English Receipt') },
+    ],
+    [bi]
+  );
 
   const salesList = salesQuery.data;
   const activeSaleId = useMemo(() => {
@@ -66,8 +79,14 @@ export function ReceiptsCenterScreen() {
     if (!activeSale) return;
     const msg =
       activeFormat === 'pdf'
-        ? `${activeSale.invoiceNo} PDF চালান ডাউনলোড প্রস্তুত (ডেমো)`
-        : `${activeSale.invoiceNo} (${activeFormat}mm) থার্মাল প্রিন্টারে পাঠানো হয়েছে (ডেমো)`;
+        ? bi(
+            `${activeSale.invoiceNo} PDF চালান ডাউনলোড প্রস্তুত (ডেমো)`,
+            `${activeSale.invoiceNo} PDF invoice ready to download (Demo)`
+          )
+        : bi(
+            `${activeSale.invoiceNo} (${activeFormat}mm) থার্মাল প্রিন্টারে পাঠানো হয়েছে (ডেমো)`,
+            `${activeSale.invoiceNo} (${activeFormat}mm) sent to thermal printer (Demo)`
+          );
     showToast(msg, 'success');
   };
 
@@ -75,10 +94,14 @@ export function ReceiptsCenterScreen() {
     if (!activeSale) return;
     try {
       await Share.share({
-        message: buildReceiptShareMessage(activeSale, activeFormat),
+        message: buildReceiptShareMessage(
+          activeSale,
+          activeFormat,
+          receiptLocale
+        ),
       });
     } catch {
-      showToast('রসিদ শেয়ার করা যায়নি', 'error');
+      showToast(bi('রসিদ শেয়ার করা যায়নি', 'Could not share receipt'), 'error');
     }
   };
 
@@ -87,18 +110,28 @@ export function ReceiptsCenterScreen() {
       header={
         <AppHeader
           showBack
-          title="রসিদ ও প্রিন্ট কেন্দ্র"
-          subtitle="৫৮ মিমি, ৮০ মিমি থার্মাল ও PDF চালান প্রিভিউ"
+          title={bi('রসিদ ও প্রিন্ট কেন্দ্র', 'Receipts & Print Center')}
+          subtitle={bi(
+            '৫৮ মিমি, ৮০ মিমি থার্মাল ও PDF চালান প্রিভিউ',
+            '58mm, 80mm thermal & PDF invoice preview'
+          )}
         />
       }
     >
       <View style={{ gap: spacing.lg, paddingBottom: spacing.xl }}>
         <View style={{ gap: spacing.sm }}>
           <AppSectionHeader
-            title="বিক্রয় চালান নির্বাচন"
+            title={bi('বিক্রয় চালান নির্বাচন', 'Select Sales Invoice')}
             rightSlot={
               <AppText variant="caption" color="muted" tabular>
-                প্রিন্ট মাপ: {toBengaliDigits(settingsQuery.data?.receiptWidthMm ?? 58)} মিমি
+                {bi(
+                  `প্রিন্ট মাপ: ${digits(
+                    settingsQuery.data?.receiptWidthMm ?? 58
+                  )} মিমি`,
+                  `Paper Width: ${digits(
+                    settingsQuery.data?.receiptWidthMm ?? 58
+                  )}mm`
+                )}
               </AppText>
             }
           />
@@ -106,20 +139,28 @@ export function ReceiptsCenterScreen() {
           <AppSearchInput
             value={search}
             onChangeText={setSearch}
-            placeholder="চালান নম্বর বা কাস্টমারের নাম খুঁজুন"
+            placeholder={bi(
+              'চালান নম্বর বা কাস্টমারের নাম খুঁজুন',
+              'Search invoice number or customer name'
+            )}
           />
 
           {salesQuery.isLoading ? (
-            <LoadingState label="বিক্রয় চালান লোড হচ্ছে..." />
+            <LoadingState
+              label={bi('বিক্রয় চালান লোড হচ্ছে...', 'Loading invoices...')}
+            />
           ) : salesQuery.isError ? (
             <ErrorState
-              title="চালান লোড করা যায়নি"
+              title={bi('চালান লোড করা যায়নি', 'Could not load invoices')}
               onRetry={() => void salesQuery.refetch()}
             />
           ) : (salesList ?? []).length === 0 ? (
             <EmptyState
-              title="কোনো বিক্রয় চালান নেই"
-              description="নতুন বিক্রি সম্পন্ন করলে এখানে রসিদ প্রিভিউ দেখা যাবে।"
+              title={bi('কোনো বিক্রয় চালান নেই', 'No sales invoices')}
+              description={bi(
+                'নতুন বিক্রি সম্পন্ন করলে এখানে রসিদ প্রিভিউ দেখা যাবে।',
+                'Complete a sale to preview and print receipts here.'
+              )}
             />
           ) : (
             <ScrollView
@@ -203,42 +244,59 @@ export function ReceiptsCenterScreen() {
         {activeSaleId ? (
           <View style={{ gap: spacing.md }}>
             <AppSectionHeader
-              title="রসিদ লেআউট ও প্রিন্ট"
+              title={bi('রসিদ লেআউট ও প্রিন্ট', 'Receipt Layout & Print')}
               rightSlot={
                 activeSale ? (
                   <AppText variant="caption" color="muted" tabular>
-                    {activeSale.invoiceNo} · {formatDateTimeBn(activeSale.soldAt)}
+                    {activeSale.invoiceNo} ·{' '}
+                    {formatDateTimeBn(activeSale.soldAt, locale)}
                   </AppText>
                 ) : null
               }
             />
 
             <AppSegmentedTabs
-              options={RECEIPT_FORMAT_TABS}
+              options={formatTabs}
               selectedId={activeFormat}
               onSelect={setOverrideFormat}
             />
 
+            <AppSegmentedTabs
+              options={receiptLanguageTabs}
+              selectedId={receiptLocale}
+              onSelect={setReceiptLocale}
+            />
+
             {saleDetailQuery.isLoading ? (
-              <LoadingState label="রসিদ প্রস্তুত হচ্ছে..." />
+              <LoadingState
+                label={bi('রসিদ প্রস্তুত হচ্ছে...', 'Preparing receipt...')}
+              />
             ) : !activeSale ? (
               <EmptyState
-                title="চালানের তথ্য পাওয়া যায়নি"
-                description="দয়া করে অন্য একটি চালান বেছে নিন।"
+                title={bi('চালানের তথ্য পাওয়া যায়নি', 'Invoice not found')}
+                description={bi(
+                  'দয়া করে অন্য একটি চালান বেছে নিন।',
+                  'Please select another invoice.'
+                )}
               />
             ) : (
               <>
                 <AppCard padding="sm">
                   <View style={styles.statusBanner}>
                     <AppText variant="caption" color="secondary">
-                      পেপার মোড:{' '}
+                      {bi('পেপার মোড:', 'Paper Mode:')}{' '}
                       {activeFormat === 'pdf'
-                        ? 'A4 অফিসিয়াল PDF'
-                        : `${toBengaliDigits(activeFormat)} মিমি থার্মাল`}
+                        ? bi('A4 অফিসিয়াল PDF', 'A4 Official PDF')
+                        : bi(
+                            `${digits(activeFormat)} মিমি থার্মাল`,
+                            `${digits(activeFormat)}mm Thermal`
+                          )}
                     </AppText>
                     <AppBadge
                       label={
-                        activeSale.duePaisa > 0 ? 'বাকি রয়েছে' : 'সম্পূর্ণ পরিশোধিত'
+                        activeSale.duePaisa > 0
+                          ? bi('বাকি রয়েছে', 'Due Pending')
+                          : bi('সম্পূর্ণ পরিশোধিত', 'Fully Paid')
                       }
                       tone={activeSale.duePaisa > 0 ? 'warning' : 'positive'}
                     />
@@ -248,11 +306,12 @@ export function ReceiptsCenterScreen() {
                 <ThermalReceiptPreview
                   sale={activeSale}
                   format={activeFormat}
+                  locale={receiptLocale}
                 />
 
                 <View style={[styles.actionsRow, { gap: spacing.sm }]}>
                   <AppButton
-                    label="শেয়ার করুন"
+                    label={t('common.share')}
                     variant="secondary"
                     leftIcon={
                       <Share2
@@ -265,7 +324,11 @@ export function ReceiptsCenterScreen() {
                     style={styles.halfBtn}
                   />
                   <AppButton
-                    label={activeFormat === 'pdf' ? 'PDF প্রিভিউ / সেভ' : 'প্রিন্ট করুন'}
+                    label={
+                      activeFormat === 'pdf'
+                        ? bi('PDF প্রিভিউ / সেভ', 'Save PDF')
+                        : t('common.print')
+                    }
                     leftIcon={
                       activeFormat === 'pdf' ? (
                         <FileText

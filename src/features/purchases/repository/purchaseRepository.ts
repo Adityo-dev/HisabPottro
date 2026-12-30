@@ -3,6 +3,7 @@ import { Decimal } from 'decimal.js';
 import { isNegativeStockAllowed } from '@/features/inventory/repository/inventoryRepository';
 import { ensureShopDataSeeded } from '@/lib/db/seedShopData';
 import { getDatabase } from '@/lib/db/sqlite';
+import { biText } from '@/lib/i18n';
 import type { PaymentMethodCode } from '@/lib/constants/app';
 import type { DocumentStatus, PaymentStatus } from '@/lib/types/common.types';
 import {
@@ -153,10 +154,17 @@ export const purchaseRepository = {
     input: CreatePurchaseInput
   ): Promise<string> {
     if (!input.supplierId) {
-      throw new Error('একজন সাপ্লায়ার নির্বাচন করুন');
+      throw new Error(
+        biText('একজন সাপ্লায়ার নির্বাচন করুন', 'Select a supplier')
+      );
     }
     if (input.items.length === 0) {
-      throw new Error('ক্রয়ের জন্য কমপক্ষে একটি পণ্য যোগ করুন');
+      throw new Error(
+        biText(
+          'ক্রয়ের জন্য কমপক্ষে একটি পণ্য যোগ করুন',
+          'Add at least one product to purchase'
+        )
+      );
     }
 
     const db = await getDatabase();
@@ -583,12 +591,19 @@ export const purchaseRepository = {
     const db = await getDatabase();
     const purchase = await this.getPurchaseById(params.purchaseId);
     if (!purchase) {
-      throw new Error('ক্রয় চালান খুঁজে পাওয়া যায়নি');
+      throw new Error(
+        biText('ক্রয় চালান খুঁজে পাওয়া যায়নি', 'Purchase invoice not found')
+      );
     }
 
     const amount = Math.round(params.amountPaisa);
     if (amount <= 0) {
-      throw new Error('পরিশোধের পরিমাণ ০-এর বেশি হতে হবে');
+      throw new Error(
+        biText(
+          'পরিশোধের পরিমাণ ০-এর বেশি হতে হবে',
+          'Payment amount must be greater than 0'
+        )
+      );
     }
 
     const nextPaid = Math.min(
@@ -674,12 +689,19 @@ export const purchaseRepository = {
     const db = await getDatabase();
     const purchase = await this.getPurchaseById(input.purchaseId);
     if (!purchase) {
-      throw new Error('ক্রয় চালান খুঁজে পাওয়া যায়নি');
+      throw new Error(
+        biText('ক্রয় চালান খুঁজে পাওয়া যায়নি', 'Purchase invoice not found')
+      );
     }
 
     const activeReturns = input.items.filter((i) => i.returnDisplayQuantity > 0);
     if (activeReturns.length === 0) {
-      throw new Error('কমপক্ষে একটি পণ্যের রিটার্ন পরিমাণ দিন');
+      throw new Error(
+        biText(
+          'কমপক্ষে একটি পণ্যের রিটার্ন পরিমাণ দিন',
+          'Enter return quantity for at least one product'
+        )
+      );
     }
 
     const allowNegative = await isNegativeStockAllowed(shopId);
@@ -693,7 +715,7 @@ export const purchaseRepository = {
     for (const ret of activeReturns) {
       const orig = purchase.items.find((l) => l.id === ret.purchaseItemId);
       if (!orig) {
-        throw new Error('ক্রয় লাইন সঠিক নয়');
+        throw new Error(biText('ক্রয় লাইন সঠিক নয়', 'Invalid purchase line'));
       }
       const remainingReturnable = Math.max(
         0,
@@ -701,7 +723,10 @@ export const purchaseRepository = {
       );
       if (ret.returnDisplayQuantity > remainingReturnable) {
         throw new Error(
-          `${orig.productName}-এর সর্বোচ্চ ${remainingReturnable} ${orig.unitName} ফেরত দেওয়া যাবে`
+          biText(
+            `${orig.productName}-এর সর্বোচ্চ ${remainingReturnable} ${orig.unitName} ফেরত দেওয়া যাবে`,
+            `Maximum returnable for ${orig.productName} is ${remainingReturnable}`
+          )
         );
       }
 
@@ -716,7 +741,12 @@ export const purchaseRepository = {
         allowNegativeStock: allowNegative,
       });
       if (!stockCheck.allowed) {
-        throw new Error(`${orig.productName}-এর স্টকে পর্যাপ্ত পরিমাণ নেই`);
+        throw new Error(
+          biText(
+            `${orig.productName}-এর স্টকে পর্যাপ্ত পরিমাণ নেই`,
+            `Insufficient stock for ${orig.productName}`
+          )
+        );
       }
 
       const lineCredit = calculateReturnLineRefundPaisa({

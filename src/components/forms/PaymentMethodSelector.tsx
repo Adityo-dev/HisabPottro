@@ -16,9 +16,10 @@ import { AppInput } from '@/components/ui/AppInput';
 import { AppText } from '@/components/ui/AppText';
 import { CurrencyText } from '@/components/data-display/CurrencyText';
 import {
-  PAYMENT_METHOD_LABELS,
+  getPaymentMethodLabel,
   type PaymentMethodCode,
 } from '@/lib/constants/app';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
 import {
   calculateChangeAmountPaisa,
@@ -26,7 +27,6 @@ import {
   calculatePaidAmountPaisa,
 } from '@/lib/utils/calculations/payment.calculation';
 import { parseInputToPaisa } from '@/lib/utils/currency';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 const METHOD_ORDER: readonly PaymentMethodCode[] = [
   'cash',
@@ -65,15 +65,17 @@ export interface PaymentMethodSelectorProps {
 export function PaymentMethodSelector({
   value,
   onChange,
-  label = 'পেমেন্ট মাধ্যম',
+  label,
 }: PaymentMethodSelectorProps) {
   const { colors, radius, spacing } = useAppTheme();
+  const { locale, bi } = useTranslation();
+  const resolvedLabel = label ?? bi('পেমেন্ট মাধ্যম', 'Payment Method');
 
   return (
     <View style={{ gap: spacing.xs }}>
-      {label ? (
+      {resolvedLabel ? (
         <AppText variant="secondary" color="secondary" weight="medium">
-          {label}
+          {resolvedLabel}
         </AppText>
       ) : null}
       <View style={[styles.chipGrid, { gap: spacing.xs }]}>
@@ -113,7 +115,7 @@ export function PaymentMethodSelector({
                   color: active ? colors.primaryActionText : colors.textPrimary,
                 }}
               >
-                {PAYMENT_METHOD_LABELS[code]}
+                {getPaymentMethodLabel(code, locale)}
               </AppText>
             </Pressable>
           );
@@ -165,9 +167,10 @@ export function MultiPaymentEditor({
   onChangeLines,
   allowDue = true,
   allowOverpaymentChange = true,
-  dueLabel = 'বাকি থাকবে',
+  dueLabel,
 }: MultiPaymentEditorProps) {
   const { colors, radius, spacing } = useAppTheme();
+  const { bi, digits } = useTranslation();
 
   const parsedLines = parsePaymentLinesPaisa(lines);
   const tenderedPaisa = calculatePaidAmountPaisa(parsedLines);
@@ -224,14 +227,14 @@ export function MultiPaymentEditor({
     <View style={{ gap: spacing.md }}>
       <View style={[styles.quickRow, { gap: spacing.xs }]}>
         <AppButton
-          label="পুরো টাকা"
+          label={bi('পুরো টাকা', 'Full Paid')}
           variant="secondary"
           size="sm"
           onPress={() => setQuickMode('full')}
           style={styles.flexBtn}
         />
         <AppButton
-          label="আংশিক"
+          label={bi('আংশিক', 'Partial')}
           variant="secondary"
           size="sm"
           onPress={() => setQuickMode('half')}
@@ -239,7 +242,7 @@ export function MultiPaymentEditor({
         />
         {allowDue ? (
           <AppButton
-            label="সম্পূর্ণ বাকি"
+            label={bi('সম্পূর্ণ বাকি', 'Full Due')}
             variant="secondary"
             size="sm"
             onPress={() => setQuickMode('due')}
@@ -265,12 +268,12 @@ export function MultiPaymentEditor({
           <View style={styles.cardHeader}>
             <AppText variant="secondary" color="secondary" weight="medium">
               {lines.length > 1
-                ? `পেমেন্ট ${toBengaliDigits(index + 1)}`
-                : 'পেমেন্ট তথ্য'}
+                ? bi(`পেমেন্ট ${digits(index + 1)}`, `Payment ${digits(index + 1)}`)
+                : bi('পেমেন্ট তথ্য', 'Payment Details')}
             </AppText>
             {lines.length > 1 ? (
               <AppIconButton
-                accessibilityLabel="পেমেন্ট লাইন মুছুন"
+                accessibilityLabel={bi('পেমেন্ট লাইন মুছুন', 'Remove payment line')}
                 variant="ghost"
                 size={32}
                 onPress={() => removeRow(index)}
@@ -288,18 +291,18 @@ export function MultiPaymentEditor({
           />
 
           <AppInput
-            label="জমার পরিমাণ (টাকা)"
+            label={bi('জমার পরিমাণ (টাকা)', 'Paid Amount (BDT)')}
             value={line.amountText}
             onChangeText={(text) => updateLine(index, { amountText: text })}
             numericMode={{ allowDecimal: true }}
             keyboardType="decimal-pad"
-            placeholder="০.০০"
+            placeholder={digits('0.00')}
           />
         </View>
       ))}
 
       <AppButton
-        label="আরেকটি পেমেন্ট মাধ্যম যোগ করুন"
+        label={bi('আরেকটি পেমেন্ট মাধ্যম যোগ করুন', 'Add Another Payment Method')}
         variant="ghost"
         size="sm"
         leftIcon={<Plus size={16} strokeWidth={1.5} color={colors.accentText} />}
@@ -320,13 +323,13 @@ export function MultiPaymentEditor({
       >
         <View style={styles.summaryRow}>
           <AppText variant="secondary" color="secondary">
-            সর্বমোট বিল
+            {bi('সর্বমোট বিল', 'Grand Total')}
           </AppText>
           <CurrencyText paisa={grandTotalPaisa} weight="semibold" />
         </View>
         <View style={styles.summaryRow}>
           <AppText variant="secondary" color="secondary">
-            মোট জমা
+            {bi('মোট জমা', 'Total Paid')}
           </AppText>
           <CurrencyText
             paisa={effectivePaidPaisa}
@@ -337,7 +340,7 @@ export function MultiPaymentEditor({
         {duePaisa > 0 ? (
           <View style={styles.summaryRow}>
             <AppText variant="secondary" color="negative" weight="medium">
-              {dueLabel}
+              {dueLabel ?? bi('বাকি থাকবে', 'Due Balance')}
             </AppText>
             <CurrencyText paisa={duePaisa} weight="semibold" color="negative" />
           </View>
@@ -345,7 +348,7 @@ export function MultiPaymentEditor({
         {changePaisa > 0 ? (
           <View style={styles.summaryRow}>
             <AppText variant="secondary" color="accent" weight="medium">
-              কাস্টমার ফেরত পাবেন
+              {bi('কাস্টমার ফেরত পাবেন', 'Change Return')}
             </AppText>
             <CurrencyText paisa={changePaisa} weight="semibold" color="accent" />
           </View>

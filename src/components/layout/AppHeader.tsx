@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppIconButton } from '@/components/ui/AppIconButton';
 import { AppText } from '@/components/ui/AppText';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
 
 export interface AppHeaderProps {
@@ -24,6 +25,7 @@ export function AppHeader({
 }: AppHeaderProps) {
   const router = useRouter();
   const { colors, layout, spacing } = useAppTheme();
+  const { t } = useTranslation();
 
   const handleBack = () => {
     if (onBackPress) {
@@ -50,7 +52,7 @@ export function AppHeader({
     >
       {showBack ? (
         <AppIconButton
-          accessibilityLabel="পিছনে যান"
+          accessibilityLabel={t('common.back')}
           variant="ghost"
           size={40}
           onPress={handleBack}

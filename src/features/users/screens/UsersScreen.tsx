@@ -24,11 +24,11 @@ import {
   LoadingState,
 } from '@/components';
 import { useActiveSessionQuery } from '@/features/auth/hooks/useAuth';
-import { USER_ROLE_LABELS } from '@/lib/constants/app';
+import { getUserRoleLabel } from '@/lib/constants/app';
+import { useTranslation } from '@/lib/i18n';
 import { useSessionStore } from '@/lib/stores/session.store';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
-import { toBengaliDigits } from '@/lib/utils/digits';
 import { normalizeSearchText } from '@/lib/utils/search';
 
 import { MemberFormSheet } from '../components/MemberFormSheet';
@@ -40,6 +40,7 @@ import type { TeamMemberItem } from '../types/user.types';
 
 export function UsersScreen() {
   const { colors, radius, spacing } = useAppTheme();
+  const { locale, bi, digits } = useTranslation();
   const queryClient = useQueryClient();
   const showToast = useUiStore((s) => s.showToast);
   const currentUserId = useSessionStore((s) => s.currentUserId);
@@ -64,14 +65,18 @@ export function UsersScreen() {
       (m) =>
         normalizeSearchText(m.fullName).includes(q) ||
         normalizeSearchText(m.phone).includes(q) ||
-        normalizeSearchText(USER_ROLE_LABELS[m.role]).includes(q)
+        normalizeSearchText(getUserRoleLabel(m.role, 'bn')).includes(q) ||
+        normalizeSearchText(getUserRoleLabel(m.role, 'en')).includes(q)
     );
   }, [members, search]);
 
   const handleOpenCreate = () => {
     if (!permission.can('users.manage')) {
       showToast(
-        'আপনার বর্তমান রোলে নতুন সদস্য যোগ করার অনুমতি নেই',
+        bi(
+          'আপনার বর্তমান রোলে নতুন সদস্য যোগ করার অনুমতি নেই',
+          'Your current role cannot add members'
+        ),
         'warning'
       );
       return;
@@ -84,7 +89,10 @@ export function UsersScreen() {
     if (shopId === currentShopId) return;
     setShop(shopId);
     void queryClient.invalidateQueries();
-    showToast(`${shopName} চালু করা হয়েছে`, 'success');
+    showToast(
+      bi(`${shopName} চালু করা হয়েছে`, `Switched to ${shopName}`),
+      'success'
+    );
   };
 
   const shops = teamQuery.data?.shops ?? [];
@@ -94,11 +102,14 @@ export function UsersScreen() {
       header={
         <AppHeader
           showBack
-          title="ইউজার ও দোকান ব্যবস্থাপনা"
-          subtitle="পারিবারিক সদস্য, রোল ও দোকান পরিবর্তন"
+          title={bi('ইউজার ও দোকান ব্যবস্থাপনা', 'Users & Shop Access')}
+          subtitle={bi(
+            'পারিবারিক সদস্য, রোল ও দোকান পরিবর্তন',
+            'Family members, roles & shop switching'
+          )}
           rightAction={
             <AppButton
-              label="নতুন সদস্য"
+              label={bi('নতুন সদস্য', 'Add Member')}
               size="sm"
               leftIcon={
                 <UserPlus
@@ -114,11 +125,16 @@ export function UsersScreen() {
       }
     >
       {teamQuery.isLoading ? (
-        <LoadingState label="সদস্য ও দোকানের তালিকা লোড হচ্ছে..." />
+        <LoadingState
+          label={bi(
+            'সদস্য ও দোকানের তালিকা লোড হচ্ছে...',
+            'Loading members and shops...'
+          )}
+        />
       ) : teamQuery.isError ? (
         <ErrorState
-          title="তথ্য লোড করা যায়নি"
-          description="দয়া করে আবার চেষ্টা করুন।"
+          title={bi('তথ্য লোড করা যায়নি', 'Failed to load data')}
+          description={bi('দয়া করে আবার চেষ্টা করুন।', 'Please try again.')}
           onRetry={() => void teamQuery.refetch()}
         />
       ) : (
@@ -128,11 +144,18 @@ export function UsersScreen() {
               <View style={[styles.noticeRow, { gap: spacing.sm }]}>
                 <ShieldAlert size={16} strokeWidth={1.5} color={colors.warning} />
                 <AppText variant="caption" color="secondary" style={{ flex: 1 }}>
-                  আপনার রোল (
-                  {sessionQuery.data
-                    ? USER_ROLE_LABELS[sessionQuery.data.user.role]
-                    : 'সদস্য'}
-                  ) শুধু তালিকা দেখার অনুমতি রাখে। পরিবর্তন করতে মালিক বা অ্যাডমিন অ্যাকাউন্ট প্রয়োজন।
+                  {bi(
+                    `আপনার রোল (${
+                      sessionQuery.data
+                        ? getUserRoleLabel(sessionQuery.data.user.role, 'bn')
+                        : 'সদস্য'
+                    }) শুধু তালিকা দেখার অনুমতি রাখে। পরিবর্তন করতে মালিক বা অ্যাডমিন অ্যাকাউন্ট প্রয়োজন।`,
+                    `Your role (${
+                      sessionQuery.data
+                        ? getUserRoleLabel(sessionQuery.data.user.role, 'en')
+                        : 'Member'
+                    }) has view-only access. Owner or Admin access is needed to make changes.`
+                  )}
                 </AppText>
               </View>
             </AppCard>
@@ -140,10 +163,13 @@ export function UsersScreen() {
 
           <View style={{ gap: spacing.sm }}>
             <AppSectionHeader
-              title="সক্রিয় দোকান নির্বাচন"
+              title={bi('সক্রিয় দোকান নির্বাচন', 'Select Active Shop')}
               rightSlot={
                 <AppText variant="caption" color="muted" tabular>
-                  {toBengaliDigits(shops.length)} টি দোকান
+                  {bi(
+                    `${digits(shops.length)} টি দোকান`,
+                    `${digits(shops.length)} shops`
+                  )}
                 </AppText>
               }
             />
@@ -177,10 +203,13 @@ export function UsersScreen() {
                         }
                         rightContent={
                           isSelected ? (
-                            <AppBadge label="চলমান" tone="positive" />
+                            <AppBadge
+                              label={bi('চলমান', 'Active')}
+                              tone="positive"
+                            />
                           ) : (
                             <AppText variant="caption" color="muted">
-                              নির্বাচন করুন
+                              {bi('নির্বাচন করুন', 'Select')}
                             </AppText>
                           )
                         }
@@ -195,10 +224,13 @@ export function UsersScreen() {
 
           <View style={{ gap: spacing.sm }}>
             <AppSectionHeader
-              title="দোকানের সদস্যবৃন্দ"
+              title={bi('দোকানের সদস্যবৃন্দ', 'Team Members')}
               rightSlot={
                 <AppText variant="caption" color="muted" tabular>
-                  {toBengaliDigits(filteredMembers.length)} জন
+                  {bi(
+                    `${digits(filteredMembers.length)} জন`,
+                    `${digits(filteredMembers.length)} members`
+                  )}
                 </AppText>
               }
             />
@@ -206,15 +238,23 @@ export function UsersScreen() {
             <AppSearchInput
               value={search}
               onChangeText={setSearch}
-              placeholder="নাম, মোবাইল নম্বর বা রোল খুঁজুন"
+              placeholder={bi(
+                'নাম, মোবাইল নম্বর বা রোল খুঁজুন',
+                'Search name, phone or role'
+              )}
             />
 
             {filteredMembers.length === 0 ? (
               <EmptyState
-                title="কোনো সদস্য পাওয়া যায়নি"
-                description="নতুন সদস্য যুক্ত করুন অথবা অনুসন্ধান পরিবর্তন করুন।"
+                title={bi('কোনো সদস্য পাওয়া যায়নি', 'No members found')}
+                description={bi(
+                  'নতুন সদস্য যুক্ত করুন অথবা অনুসন্ধান পরিবর্তন করুন।',
+                  'Add a new member or adjust your search.'
+                )}
                 actionLabel={
-                  permission.can('users.manage') ? 'নতুন সদস্য যোগ করুন' : undefined
+                  permission.can('users.manage')
+                    ? bi('নতুন সদস্য যোগ করুন', 'Add Member')
+                    : undefined
                 }
                 onAction={
                   permission.can('users.manage') ? handleOpenCreate : undefined
@@ -224,14 +264,20 @@ export function UsersScreen() {
               <AppCard padding="none">
                 {filteredMembers.map((member, idx) => {
                   const isSelf = member.id === currentUserId;
-                  const initials = member.fullName.trim().slice(0, 1) || 'স';
+                  const initials =
+                    member.fullName.trim().slice(0, 1) || bi('স', 'M');
                   return (
                     <React.Fragment key={member.id}>
                       <ListItem
                         title={
-                          isSelf ? `${member.fullName} (আপনি)` : member.fullName
+                          isSelf
+                            ? bi(`${member.fullName} (আপনি)`, `${member.fullName} (You)`)
+                            : member.fullName
                         }
-                        subtitle={`${toBengaliDigits(member.phone)} · পিন: ${toBengaliDigits(member.demoPin)}`}
+                        subtitle={`${digits(member.phone)} · ${bi(
+                          'পিন:',
+                          'PIN:'
+                        )} ${digits(member.demoPin)}`}
                         leftIcon={
                           <View
                             style={[
@@ -257,7 +303,7 @@ export function UsersScreen() {
                         rightContent={
                           <View style={{ alignItems: 'flex-end', gap: 4 }}>
                             <AppBadge
-                              label={USER_ROLE_LABELS[member.role]}
+                              label={getUserRoleLabel(member.role, locale)}
                               tone={
                                 member.role === 'owner' || member.role === 'admin'
                                   ? 'accent'
@@ -265,7 +311,10 @@ export function UsersScreen() {
                               }
                             />
                             {!member.isActive ? (
-                              <AppBadge label="নিষ্ক্রিয়" tone="negative" />
+                              <AppBadge
+                                label={bi('নিষ্ক্রিয়', 'Inactive')}
+                                tone="negative"
+                              />
                             ) : isSelf ? (
                               <View style={[styles.selfBadge, { gap: 4 }]}>
                                 <Check
@@ -274,7 +323,7 @@ export function UsersScreen() {
                                   color={colors.positive}
                                 />
                                 <AppText variant="caption" color="positive">
-                                  সক্রিয় সেশন
+                                  {bi('সক্রিয় সেশন', 'Current Session')}
                                 </AppText>
                               </View>
                             ) : null}

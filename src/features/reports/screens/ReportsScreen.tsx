@@ -21,33 +21,47 @@ import {
   ListItem,
   LoadingState,
 } from '@/components';
+import { getPaymentMethodLabel } from '@/lib/constants/app';
 import { ROUTES } from '@/lib/constants/routes';
+import { useTranslation } from '@/lib/i18n';
 import type { DashboardDatePreset } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
-import { toBengaliDigits } from '@/lib/utils/digits';
 import { formatPercent, formatQuantity } from '@/lib/utils/number';
 
 import { useReportsOverviewQuery } from '../hooks/useReports';
 
-const PERIOD_TABS = [
-  { id: 'today', label: 'দিন' },
-  { id: 'week', label: 'সপ্তাহ' },
-  { id: 'month', label: 'মাস' },
-  { id: 'year', label: 'বছর' },
-] as const;
-
 type ReportSection = 'pnl' | 'products' | 'purchase_expense' | 'parties_pay';
-
-const REPORT_SECTIONS = [
-  { id: 'pnl', label: 'বিক্রি ও লাভ' },
-  { id: 'products', label: 'পণ্য ও স্টক' },
-  { id: 'purchase_expense', label: 'ক্রয় ও খরচ' },
-  { id: 'parties_pay', label: 'বাকি ও পেমেন্ট' },
-] as const;
 
 export function ReportsScreen() {
   const router = useRouter();
   const { colors, radius, spacing } = useAppTheme();
+  const { locale, t, bi, digits } = useTranslation();
+
+  const periodTabs = useMemo(
+    () => [
+      { id: 'today' as const, label: bi('দিন', 'Day') },
+      { id: 'week' as const, label: t('common.week') },
+      { id: 'month' as const, label: t('common.month') },
+      { id: 'year' as const, label: t('common.year') },
+    ],
+    [bi, t]
+  );
+
+  const reportSections = useMemo(
+    () => [
+      { id: 'pnl' as const, label: bi('বিক্রি ও লাভ', 'Sales & P&L') },
+      { id: 'products' as const, label: bi('পণ্য ও স্টক', 'Products & Stock') },
+      {
+        id: 'purchase_expense' as const,
+        label: bi('ক্রয় ও খরচ', 'Purchase & Exp'),
+      },
+      {
+        id: 'parties_pay' as const,
+        label: bi('বাকি ও পেমেন্ট', 'Due & Payments'),
+      },
+    ],
+    [bi]
+  );
 
   const [preset, setPreset] = useState<DashboardDatePreset>('month');
   const [section, setSection] = useState<ReportSection>('pnl');
@@ -74,45 +88,56 @@ export function ReportsScreen() {
     <AppScreen
       header={
         <AppHeader
-          title="রিপোর্ট ও বিশ্লেষণ"
-          subtitle="লাভ-ক্ষতি, বিক্রি, ক্রয়, খরচ, স্টক ও বাকি রিপোর্ট"
+          title={bi('রিপোর্ট ও বিশ্লেষণ', 'Reports & Analytics')}
+          subtitle={bi(
+            'লাভ-ক্ষতি, বিক্রি, ক্রয়, খরচ, স্টক ও বাকি রিপোর্ট',
+            'P&L, sales, purchases, expenses, stock & due reports'
+          )}
           showBack
         />
       }
     >
       <AppSegmentedTabs<DashboardDatePreset>
-        options={PERIOD_TABS}
+        options={periodTabs}
         selectedId={preset}
         onSelect={setPreset}
       />
 
       <FilterBar<ReportSection>
-        options={REPORT_SECTIONS}
+        options={reportSections}
         selectedId={section}
         onSelect={setSection}
       />
 
       {query.isLoading ? (
-        <LoadingState label="রিপোর্ট হিসাব প্রস্তুত হচ্ছে" />
+        <LoadingState
+          label={bi('রিপোর্ট হিসাব প্রস্তুত হচ্ছে', 'Preparing reports')}
+        />
       ) : query.isError || !data ? (
         <ErrorState
-          title="রিপোর্ট লোড করা যায়নি"
+          title={bi('রিপোর্ট লোড করা যায়নি', 'Could not load reports')}
           onRetry={() => void query.refetch()}
         />
       ) : section === 'pnl' ? (
         <View style={{ gap: spacing.lg }}>
           <View style={[styles.kpiRow, { gap: spacing.sm }]}>
             <AppStatCard
-              label="মোট বিক্রি"
+              label={bi('মোট বিক্রি', 'Total Sales')}
               amountPaisa={data.salesTotalPaisa}
-              comparisonText={`${toBengaliDigits(data.salesCount)}টি চালান`}
+              comparisonText={bi(
+                `${digits(data.salesCount)}টি চালান`,
+                `${digits(data.salesCount)} invoices`
+              )}
               style={styles.halfCol}
             />
             <AppStatCard
-              label="নিট লাভ"
+              label={bi('নিট লাভ', 'Net Profit')}
               amountPaisa={data.netProfitPaisa}
               valueColor={data.netProfitPaisa >= 0 ? 'positive' : 'negative'}
-              comparisonText={`মার্জিন: ${formatPercent(data.netMarginPercent, 1)}`}
+              comparisonText={`${bi('মার্জিন:', 'Margin:')} ${formatPercent(
+                data.netMarginPercent,
+                1
+              )}`}
               comparisonTone={data.netProfitPaisa >= 0 ? 'positive' : 'negative'}
               style={styles.halfCol}
             />
@@ -120,22 +145,25 @@ export function ReportsScreen() {
 
           <AppCard padding="md">
             <View style={{ gap: spacing.sm }}>
-              <AppSectionHeader title="লাভ ও ক্ষতি বিবরণী (P&L)" />
+              <AppSectionHeader
+                title={bi('লাভ ও ক্ষতি বিবরণী (P&L)', 'Profit & Loss Statement')}
+              />
               <View style={styles.pnlRow}>
                 <AppText variant="secondary" color="secondary">
-                  মোট বিক্রয় আয়
+                  {bi('মোট বিক্রয় আয়', 'Total Sales Revenue')}
                 </AppText>
                 <CurrencyText paisa={data.salesTotalPaisa} weight="semibold" />
               </View>
               <View style={styles.pnlRow}>
                 <AppText variant="secondary" color="secondary">
-                  পণ্য ক্রয়মূল্য (COGS)
+                  {bi('পণ্য ক্রয়মূল্য (COGS)', 'Cost of Goods Sold (COGS)')}
                 </AppText>
                 <CurrencyText paisa={-data.cogsPaisa} color="secondary" />
               </View>
               <View style={styles.pnlRow}>
                 <AppText variant="secondary" weight="medium">
-                  মোট মুনাফা ({formatPercent(data.grossMarginPercent, 1)})
+                  {bi('মোট মুনাফা', 'Gross Profit')} (
+                  {formatPercent(data.grossMarginPercent, 1)})
                 </AppText>
                 <CurrencyText
                   paisa={data.grossProfitPaisa}
@@ -145,7 +173,7 @@ export function ReportsScreen() {
               </View>
               <View style={styles.pnlRow}>
                 <AppText variant="secondary" color="secondary">
-                  দোকানের পরিচালনা খরচ
+                  {bi('দোকানের পরিচালনা খরচ', 'Operating Expenses')}
                 </AppText>
                 <CurrencyText
                   paisa={-data.expensesTotalPaisa}
@@ -155,7 +183,7 @@ export function ReportsScreen() {
               <AppDivider />
               <View style={styles.pnlRow}>
                 <AppText variant="body" weight="semibold">
-                  নিট লাভ / ক্ষতি
+                  {bi('নিট লাভ / ক্ষতি', 'Net Profit / Loss')}
                 </AppText>
                 <CurrencyText
                   paisa={data.netProfitPaisa}
@@ -169,25 +197,29 @@ export function ReportsScreen() {
 
           <AppCard padding="md">
             <View style={{ gap: spacing.md }}>
-              <AppSectionHeader title="বিক্রি ও খরচের ধারা" />
+              <AppSectionHeader
+                title={bi('বিক্রি ও খরচের ধারা', 'Sales & Expense Trend')}
+              />
               <AppBarChart
                 data={data.chartSeries.map((pt) => ({
                   label: pt.label,
                   primaryValue: pt.salesPaisa,
                   secondaryValue: pt.expensePaisa,
                 }))}
-                primaryLabel="বিক্রি"
-                secondaryLabel="খরচ"
+                primaryLabel={bi('বিক্রি', 'Sales')}
+                secondaryLabel={bi('খরচ', 'Expense')}
               />
             </View>
           </AppCard>
 
           <AppCard padding="md">
             <View style={{ gap: spacing.sm }}>
-              <AppSectionHeader title="আদায় ও বাকি বিভাজন" />
+              <AppSectionHeader
+                title={bi('আদায় ও বাকি বিভাজন', 'Collection vs Due')}
+              />
               <View style={styles.pnlRow}>
                 <AppText variant="secondary" color="positive">
-                  নগদ / ডিজিটাল আদায়
+                  {bi('নগদ / ডিজিটাল আদায়', 'Cash / Digital Collected')}
                 </AppText>
                 <CurrencyText
                   paisa={data.salesCollectedPaisa}
@@ -197,7 +229,7 @@ export function ReportsScreen() {
               </View>
               <View style={styles.pnlRow}>
                 <AppText variant="secondary" color="negative">
-                  নতুন বাকি বিক্রি
+                  {bi('নতুন বাকি বিক্রি', 'New Credit Due')}
                 </AppText>
                 <CurrencyText
                   paisa={data.salesDuePaisa}
@@ -211,7 +243,12 @@ export function ReportsScreen() {
       ) : section === 'products' ? (
         <View style={{ gap: spacing.lg }}>
           <View style={{ gap: spacing.sm }}>
-            <AppSectionHeader title="সর্বাধিক বিক্রিত পণ্য ও লাভ" />
+            <AppSectionHeader
+              title={bi(
+                'সর্বাধিক বিক্রিত পণ্য ও লাভ',
+                'Best Selling Products & Profit'
+              )}
+            />
             {data.bestSellingProducts.length === 0 ? (
               <AppCard padding="md">
                 <EmptyState
@@ -222,8 +259,14 @@ export function ReportsScreen() {
                       color={colors.textMuted}
                     />
                   }
-                  title="এই সময়ে বিক্রিত পণ্যের ডেটা নেই"
-                  description="বিক্রি হলে শীর্ষ পণ্যের তালিকা দেখাবে।"
+                  title={bi(
+                    'এই সময়ে বিক্রিত পণ্যের ডেটা নেই',
+                    'No product sales in this period'
+                  )}
+                  description={bi(
+                    'বিক্রি হলে শীর্ষ পণ্যের তালিকা দেখাবে।',
+                    'Top performing products will appear once sales are made.'
+                  )}
                 />
               </AppCard>
             ) : (
@@ -243,7 +286,7 @@ export function ReportsScreen() {
                             numberOfLines={1}
                             style={{ flex: 1 }}
                           >
-                            {toBengaliDigits(idx + 1)}. {item.productName}
+                            {digits(idx + 1)}. {item.productName}
                           </AppText>
                           <CurrencyText
                             paisa={item.revenuePaisa}
@@ -274,10 +317,11 @@ export function ReportsScreen() {
                         </View>
                         <View style={styles.rankMetaRow}>
                           <AppText variant="caption" color="muted">
-                            বিক্রি: {formatQuantity(item.soldBaseQty, item.baseUnit)}
+                            {bi('বিক্রি:', 'Sold:')}{' '}
+                            {formatQuantity(item.soldBaseQty, item.baseUnit)}
                           </AppText>
                           <AppText variant="caption" color="positive">
-                            মুনাফা:{' '}
+                            {bi('মুনাফা:', 'Profit:')}{' '}
                             <CurrencyText
                               paisa={item.profitPaisa}
                               variant="caption"
@@ -297,15 +341,21 @@ export function ReportsScreen() {
 
           <View style={{ gap: spacing.sm }}>
             <AppSectionHeader
-              title={`কম স্টক রিপোর্ট (${toBengaliDigits(data.lowStockProducts.length)})`}
-              actionLabel="ইনভেন্টরি"
+              title={bi(
+                `কম স্টক রিপোর্ট (${digits(data.lowStockProducts.length)})`,
+                `Low Stock Report (${digits(data.lowStockProducts.length)})`
+              )}
+              actionLabel={bi('ইনভেন্টরি', 'Inventory')}
               onActionPress={() => router.push(ROUTES.inventory.index)}
             />
             {data.lowStockProducts.length === 0 ? (
               <AppCard padding="md">
                 <EmptyState
-                  title="কম স্টক পণ্য নেই"
-                  description="সব সক্রিয় পণ্যের স্টক সীমার উপরে আছে।"
+                  title={bi('কম স্টক পণ্য নেই', 'No low stock products')}
+                  description={bi(
+                    'সব সক্রিয় পণ্যের স্টক সীমার উপরে আছে।',
+                    'All active products are above minimum stock levels.'
+                  )}
                 />
               </AppCard>
             ) : (
@@ -316,7 +366,10 @@ export function ReportsScreen() {
                     <React.Fragment key={item.productId}>
                       <ListItem
                         title={item.productName}
-                        subtitle={`ন্যূনতম: ${formatQuantity(item.minStock, item.baseUnit)}`}
+                        subtitle={`${bi('ন্যূনতম:', 'Minimum:')} ${formatQuantity(
+                          item.minStock,
+                          item.baseUnit
+                        )}`}
                         leftIcon={
                           <AlertTriangle
                             size={17}
@@ -329,7 +382,7 @@ export function ReportsScreen() {
                             <AppBadge
                               label={
                                 isOut
-                                  ? 'স্টক শেষ'
+                                  ? t('common.outOfStock')
                                   : formatQuantity(
                                       item.currentStock,
                                       item.baseUnit
@@ -338,7 +391,7 @@ export function ReportsScreen() {
                               tone={isOut ? 'negative' : 'warning'}
                             />
                             <AppText variant="caption" color="muted">
-                              রি-অর্ডার:{' '}
+                              {bi('রি-অর্ডার:', 'Reorder:')}{' '}
                               <CurrencyText
                                 paisa={item.reorderCostPaisa}
                                 variant="caption"
@@ -364,16 +417,22 @@ export function ReportsScreen() {
         <View style={{ gap: spacing.lg }}>
           <View style={[styles.kpiRow, { gap: spacing.sm }]}>
             <AppStatCard
-              label="মোট ক্রয়"
+              label={bi('মোট ক্রয়', 'Total Purchases')}
               amountPaisa={data.purchasesTotalPaisa}
-              comparisonText={`${toBengaliDigits(data.purchasesCount)}টি চালান`}
+              comparisonText={bi(
+                `${digits(data.purchasesCount)}টি চালান`,
+                `${digits(data.purchasesCount)} bills`
+              )}
               style={styles.halfCol}
             />
             <AppStatCard
-              label="মোট খরচ"
+              label={bi('মোট খরচ', 'Total Expenses')}
               amountPaisa={data.expensesTotalPaisa}
               valueColor="warning"
-              comparisonText={`${toBengaliDigits(data.expenseCategories.length)}টি খাত`}
+              comparisonText={bi(
+                `${digits(data.expenseCategories.length)}টি খাত`,
+                `${digits(data.expenseCategories.length)} categories`
+              )}
               style={styles.halfCol}
             />
           </View>
@@ -381,13 +440,13 @@ export function ReportsScreen() {
           <AppCard padding="md">
             <View style={{ gap: spacing.sm }}>
               <AppSectionHeader
-                title="ক্রয় বিবরণী"
-                actionLabel="ক্রয় তালিকা"
+                title={bi('ক্রয় বিবরণী', 'Purchase Summary')}
+                actionLabel={bi('ক্রয় তালিকা', 'Purchases')}
                 onActionPress={() => router.push(ROUTES.purchases.index)}
               />
               <View style={styles.pnlRow}>
                 <AppText variant="secondary" color="secondary">
-                  পরিশোধিত ক্রয় মূল্য
+                  {bi('পরিশোধিত ক্রয় মূল্য', 'Paid Purchase Amount')}
                 </AppText>
                 <CurrencyText
                   paisa={data.purchasesPaidPaisa}
@@ -397,7 +456,7 @@ export function ReportsScreen() {
               </View>
               <View style={styles.pnlRow}>
                 <AppText variant="secondary" color="secondary">
-                  সাপ্লায়ার বকেয়া দেনা
+                  {bi('সাপ্লায়ার বকেয়া দেনা', 'Supplier Payable Due')}
                 </AppText>
                 <CurrencyText
                   paisa={data.purchasesDuePaisa}
@@ -410,8 +469,8 @@ export function ReportsScreen() {
 
           <View style={{ gap: spacing.sm }}>
             <AppSectionHeader
-              title="খাতভিত্তিক খরচ রিপোর্ট"
-              actionLabel="সব খরচ"
+              title={bi('খাতভিত্তিক খরচ রিপোর্ট', 'Expense by Category')}
+              actionLabel={bi('সব খরচ', 'All Expenses')}
               onActionPress={() => router.push(ROUTES.expenses.index)}
             />
             {data.expenseCategories.length === 0 ? (
@@ -424,8 +483,14 @@ export function ReportsScreen() {
                       color={colors.textMuted}
                     />
                   }
-                  title="এই সময়ে কোনো খরচ নেই"
-                  description="খরচ যুক্ত হলে খাতভিত্তিক বিশ্লেষণ দেখাবে।"
+                  title={bi(
+                    'এই সময়ে কোনো খরচ নেই',
+                    'No expenses in this period'
+                  )}
+                  description={bi(
+                    'খরচ যুক্ত হলে খাতভিত্তিক বিশ্লেষণ দেখাবে।',
+                    'Category breakdown appears once expenses are recorded.'
+                  )}
                 />
               </AppCard>
             ) : (
@@ -440,7 +505,7 @@ export function ReportsScreen() {
                       <View key={cat.categoryId} style={{ gap: 4 }}>
                         <View style={styles.rankTopRow}>
                           <AppText variant="secondary" weight="medium">
-                            {cat.categoryName} ({toBengaliDigits(cat.count)})
+                            {cat.categoryName} ({digits(cat.count)})
                           </AppText>
                           <CurrencyText
                             paisa={cat.totalPaisa}
@@ -481,13 +546,19 @@ export function ReportsScreen() {
         <View style={{ gap: spacing.lg }}>
           <View style={{ gap: spacing.sm }}>
             <AppSectionHeader
-              title={`কাস্টমার বাকি রিপোর্ট (${toBengaliDigits(data.customerDues.length)})`}
+              title={bi(
+                `কাস্টমার বাকি রিপোর্ট (${digits(data.customerDues.length)})`,
+                `Customer Due Report (${digits(data.customerDues.length)})`
+              )}
             />
             {data.customerDues.length === 0 ? (
               <AppCard padding="md">
                 <EmptyState
-                  title="কোনো কাস্টমার বাকি নেই"
-                  description="সব কাস্টমারের হিসাব পরিশোধিত।"
+                  title={bi('কোনো কাস্টমার বাকি নেই', 'No customer dues')}
+                  description={bi(
+                    'সব কাস্টমারের হিসাব পরিশোধিত।',
+                    'All customer accounts are settled.'
+                  )}
                 />
               </AppCard>
             ) : (
@@ -496,7 +567,7 @@ export function ReportsScreen() {
                   <React.Fragment key={c.id}>
                     <ListItem
                       title={c.name}
-                      subtitle={toBengaliDigits(c.subtitle)}
+                      subtitle={digits(c.subtitle)}
                       leftIcon={
                         <User
                           size={17}
@@ -523,13 +594,19 @@ export function ReportsScreen() {
 
           <View style={{ gap: spacing.sm }}>
             <AppSectionHeader
-              title={`সাপ্লায়ার দেনা রিপোর্ট (${toBengaliDigits(data.supplierPayables.length)})`}
+              title={bi(
+                `সাপ্লায়ার দেনা রিপোর্ট (${digits(data.supplierPayables.length)})`,
+                `Supplier Payable Report (${digits(data.supplierPayables.length)})`
+              )}
             />
             {data.supplierPayables.length === 0 ? (
               <AppCard padding="md">
                 <EmptyState
-                  title="কোনো সাপ্লায়ার দেনা নেই"
-                  description="সব সাপ্লায়ার পাওনা পরিশোধিত।"
+                  title={bi('কোনো সাপ্লায়ার দেনা নেই', 'No supplier payables')}
+                  description={bi(
+                    'সব সাপ্লায়ার পাওনা পরিশোধিত।',
+                    'All supplier balances are settled.'
+                  )}
                 />
               </AppCard>
             ) : (
@@ -567,15 +644,21 @@ export function ReportsScreen() {
 
           <View style={{ gap: spacing.sm }}>
             <AppSectionHeader
-              title="পেমেন্ট মাধ্যম রিপোর্ট"
-              actionLabel="সব পেমেন্ট"
+              title={bi('পেমেন্ট মাধ্যম রিপোর্ট', 'Payment Method Report')}
+              actionLabel={bi('সব পেমেন্ট', 'All Payments')}
               onActionPress={() => router.push(ROUTES.payments.index)}
             />
             {data.paymentMethods.length === 0 ? (
               <AppCard padding="md">
                 <EmptyState
-                  title="এই সময়ে কোনো পেমেন্ট লেনদেন নেই"
-                  description="পেমেন্ট রেকর্ড যুক্ত হলে মাধ্যমভিত্তিক হিসাব দেখাবে।"
+                  title={bi(
+                    'এই সময়ে কোনো পেমেন্ট লেনদেন নেই',
+                    'No payment transactions in this period'
+                  )}
+                  description={bi(
+                    'পেমেন্ট রেকর্ড যুক্ত হলে মাধ্যমভিত্তিক হিসাব দেখাবে।',
+                    'Payment breakdown by method will appear here.'
+                  )}
                 />
               </AppCard>
             ) : (
@@ -583,8 +666,13 @@ export function ReportsScreen() {
                 {data.paymentMethods.map((pm, idx) => (
                   <React.Fragment key={pm.method}>
                     <ListItem
-                      title={`${pm.label} (${toBengaliDigits(pm.count)}টি লেনদেন)`}
-                      subtitle={`প্রদান: ৳ ${toBengaliDigits(Math.round(pm.totalOutPaisa / 100))}`}
+                      title={bi(
+                        `${getPaymentMethodLabel(pm.method, locale)} (${digits(pm.count)}টি লেনদেন)`,
+                        `${getPaymentMethodLabel(pm.method, locale)} (${digits(pm.count)} txns)`
+                      )}
+                      subtitle={`${bi('প্রদান:', 'Paid Out:')} ৳ ${digits(
+                        Math.round(pm.totalOutPaisa / 100)
+                      )}`}
                       rightContent={
                         <CurrencyText
                           paisa={pm.totalInPaisa}

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppBottomSheet, AppButton, AppInput } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 
@@ -25,6 +26,7 @@ function ChangePasswordBody({
   onClose,
 }: Omit<ChangePasswordSheetProps, 'visible'>) {
   const { spacing } = useAppTheme();
+  const { t, bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
   const mutation = useChangeCredentialsMutation();
 
@@ -57,11 +59,16 @@ function ChangePasswordBody({
         newPassword: parsed.data.newPassword,
         newPin: parsed.data.newPin,
       });
-      showToast('পাসওয়ার্ড ও পিন হালনাগাদ হয়েছে', 'success');
+      showToast(
+        bi('পাসওয়ার্ড ও পিন হালনাগাদ হয়েছে', 'Password & PIN updated'),
+        'success'
+      );
       onClose();
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : 'পাসওয়ার্ড পরিবর্তন করা যায়নি',
+        err instanceof Error
+          ? err.message
+          : bi('পাসওয়ার্ড পরিবর্তন করা যায়নি', 'Could not update credentials'),
         'error'
       );
     }
@@ -70,7 +77,7 @@ function ChangePasswordBody({
   return (
     <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
       <AppInput
-        label="বর্তমান পাসওয়ার্ড"
+        label={bi('বর্তমান পাসওয়ার্ড', 'Current Password')}
         placeholder="demo1234"
         secureTextEntry
         value={currentPassword}
@@ -79,8 +86,8 @@ function ChangePasswordBody({
       />
 
       <AppInput
-        label="নতুন পাসওয়ার্ড"
-        placeholder="কমপক্ষে ৪ অক্ষর"
+        label={bi('নতুন পাসওয়ার্ড', 'New Password')}
+        placeholder={bi('কমপক্ষে ৪ অক্ষর', 'At least 4 characters')}
         secureTextEntry
         value={newPassword}
         onChangeText={setNewPassword}
@@ -88,8 +95,8 @@ function ChangePasswordBody({
       />
 
       <AppInput
-        label="নতুন ৪ সংখ্যার পিন"
-        placeholder="১২৩৪"
+        label={bi('নতুন ৪ সংখ্যার পিন', 'New 4-Digit PIN')}
+        placeholder={digits('1234')}
         value={newPin}
         onChangeText={setNewPin}
         numericMode={{ allowDecimal: false }}
@@ -99,13 +106,13 @@ function ChangePasswordBody({
 
       <View style={[styles.actions, { gap: spacing.sm, marginTop: spacing.xs }]}>
         <AppButton
-          label="বাতিল"
+          label={t('common.cancel')}
           variant="secondary"
           onPress={onClose}
           style={{ flex: 1 }}
         />
         <AppButton
-          label="পরিবর্তন সংরক্ষণ"
+          label={bi('পরিবর্তন সংরক্ষণ', 'Save Changes')}
           loading={mutation.isPending}
           onPress={() => void handleSubmit()}
           style={{ flex: 1 }}
@@ -120,11 +127,12 @@ export function ChangePasswordSheet({
   userId,
   onClose,
 }: ChangePasswordSheetProps) {
+  const { bi } = useTranslation();
   return (
     <AppBottomSheet
       visible={visible}
       onClose={onClose}
-      title="পাসওয়ার্ড ও পিন পরিবর্তন"
+      title={bi('পাসওয়ার্ড ও পিন পরিবর্তন', 'Change Password & PIN')}
     >
       {visible ? (
         <ChangePasswordBody key={userId} userId={userId} onClose={onClose} />

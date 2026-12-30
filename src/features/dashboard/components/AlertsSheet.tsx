@@ -13,8 +13,8 @@ import {
   EmptyState,
   ListItem,
 } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
-import { toBengaliDigits } from '@/lib/utils/digits';
 import { formatQuantity } from '@/lib/utils/number';
 
 import type {
@@ -38,25 +38,31 @@ export function AlertsSheet({
   onOpenAllNotifications,
 }: AlertsSheetProps) {
   const { colors, spacing } = useAppTheme();
+  const { bi, digits } = useTranslation();
   const hasAny = lowStockProducts.length > 0 || topCustomerDues.length > 0;
 
   return (
     <AppBottomSheet
       visible={visible}
       onClose={onClose}
-      title="স্টক ও বাকি সতর্কতা"
+      title={bi('স্টক ও বাকি সতর্কতা', 'Stock & Due Alerts')}
     >
       <View style={{ gap: spacing.lg, paddingBottom: spacing.lg }}>
         {!hasAny ? (
           <EmptyState
-            title="কোনো সতর্কতা নেই"
-            description="সব পণ্যের স্টক ও কাস্টমার হিসাব স্বাভাবিক আছে।"
+            title={bi('কোনো সতর্কতা নেই', 'No alerts right now')}
+            description={bi(
+              'সব পণ্যের স্টক ও কাস্টমার হিসাব স্বাভাবিক আছে।',
+              'All stock levels and customer balances look healthy.'
+            )}
           />
         ) : null}
 
         {lowStockProducts.length > 0 ? (
           <View style={{ gap: spacing.sm }}>
-            <AppSectionHeader title="কম স্টক ও স্টক শেষ পণ্য" />
+            <AppSectionHeader
+              title={bi('কম স্টক ও স্টক শেষ পণ্য', 'Low & Out of Stock')}
+            />
             <AppCard padding="none">
               {lowStockProducts.map((item, idx) => {
                 const isOut = item.currentStock <= 0;
@@ -64,7 +70,10 @@ export function AlertsSheet({
                   <React.Fragment key={item.id}>
                     <ListItem
                       title={item.name}
-                      subtitle={`ন্যূনতম প্রয়োজন: ${formatQuantity(item.minStock, item.baseUnit)}`}
+                      subtitle={bi(
+                        `ন্যূনতম প্রয়োজন: ${formatQuantity(item.minStock, item.baseUnit)}`,
+                        `Minimum needed: ${formatQuantity(item.minStock, item.baseUnit)}`
+                      )}
                       leftIcon={
                         <AlertTriangle
                           size={18}
@@ -76,7 +85,7 @@ export function AlertsSheet({
                         <AppBadge
                           label={
                             isOut
-                              ? 'স্টক শেষ'
+                              ? bi('স্টক শেষ', 'Out of stock')
                               : formatQuantity(item.currentStock, item.baseUnit)
                           }
                           tone={isOut ? 'negative' : 'warning'}
@@ -93,13 +102,15 @@ export function AlertsSheet({
 
         {topCustomerDues.length > 0 ? (
           <View style={{ gap: spacing.sm }}>
-            <AppSectionHeader title="সর্বোচ্চ কাস্টমার বাকি" />
+            <AppSectionHeader
+              title={bi('সর্বোচ্চ কাস্টমার বাকি', 'Top Customer Dues')}
+            />
             <AppCard padding="none">
               {topCustomerDues.map((customer, idx) => (
                 <React.Fragment key={customer.id}>
                   <ListItem
                     title={customer.name}
-                    subtitle={toBengaliDigits(customer.phone)}
+                    subtitle={digits(customer.phone)}
                     leftIcon={
                       <User
                         size={18}
@@ -124,7 +135,7 @@ export function AlertsSheet({
 
         {onOpenAllNotifications ? (
           <AppButton
-            label="সব সতর্কতা ও নোটিফিকেশন দেখুন"
+            label={bi('সব সতর্কতা ও নোটিফিকেশন দেখুন', 'View All Notifications')}
             variant="secondary"
             onPress={onOpenAllNotifications}
             fullWidth

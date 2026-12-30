@@ -2,6 +2,7 @@ import { Check, ChevronDown } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
 
 import { AppBottomSheet } from './AppBottomSheet';
@@ -28,7 +29,7 @@ export interface AppSelectProps<T extends string = string> {
 
 export function AppSelect<T extends string = string>({
   label,
-  placeholder = 'নির্বাচন করুন',
+  placeholder,
   value,
   options,
   onChange,
@@ -38,6 +39,8 @@ export function AppSelect<T extends string = string>({
   disabled = false,
 }: AppSelectProps<T>) {
   const { colors, layout, radius, spacing } = useAppTheme();
+  const { bi } = useTranslation();
+  const resolvedPlaceholder = placeholder ?? bi('নির্বাচন করুন', 'Select');
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
 
@@ -66,7 +69,7 @@ export function AppSelect<T extends string = string>({
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={label ?? placeholder}
+        accessibilityLabel={label ?? resolvedPlaceholder}
         disabled={disabled}
         onPress={() => {
           setQuery('');
@@ -90,7 +93,7 @@ export function AppSelect<T extends string = string>({
           numberOfLines={1}
           style={styles.triggerText}
         >
-          {selectedOption ? selectedOption.label : placeholder}
+          {selectedOption ? selectedOption.label : resolvedPlaceholder}
         </AppText>
         <ChevronDown size={18} strokeWidth={1.5} color={colors.textMuted} />
       </Pressable>
@@ -104,7 +107,7 @@ export function AppSelect<T extends string = string>({
       <AppBottomSheet
         visible={open}
         onClose={() => setOpen(false)}
-        title={sheetTitle ?? label ?? 'নির্বাচন করুন'}
+        title={sheetTitle ?? label ?? resolvedPlaceholder}
       >
         <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
           {searchable ? (

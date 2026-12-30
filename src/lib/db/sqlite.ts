@@ -387,6 +387,21 @@ async function runMigrations(db: SQLite.SQLiteDatabase): Promise<void> {
       [3, 'shop_domain_schema', new Date().toISOString()]
     );
   }
+
+  const v4 = await db.getFirstAsync<{ version: number }>(
+    'SELECT version FROM _migrations WHERE version = 4'
+  );
+  if (!v4) {
+    await db.execAsync(`
+      ALTER TABLE shop_settings ADD COLUMN app_locale TEXT NOT NULL DEFAULT 'bn';
+      ALTER TABLE shop_settings ADD COLUMN receipt_locale TEXT NOT NULL DEFAULT 'bn';
+    `);
+
+    await db.runAsync(
+      'INSERT INTO _migrations (version, name, applied_at) VALUES (?, ?, ?)',
+      [4, 'bilingual_locale_settings', new Date().toISOString()]
+    );
+  }
 }
 
 async function bootstrapDatabase(): Promise<SQLite.SQLiteDatabase> {

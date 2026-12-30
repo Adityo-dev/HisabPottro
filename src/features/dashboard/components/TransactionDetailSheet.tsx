@@ -9,7 +9,8 @@ import {
   AppText,
   CurrencyText,
 } from '@/components';
-import { PAYMENT_METHOD_LABELS } from '@/lib/constants/app';
+import { getPaymentMethodLabel } from '@/lib/constants/app';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
 import { formatDateTimeBn } from '@/lib/utils/date';
 
@@ -20,38 +21,39 @@ export interface TransactionDetailSheetProps {
   readonly onClose: () => void;
 }
 
-const KIND_LABELS = {
-  sale: 'বিক্রয় চালান',
-  purchase: 'ক্রয় চালান',
-  expense: 'দোকানের খরচ',
-  payment: 'পেমেন্ট',
-} as const;
-
-const STATUS_LABELS = {
-  paid: { label: 'পরিশোধিত', tone: 'positive' },
-  partial: { label: 'আংশিক বাকি', tone: 'warning' },
-  due: { label: 'সম্পূর্ণ বাকি', tone: 'negative' },
-} as const;
-
 export function TransactionDetailSheet({
   transaction,
   onClose,
 }: TransactionDetailSheetProps) {
   const { spacing } = useAppTheme();
+  const { bi, locale, t } = useTranslation();
 
   if (!transaction) {
     return null;
   }
 
+  const kindLabels = {
+    sale: bi('বিক্রয় চালান', 'Sales Invoice'),
+    purchase: bi('ক্রয় চালান', 'Purchase Bill'),
+    expense: bi('দোকানের খরচ', 'Shop Expense'),
+    payment: bi('পেমেন্ট', 'Payment'),
+  } as const;
+
+  const statusLabels = {
+    paid: { label: bi('পরিশোধিত', 'Paid'), tone: 'positive' as const },
+    partial: { label: bi('আংশিক বাকি', 'Partial'), tone: 'warning' as const },
+    due: { label: bi('সম্পূর্ণ বাকি', 'Due'), tone: 'negative' as const },
+  };
+
   const statusMeta = transaction.paymentStatus
-    ? STATUS_LABELS[transaction.paymentStatus]
+    ? statusLabels[transaction.paymentStatus]
     : null;
 
   return (
     <AppBottomSheet
       visible={Boolean(transaction)}
       onClose={onClose}
-      title={KIND_LABELS[transaction.kind]}
+      title={kindLabels[transaction.kind]}
     >
       <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
         <AppCard variant="raised" padding="md">
@@ -61,7 +63,7 @@ export function TransactionDetailSheet({
             </AppText>
             <View style={styles.rowBetween}>
               <AppText variant="secondary" color="secondary">
-                মোট পরিমাণ
+                {bi('মোট পরিমাণ', 'Total Amount')}
               </AppText>
               <CurrencyText
                 paisa={transaction.amountPaisa}
@@ -76,7 +78,7 @@ export function TransactionDetailSheet({
           <View style={{ gap: spacing.sm }}>
             <View style={styles.rowBetween}>
               <AppText variant="secondary" color="muted">
-                বিবরণ
+                {bi('বিবরণ', 'Description')}
               </AppText>
               <AppText variant="secondary" weight="medium">
                 {transaction.subtitle}
@@ -84,26 +86,26 @@ export function TransactionDetailSheet({
             </View>
             <View style={styles.rowBetween}>
               <AppText variant="secondary" color="muted">
-                তারিখ ও সময়
+                {bi('তারিখ ও সময়', 'Date & Time')}
               </AppText>
               <AppText variant="secondary" weight="medium">
-                {formatDateTimeBn(transaction.occurredAt)}
+                {formatDateTimeBn(transaction.occurredAt, locale)}
               </AppText>
             </View>
             {transaction.paymentMethod ? (
               <View style={styles.rowBetween}>
                 <AppText variant="secondary" color="muted">
-                  মাধ্যম
+                  {bi('মাধ্যম', 'Method')}
                 </AppText>
                 <AppText variant="secondary" weight="medium">
-                  {PAYMENT_METHOD_LABELS[transaction.paymentMethod]}
+                  {getPaymentMethodLabel(transaction.paymentMethod, locale)}
                 </AppText>
               </View>
             ) : null}
             {statusMeta ? (
               <View style={styles.rowBetween}>
                 <AppText variant="secondary" color="muted">
-                  পেমেন্ট অবস্থা
+                  {bi('পেমেন্ট অবস্থা', 'Payment Status')}
                 </AppText>
                 <AppBadge label={statusMeta.label} tone={statusMeta.tone} />
               </View>
@@ -111,7 +113,12 @@ export function TransactionDetailSheet({
           </View>
         </AppCard>
 
-        <AppButton label="বন্ধ করুন" variant="secondary" onPress={onClose} fullWidth />
+        <AppButton
+          label={t('common.close')}
+          variant="secondary"
+          onPress={onClose}
+          fullWidth
+        />
       </View>
     </AppBottomSheet>
   );

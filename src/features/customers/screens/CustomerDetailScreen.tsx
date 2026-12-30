@@ -18,10 +18,9 @@ import {
   LoadingState,
   type LedgerTimelineRowData,
 } from '@/components';
-import { PAYMENT_METHOD_LABELS } from '@/lib/constants/app';
+import { getPaymentMethodLabel } from '@/lib/constants/app';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
-import type { LedgerEntryType } from '@/lib/types/common.types';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import { CustomerFormSheet } from '../components/CustomerFormSheet';
 import {
@@ -30,22 +29,10 @@ import {
 } from '../components/DueCollectionSheet';
 import { useCustomerDetailQuery } from '../hooks/useCustomers';
 
-const LEDGER_LABELS: Record<LedgerEntryType, string> = {
-  SALE_CHARGE: 'বিক্রি বিল',
-  SALE_PAYMENT: 'নগদ জমা',
-  SALE_RETURN_CREDIT: 'বিক্রি রিটার্ন',
-  KHATA_DUE: 'খাতায় নতুন বাকি',
-  PURCHASE_BILL: 'ক্রয় বিল',
-  PURCHASE_PAYMENT: 'ক্রয় পরিশোধ',
-  PURCHASE_RETURN_DEBIT: 'ক্রয় রিটার্ন',
-  DUE_COLLECTION: 'বাকি আদায়',
-  SUPPLIER_PAYMENT: 'সাপ্লায়ার পরিশোধ',
-  OPENING_BALANCE: 'পূর্বের জের',
-};
-
 export function CustomerDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, radius, spacing } = useAppTheme();
+  const { bi, t, locale, digits } = useTranslation();
 
   const detailQuery = useCustomerDetailQuery(id ?? '');
   const [editOpen, setEditOpen] = useState(false);
@@ -60,26 +47,26 @@ export function CustomerDetailScreen() {
     return customer.ledgerEntries.map((entry) => {
       const isCharge = entry.debitPaisa > 0;
       const methodLabel = entry.paymentMethod
-        ? PAYMENT_METHOD_LABELS[entry.paymentMethod]
+        ? getPaymentMethodLabel(entry.paymentMethod, locale)
         : null;
       const badgeLabel = methodLabel ?? entry.invoiceNo ?? null;
 
       return {
         id: entry.id,
         direction: isCharge ? 'increase' : 'decrease',
-        title: LEDGER_LABELS[entry.entryType],
+        title: t(`ledger.${entry.entryType}`),
         badgeLabel,
         timestamp: entry.entryDate,
         note: entry.note,
         amountPaisa: isCharge ? entry.debitPaisa : entry.creditPaisa,
         runningBalancePaisa: entry.runningBalancePaisa,
-        increaseLabel: 'বাকি নিল',
-        decreaseLabel: 'জমা দিল',
-        runningLabel: 'জের',
+        increaseLabel: bi('বাকি নিল', 'Due Added'),
+        decreaseLabel: bi('জমা দিল', 'Paid'),
+        runningLabel: bi('জের', 'Bal'),
         increaseTone: 'negative',
       };
     });
-  }, [customer]);
+  }, [customer, locale, bi, t]);
 
   const totalDebitPaisa = useMemo(() => {
     if (!customer) return 0;
@@ -91,13 +78,16 @@ export function CustomerDetailScreen() {
     <AppScreen
       header={
         <AppHeader
-          title={customer?.name ?? 'কাস্টমার খাতা'}
-          subtitle="একই তালিকায় বাকি নেওয়া ও শোধের পূর্ণ হিসাব"
+          title={customer?.name ?? bi('কাস্টমার খাতা', 'Customer Ledger')}
+          subtitle={bi(
+            'একই তালিকায় বাকি নেওয়া ও শোধের পূর্ণ হিসাব',
+            'All dues and payments in one unified timeline'
+          )}
           showBack
           rightAction={
             customer ? (
               <AppIconButton
-                accessibilityLabel="কাস্টমার সম্পাদনা"
+                accessibilityLabel={bi('কাস্টমার সম্পাদনা', 'Edit Customer')}
                 variant="surface"
                 onPress={() => setEditOpen(true)}
                 icon={
@@ -114,10 +104,10 @@ export function CustomerDetailScreen() {
       }
     >
       {detailQuery.isLoading ? (
-        <LoadingState label="কাস্টমারের হিসাব লোড হচ্ছে" />
+        <LoadingState label={bi('কাস্টমারের হিসাব লোড হচ্ছে', 'Loading customer ledger...')} />
       ) : detailQuery.isError || !customer ? (
         <ErrorState
-          title="কাস্টমারের তথ্য পাওয়া যায়নি"
+          title={bi('কাস্টমারের তথ্য পাওয়া যায়নি', 'Customer not found')}
           onRetry={() => void detailQuery.refetch()}
         />
       ) : (
@@ -127,7 +117,7 @@ export function CustomerDetailScreen() {
               <View style={styles.infoRow}>
                 <Phone size={15} strokeWidth={1.5} color={colors.textMuted} />
                 <AppText variant="secondary" color="secondary" tabular>
-                  {toBengaliDigits(customer.phone)}
+                  {digits(customer.phone)}
                 </AppText>
               </View>
               <View style={styles.infoRow}>
@@ -138,7 +128,7 @@ export function CustomerDetailScreen() {
               </View>
               {customer.notes ? (
                 <AppText variant="caption" color="muted">
-                  নোট: {customer.notes}
+                  {bi('নোট', 'Note')}: {customer.notes}
                 </AppText>
               ) : null}
             </View>
@@ -149,7 +139,7 @@ export function CustomerDetailScreen() {
               <View style={styles.balanceHeader}>
                 <View style={{ gap: 2 }}>
                   <AppText variant="caption" color="muted">
-                    বর্তমান নিট বাকি
+                    {bi('বর্তমান নিট বাকি', 'Net Outstanding Due')}
                   </AppText>
                   <CurrencyText
                     paisa={Math.max(0, customer.currentDuePaisa)}
@@ -160,7 +150,9 @@ export function CustomerDetailScreen() {
                 </View>
                 <AppBadge
                   label={
-                    customer.currentDuePaisa > 0 ? 'বাকি পাওনা' : 'পরিশোধিত'
+                    customer.currentDuePaisa > 0
+                      ? bi('বাকি পাওনা', 'Due')
+                      : bi('পরিশোধিত', 'Settled')
                   }
                   tone={customer.currentDuePaisa > 0 ? 'negative' : 'positive'}
                 />
@@ -179,7 +171,7 @@ export function CustomerDetailScreen() {
               >
                 <View style={styles.splitCol}>
                   <AppText variant="caption" color="muted">
-                    মোট বাকি নিল (+)
+                    {bi('মোট বাকি নিল (+)', 'Total Given (+)')}
                   </AppText>
                   <CurrencyText
                     paisa={totalDebitPaisa}
@@ -196,7 +188,7 @@ export function CustomerDetailScreen() {
                 />
                 <View style={[styles.splitCol, { alignItems: 'flex-end' }]}>
                   <AppText variant="caption" color="muted">
-                    মোট জমা দিল (-)
+                    {bi('মোট জমা দিল (-)', 'Total Paid (-)')}
                   </AppText>
                   <CurrencyText
                     paisa={customer.totalPaidPaisa}
@@ -211,7 +203,7 @@ export function CustomerDetailScreen() {
 
           <View style={[styles.actionsRow, { gap: spacing.sm }]}>
             <AppButton
-              label="বাকি দিলাম (+)"
+              label={bi('বাকি দিলাম (+)', 'Add Due (+)')}
               variant="secondary"
               leftIcon={
                 <Plus size={16} strokeWidth={1.6} color={colors.textPrimary} />
@@ -220,7 +212,7 @@ export function CustomerDetailScreen() {
               style={styles.halfBtn}
             />
             <AppButton
-              label="বাকি আদায় (-)"
+              label={bi('বাকি আদায় (-)', 'Collect Due (-)')}
               leftIcon={
                 <Wallet
                   size={16}
@@ -235,18 +227,24 @@ export function CustomerDetailScreen() {
 
           <View style={{ gap: spacing.sm }}>
             <AppSectionHeader
-              title="সম্পূর্ণ লেনদেনের খাতা"
+              title={bi('সম্পূর্ণ লেনদেনের খাতা', 'Unified Transaction Ledger')}
               rightSlot={
                 <AppText variant="caption" color="muted" tabular>
-                  মোট {toBengaliDigits(timelineEntries.length)} টি এন্ট্রি
+                  {bi(
+                    `মোট ${digits(timelineEntries.length)} টি এন্ট্রি`,
+                    `${digits(timelineEntries.length)} entries`
+                  )}
                 </AppText>
               }
             />
 
             <LedgerTimelineCard
               entries={timelineEntries}
-              emptyTitle="কোনো লেনদেনের রেকর্ড নেই"
-              emptyDescription="নতুন বাকি দিলে বা টাকা জমা নিলে প্রতিটি হিসাব ধারাবাহিকভাবে এখানে দেখা যাবে।"
+              emptyTitle={bi('কোনো লেনদেনের রেকর্ড নেই', 'No ledger entries')}
+              emptyDescription={bi(
+                'নতুন বাকি দিলে বা টাকা জমা নিলে প্রতিটি হিসাব ধারাবাহিকভাবে এখানে দেখা যাবে।',
+                'Added dues and collected payments will appear together chronologically here.'
+              )}
             />
           </View>
         </View>

@@ -1,8 +1,12 @@
 import { subDays } from 'date-fns';
 
-import { PAYMENT_METHOD_LABELS, type PaymentMethodCode } from '@/lib/constants/app';
+import {
+  getPaymentMethodLabel,
+  type PaymentMethodCode,
+} from '@/lib/constants/app';
 import { ensureShopDataSeeded } from '@/lib/db/seedShopData';
 import { getDatabase } from '@/lib/db/sqlite';
+import { biText } from '@/lib/i18n';
 import type { DashboardDatePreset } from '@/lib/stores/ui.store';
 import type { PaymentStatus } from '@/lib/types/common.types';
 import {
@@ -98,7 +102,7 @@ export const dashboardRepository: DashboardRepository = {
       const code = row.payment_method as PaymentMethodCode;
       return {
         method: code,
-        label: PAYMENT_METHOD_LABELS[code] ?? row.payment_method,
+        label: getPaymentMethodLabel(code),
         balancePaisa: Math.round(row.balance_paisa ?? 0),
       };
     });
@@ -302,7 +306,9 @@ export const dashboardRepository: DashboardRepository = {
       ...recentSales.map((s) => ({
         id: s.id,
         kind: 'sale' as const,
-        title: s.customer_name ? `বিক্রি · ${s.customer_name}` : 'নগদ বিক্রি',
+        title: s.customer_name
+          ? `${biText('বিক্রি', 'Sale')} · ${s.customer_name}`
+          : biText('নগদ বিক্রি', 'Cash Sale'),
         subtitle: `${s.invoice_no} · ${formatShortDateBn(s.sold_at)}`,
         amountPaisa: s.grand_total_paisa,
         isInflow: true,
@@ -312,7 +318,7 @@ export const dashboardRepository: DashboardRepository = {
       ...recentPurchases.map((p) => ({
         id: p.id,
         kind: 'purchase' as const,
-        title: `ক্রয় · ${p.supplier_name}`,
+        title: `${biText('ক্রয়', 'Purchase')} · ${p.supplier_name}`,
         subtitle: `${p.invoice_no} · ${formatShortDateBn(p.purchased_at)}`,
         amountPaisa: p.grand_total_paisa,
         isInflow: false,
@@ -322,8 +328,10 @@ export const dashboardRepository: DashboardRepository = {
       ...recentExpenses.map((e) => ({
         id: e.id,
         kind: 'expense' as const,
-        title: `খরচ · ${e.title}`,
-        subtitle: `${PAYMENT_METHOD_LABELS[e.payment_method as PaymentMethodCode] ?? e.payment_method} · ${formatShortDateBn(e.spent_at)}`,
+        title: `${biText('খরচ', 'Expense')} · ${e.title}`,
+        subtitle: `${getPaymentMethodLabel(
+          e.payment_method as PaymentMethodCode
+        )} · ${formatShortDateBn(e.spent_at)}`,
         amountPaisa: e.amount_paisa,
         isInflow: false,
         paymentMethod: e.payment_method as PaymentMethodCode,
@@ -357,10 +365,10 @@ export const dashboardRepository: DashboardRepository = {
       const qtyLabel = formatQuantity(Math.abs(mv.quantity_delta), mv.base_unit);
       const actionLabel =
         mv.movement_type === 'SALE'
-          ? 'বিক্রি আউট'
+          ? biText('বিক্রি আউট', 'Sale Out')
           : mv.movement_type === 'PURCHASE'
-            ? 'ক্রয় স্টক ইন'
-            : 'স্টক সমন্বয়';
+            ? biText('ক্রয় স্টক ইন', 'Purchase Stock In')
+            : biText('স্টক সমন্বয়', 'Stock Adjustment');
       return {
         id: mv.id,
         title: mv.product_name,

@@ -27,6 +27,7 @@ import { SupplierFormSheet } from '@/features/suppliers/components/SupplierFormS
 import { useSuppliersQuery } from '@/features/suppliers/hooks/useSuppliers';
 import { ROUTES } from '@/lib/constants/routes';
 import { useDebounce } from '@/lib/hooks/useDebounce';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import {
@@ -35,8 +36,8 @@ import {
   type DiscountMode,
 } from '@/lib/utils/calculations/sales.calculation';
 import { parseInputToPaisa } from '@/lib/utils/currency';
-import { parseBilingualNumber, toBengaliDigits } from '@/lib/utils/digits';
-import { formatQuantity } from '@/lib/utils/number';
+import { parseBilingualNumber } from '@/lib/utils/digits';
+import { formatQuantity, localizeUnitName } from '@/lib/utils/number';
 
 import {
   useCreatePurchaseMutation,
@@ -54,15 +55,19 @@ interface DraftPurchaseLine {
   readonly expiryDate: string;
 }
 
-const DISCOUNT_MODES = [
-  { id: 'fixed', label: 'টাকা (৳)' },
-  { id: 'percent', label: 'শতাংশ (%)' },
-] as const;
-
 export function NewPurchaseScreen() {
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
+  const { bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
+
+  const discountModes = useMemo(
+    () => [
+      { id: 'fixed' as const, label: bi('টাকা (৳)', 'Amount (৳)') },
+      { id: 'percent' as const, label: bi('শতাংশ (%)', 'Percent (%)') },
+    ],
+    [bi]
+  );
 
   const [supplierId, setSupplierId] = useState<string>('');
   const [addSupplierOpen, setAddSupplierOpen] = useState(false);
@@ -90,11 +95,11 @@ export function NewPurchaseScreen() {
       (suppliersQuery.data ?? []).map((sp) => ({
         value: sp.id,
         label: sp.companyName,
-        subtitle: `${sp.name} · দেনা: ${toBengaliDigits(
+        subtitle: `${sp.name} · ${bi('দেনা:', 'Payable:')} ${digits(
           Math.max(0, Math.round(sp.currentPayablePaisa / 100))
         )} ৳`,
       })),
-    [suppliersQuery.data]
+    [bi, digits, suppliersQuery.data]
   );
 
   const orderDiscountValue = useMemo(() => {
@@ -175,11 +180,11 @@ export function NewPurchaseScreen() {
 
   const handleSavePurchase = async () => {
     if (!supplierId) {
-      showToast('একজন সাপ্লায়ার নির্বাচন করুন', 'error');
+      showToast(bi('একজন সাপ্লায়ার নির্বাচন করুন', 'Select a supplier'), 'error');
       return;
     }
     if (lines.length === 0) {
-      showToast('কমপক্ষে একটি পণ্য যোগ করুন', 'error');
+      showToast(bi('কমপক্ষে একটি পণ্য যোগ করুন', 'Add at least one product'), 'error');
       return;
     }
 
@@ -211,11 +216,16 @@ export function NewPurchaseScreen() {
         payments: parsePaymentLinesPaisa(paymentLines),
         note: note || null,
       });
-      showToast('ক্রয় চালান ও স্টক সংরক্ষিত হয়েছে', 'success');
+      showToast(
+        bi('ক্রয় চালান ও স্টক সংরক্ষিত হয়েছে', 'Purchase invoice and stock saved'),
+        'success'
+      );
       router.replace(ROUTES.purchases.detail(purchaseId));
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : 'ক্রয় সংরক্ষণ করা যায়নি',
+        error instanceof Error
+          ? error.message
+          : bi('ক্রয় সংরক্ষণ করা যায়নি', 'Could not save purchase'),
         'error'
       );
     }
@@ -225,8 +235,8 @@ export function NewPurchaseScreen() {
     <AppScreen
       header={
         <AppHeader
-          title="নতুন ক্রয়"
-          subtitle="সাপ্লায়ার থেকে মালামাল এন্ট্রি"
+          title={bi('নতুন ক্রয়', 'New Purchase')}
+          subtitle={bi('সাপ্লায়ার থেকে মালামাল এন্ট্রি', 'Stock entry from supplier')}
           showBack
         />
       }
@@ -234,10 +244,10 @@ export function NewPurchaseScreen() {
       <View style={{ gap: spacing.xs }}>
         <View style={styles.supplierHeader}>
           <AppText variant="secondary" color="secondary" weight="medium">
-            সাপ্লায়ার নির্বাচন
+            {bi('সাপ্লায়ার নির্বাচন', 'Select Supplier')}
           </AppText>
           <AppButton
-            label="নতুন সাপ্লায়ার"
+            label={bi('নতুন সাপ্লায়ার', 'New Supplier')}
             variant="ghost"
             size="sm"
             leftIcon={
@@ -248,18 +258,21 @@ export function NewPurchaseScreen() {
         </View>
         <AppSelect
           value={supplierId || null}
-          placeholder="সাপ্লায়ার বেছে নিন"
+          placeholder={bi('সাপ্লায়ার বেছে নিন', 'Choose a supplier')}
           options={supplierOptions}
           searchable
-          sheetTitle="সাপ্লায়ার তালিকা"
+          sheetTitle={bi('সাপ্লায়ার তালিকা', 'Supplier List')}
           onChange={setSupplierId}
         />
       </View>
 
       <View style={{ gap: spacing.sm }}>
         <AppSectionHeader
-          title={`ক্রয় পণ্য তালিকা (${toBengaliDigits(lines.length)})`}
-          actionLabel="+ পণ্য যোগ"
+          title={bi(
+            `ক্রয় পণ্য তালিকা (${digits(lines.length)})`,
+            `Purchase Items (${digits(lines.length)})`
+          )}
+          actionLabel={bi('+ পণ্য যোগ', '+ Add Item')}
           onActionPress={() => {
             setProductSearch('');
             setProductPickerOpen(true);
@@ -270,10 +283,10 @@ export function NewPurchaseScreen() {
           <AppCard padding="md">
             <View style={{ gap: spacing.sm, alignItems: 'center' }}>
               <AppText variant="secondary" color="muted">
-                এখনো কোনো পণ্য যোগ করা হয়নি
+                {bi('এখনো কোনো পণ্য যোগ করা হয়নি', 'No products added yet')}
               </AppText>
               <AppButton
-                label="পণ্য নির্বাচন করুন"
+                label={bi('পণ্য নির্বাচন করুন', 'Select Product')}
                 variant="secondary"
                 size="sm"
                 leftIcon={
@@ -315,11 +328,12 @@ export function NewPurchaseScreen() {
                           {p.name}
                         </AppText>
                         <AppText variant="caption" color="muted">
-                          বর্তমান স্টক: {formatQuantity(p.currentStock, p.baseUnit)}
+                          {bi('বর্তমান স্টক:', 'Current stock:')}{' '}
+                          {formatQuantity(p.currentStock, p.baseUnit)}
                         </AppText>
                       </View>
                       <AppIconButton
-                        accessibilityLabel="লাইন মুছুন"
+                        accessibilityLabel={bi('লাইন মুছুন', 'Remove item')}
                         variant="ghost"
                         size={32}
                         onPress={() => removeLine(p.id)}
@@ -336,7 +350,7 @@ export function NewPurchaseScreen() {
                     <View style={styles.qtyRow}>
                       <View style={[styles.stepper, { gap: spacing.xs }]}>
                         <AppIconButton
-                          accessibilityLabel="কমান"
+                          accessibilityLabel={bi('কমান', 'Decrease')}
                           variant="surface"
                           size={32}
                           onPress={() =>
@@ -361,7 +375,7 @@ export function NewPurchaseScreen() {
                           {formatQuantity(line.quantity, unitName)}
                         </AppText>
                         <AppIconButton
-                          accessibilityLabel="বাড়ান"
+                          accessibilityLabel={bi('বাড়ান', 'Increase')}
                           variant="surface"
                           size={32}
                           onPress={() =>
@@ -382,8 +396,14 @@ export function NewPurchaseScreen() {
                           <AppButton
                             label={
                               line.unitMode === 'pack'
-                                ? `${p.baseUnit}-এ`
-                                : `${p.packUnit}-এ`
+                                ? bi(
+                                    `${p.baseUnit}-এ`,
+                                    `In ${localizeUnitName(p.baseUnit, 'en')}`
+                                  )
+                                : bi(
+                                    `${p.packUnit}-এ`,
+                                    `In ${localizeUnitName(p.packUnit ?? '', 'en')}`
+                                  )
                             }
                             variant="secondary"
                             size="sm"
@@ -411,7 +431,10 @@ export function NewPurchaseScreen() {
 
                     <View style={[styles.twoCols, { gap: spacing.sm }]}>
                       <AppInput
-                        label={`ক্রয় দর (প্রতি ${unitName})`}
+                        label={bi(
+                          `ক্রয় দর (প্রতি ${unitName})`,
+                          `Unit Cost (per ${localizeUnitName(unitName, 'en')})`
+                        )}
                         value={(line.unitCostPaisa / 100).toString()}
                         onChangeText={(txt) =>
                           updateLine(p.id, (cur) => ({
@@ -424,7 +447,7 @@ export function NewPurchaseScreen() {
                         containerStyle={styles.halfCol}
                       />
                       <AppInput
-                        label="ছাড় (টাকা)"
+                        label={bi('ছাড় (টাকা)', 'Discount (৳)')}
                         value={
                           line.discountPaisa > 0
                             ? (line.discountPaisa / 100).toString()
@@ -438,7 +461,7 @@ export function NewPurchaseScreen() {
                         }
                         numericMode={{ allowDecimal: true }}
                         keyboardType="decimal-pad"
-                        placeholder="০"
+                        placeholder={digits('0')}
                         containerStyle={styles.halfCol}
                       />
                     </View>
@@ -446,7 +469,7 @@ export function NewPurchaseScreen() {
                     {p.trackExpiry ? (
                       <View style={[styles.twoCols, { gap: spacing.sm }]}>
                         <AppInput
-                          label="ব্যাচ নম্বর"
+                          label={bi('ব্যাচ নম্বর', 'Batch Number')}
                           value={line.batchNumber}
                           onChangeText={(txt) =>
                             updateLine(p.id, (cur) => ({
@@ -458,7 +481,7 @@ export function NewPurchaseScreen() {
                           containerStyle={styles.halfCol}
                         />
                         <AppInput
-                          label="মেয়াদ (YYYY-MM-DD)"
+                          label={bi('মেয়াদ (YYYY-MM-DD)', 'Expiry (YYYY-MM-DD)')}
                           value={line.expiryDate}
                           onChangeText={(txt) =>
                             updateLine(p.id, (cur) => ({
@@ -484,10 +507,10 @@ export function NewPurchaseScreen() {
           <AppCard padding="md">
             <View style={{ gap: spacing.md }}>
               <AppText variant="body" weight="semibold">
-                ক্রয় বিল ও ডিসকাউন্ট
+                {bi('ক্রয় বিল ও ডিসকাউন্ট', 'Purchase Bill & Discount')}
               </AppText>
               <AppSegmentedTabs
-                options={DISCOUNT_MODES}
+                options={discountModes}
                 selectedId={discountMode}
                 onSelect={setDiscountMode}
               />
@@ -495,30 +518,30 @@ export function NewPurchaseScreen() {
                 <AppInput
                   label={
                     discountMode === 'fixed'
-                      ? 'অতিরিক্ত ছাড় (টাকা)'
-                      : 'অতিরিক্ত ছাড় (%)'
+                      ? bi('অতিরিক্ত ছাড় (টাকা)', 'Extra Discount (৳)')
+                      : bi('অতিরিক্ত ছাড় (%)', 'Extra Discount (%)')
                   }
                   value={discountInput}
                   onChangeText={setDiscountInput}
                   numericMode={{ allowDecimal: true }}
                   keyboardType="decimal-pad"
-                  placeholder="০"
+                  placeholder={digits('0')}
                   containerStyle={styles.halfCol}
                 />
                 <AppInput
-                  label="ভ্যাট / খরচ (%)"
+                  label={bi('ভ্যাট / খরচ (%)', 'VAT / Cost (%)')}
                   value={taxInput}
                   onChangeText={setTaxInput}
                   numericMode={{ allowDecimal: true }}
                   keyboardType="decimal-pad"
-                  placeholder="০"
+                  placeholder={digits('0')}
                   containerStyle={styles.halfCol}
                 />
               </View>
               <AppDivider />
               <View style={styles.sumRow}>
                 <AppText variant="body" weight="semibold">
-                  মোট ক্রয় বিল
+                  {bi('মোট ক্রয় বিল', 'Grand Total')}
                 </AppText>
                 <CurrencyText
                   paisa={totals.grandTotalPaisa}
@@ -527,7 +550,7 @@ export function NewPurchaseScreen() {
                 />
               </View>
               <AppButton
-                label="পুরো বিল পরিশোধে বসান"
+                label={bi('পুরো বিল পরিশোধে বসান', 'Set Full Payment')}
                 variant="secondary"
                 size="sm"
                 onPress={syncFullPayment}
@@ -540,18 +563,21 @@ export function NewPurchaseScreen() {
             lines={paymentLines}
             onChangeLines={setPaymentLines}
             allowOverpaymentChange={false}
-            dueLabel="সাপ্লায়ার দেনা থাকবে"
+            dueLabel={bi('সাপ্লায়ার দেনা থাকবে', 'Supplier Payable')}
           />
 
           <AppInput
-            label="ক্রয় নোট (ঐচ্ছিক)"
+            label={bi('ক্রয় নোট (ঐচ্ছিক)', 'Purchase Note (Optional)')}
             value={note}
             onChangeText={setNote}
-            placeholder="চালান বা পরিবহন সংক্রান্ত নোট"
+            placeholder={bi(
+              'চালান বা পরিবহন সংক্রান্ত নোট',
+              'Note about invoice or transport'
+            )}
           />
 
           <AppButton
-            label="ক্রয় চালান নিশ্চিত করুন"
+            label={bi('ক্রয় চালান নিশ্চিত করুন', 'Confirm Purchase Invoice')}
             loading={createPurchaseMutation.isPending}
             onPress={() => void handleSavePurchase()}
             fullWidth
@@ -562,13 +588,13 @@ export function NewPurchaseScreen() {
       <AppBottomSheet
         visible={productPickerOpen}
         onClose={() => setProductPickerOpen(false)}
-        title="ক্রয়ের জন্য পণ্য নির্বাচন"
+        title={bi('ক্রয়ের জন্য পণ্য নির্বাচন', 'Select Product to Purchase')}
       >
         <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
           <AppSearchInput
             value={productSearch}
             onChangeText={setProductSearch}
-            placeholder="পণ্য বা SKU খুঁজুন"
+            placeholder={bi('পণ্য বা SKU খুঁজুন', 'Search product or SKU')}
           />
           {(productsQuery.data ?? []).map((product) => (
             <Pressable
@@ -582,8 +608,9 @@ export function NewPurchaseScreen() {
                       {product.name}
                     </AppText>
                     <AppText variant="caption" color="muted">
-                      স্টক: {formatQuantity(product.currentStock, product.baseUnit)}{' '}
-                      · ক্রয় দর:{' '}
+                      {bi('স্টক:', 'Stock:')}{' '}
+                      {formatQuantity(product.currentStock, product.baseUnit)} ·{' '}
+                      {bi('ক্রয় দর:', 'Cost:')}{' '}
                       <CurrencyText
                         paisa={product.purchasePricePaisa}
                         variant="caption"

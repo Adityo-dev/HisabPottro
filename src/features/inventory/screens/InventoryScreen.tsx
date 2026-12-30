@@ -28,10 +28,10 @@ import {
 } from '@/components';
 import { ROUTES } from '@/lib/constants/routes';
 import { useDebounce } from '@/lib/hooks/useDebounce';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
 import type { StockMovementType } from '@/lib/types/common.types';
 import { formatDateBn, formatDateTimeBn } from '@/lib/utils/date';
-import { toBengaliDigits } from '@/lib/utils/digits';
 import { formatQuantity } from '@/lib/utils/number';
 
 import { StockAdjustmentSheet } from '../components/StockAdjustmentSheet';
@@ -45,43 +45,44 @@ import type {
   InventoryItemSummary,
 } from '../types/inventory.types';
 
-const VIEW_TABS = [
-  { id: 'stock', label: 'বর্তমান স্টক' },
-  { id: 'movements', label: 'মুভমেন্ট ইতিহাস' },
-] as const;
-
-const STOCK_FILTER_CHIPS = [
-  { id: 'all', label: 'সব পণ্য' },
-  { id: 'low', label: 'কম স্টক' },
-  { id: 'out', label: 'স্টক শেষ' },
-  { id: 'expiring', label: 'মেয়াদ সতর্কতা' },
-  { id: 'in_stock', label: 'পর্যাপ্ত' },
-] as const;
-
-const MOVEMENT_FILTER_CHIPS = [
-  { id: 'all', label: 'সব ধরন' },
-  { id: 'SALE', label: 'বিক্রি' },
-  { id: 'PURCHASE', label: 'ক্রয়' },
-  { id: 'ADJUSTMENT', label: 'সমন্বয়' },
-  { id: 'TRANSFER', label: 'ট্রান্সফার' },
-  { id: 'RETURN', label: 'রিটার্ন' },
-] as const;
-
-const MOVEMENT_LABELS: Record<StockMovementType, string> = {
-  OPENING: 'প্রারম্ভিক স্টক',
-  PURCHASE: 'পণ্য ক্রয়',
-  SALE: 'পণ্য বিক্রি',
-  RETURN_IN: 'বিক্রি রিটার্ন',
-  RETURN_OUT: 'ক্রয় রিটার্ন',
-  ADJUSTMENT_IN: 'স্টক বৃদ্ধি',
-  ADJUSTMENT_OUT: 'স্টক সমন্বয় (-)',
-  TRANSFER_IN: 'ট্রান্সফার জমা',
-  TRANSFER_OUT: 'ট্রান্সফার প্রেরণ',
-};
-
 export function InventoryScreen() {
   const router = useRouter();
   const { colors, radius, spacing } = useAppTheme();
+  const { bi, locale, digits } = useTranslation();
+
+  const viewTabs = [
+    { id: 'stock' as const, label: bi('বর্তমান স্টক', 'Current Stock') },
+    { id: 'movements' as const, label: bi('মুভমেন্ট ইতিহাস', 'Movement History') },
+  ] as const;
+
+  const stockFilterChips: readonly { id: InventoryFilterStatus; label: string }[] = [
+    { id: 'all', label: bi('সব পণ্য', 'All') },
+    { id: 'low', label: bi('কম স্টক', 'Low Stock') },
+    { id: 'out', label: bi('স্টক শেষ', 'Out of Stock') },
+    { id: 'expiring', label: bi('মেয়াদ সতর্কতা', 'Expiring') },
+    { id: 'in_stock', label: bi('পর্যাপ্ত', 'In Stock') },
+  ];
+
+  const movementFilterChips = [
+    { id: 'all', label: bi('সব ধরন', 'All Types') },
+    { id: 'SALE', label: bi('বিক্রি', 'Sales') },
+    { id: 'PURCHASE', label: bi('ক্রয়', 'Purchases') },
+    { id: 'ADJUSTMENT', label: bi('সমন্বয়', 'Adjustment') },
+    { id: 'TRANSFER', label: bi('ট্রান্সফার', 'Transfer') },
+    { id: 'RETURN', label: bi('রিটার্ন', 'Return') },
+  ] as const;
+
+  const movementLabels: Record<StockMovementType, string> = {
+    OPENING: bi('প্রারম্ভিক স্টক', 'Opening Stock'),
+    PURCHASE: bi('পণ্য ক্রয়', 'Purchase'),
+    SALE: bi('পণ্য বিক্রি', 'Sale'),
+    RETURN_IN: bi('বিক্রি রিটার্ন', 'Sale Return'),
+    RETURN_OUT: bi('ক্রয় রিটার্ন', 'Purchase Return'),
+    ADJUSTMENT_IN: bi('স্টক বৃদ্ধি', 'Stock Increase'),
+    ADJUSTMENT_OUT: bi('স্টক সমন্বয় (-)', 'Stock Decrease (-)'),
+    TRANSFER_IN: bi('ট্রান্সফার জমা', 'Transfer In'),
+    TRANSFER_OUT: bi('ট্রান্সফার প্রেরণ', 'Transfer Out'),
+  };
 
   const [viewMode, setViewMode] = useState<'stock' | 'movements'>('stock');
   const [searchInput, setSearchInput] = useState('');
@@ -112,20 +113,20 @@ export function InventoryScreen() {
     <AppScreen
       header={
         <AppHeader
-          title="ইনভেন্টরি ও স্টক"
-          subtitle="স্টক ভ্যালুয়েশন, সমন্বয় ও ট্রান্সফার"
+          title={bi('ইনভেন্টরি ও স্টক', 'Inventory & Stock')}
+          subtitle={bi('স্টক ভ্যালুয়েশন, সমন্বয় ও ট্রান্সফার', 'Stock valuation, adjustments & transfers')}
           showBack
         />
       }
     >
       <View style={[styles.kpiGrid, { gap: spacing.sm }]}>
         <AppStatCard
-          label="ক্রয়মূল্যে স্টক ভ্যালু"
+          label={bi('ক্রয়মূল্যে স্টক ভ্যালু', 'Stock Value (Cost)')}
           amountPaisa={valuation?.totalCostValuePaisa ?? 0}
           style={styles.kpiHalf}
         />
         <AppStatCard
-          label="বিক্রয়মূল্যে স্টক ভ্যালু"
+          label={bi('বিক্রয়মূল্যে স্টক ভ্যালু', 'Stock Value (Sale)')}
           amountPaisa={valuation?.totalSellingValuePaisa ?? 0}
           valueColor="positive"
           style={styles.kpiHalf}
@@ -145,10 +146,10 @@ export function InventoryScreen() {
           ]}
         >
           <AppText variant="caption" color="muted">
-            কম স্টক
+            {bi('কম স্টক', 'Low Stock')}
           </AppText>
           <AppText variant="title" weight="semibold" color="warning">
-            {toBengaliDigits(valuation?.lowStockCount ?? 0)}
+            {digits(valuation?.lowStockCount ?? 0)}
           </AppText>
         </View>
         <View
@@ -163,10 +164,10 @@ export function InventoryScreen() {
           ]}
         >
           <AppText variant="caption" color="muted">
-            স্টক শেষ
+            {bi('স্টক শেষ', 'Out of Stock')}
           </AppText>
           <AppText variant="title" weight="semibold" color="negative">
-            {toBengaliDigits(valuation?.outOfStockCount ?? 0)}
+            {digits(valuation?.outOfStockCount ?? 0)}
           </AppText>
         </View>
         <View
@@ -181,7 +182,7 @@ export function InventoryScreen() {
           ]}
         >
           <AppText variant="caption" color="muted">
-            সম্ভাব্য লাভ
+            {bi('সম্ভাব্য লাভ', 'Est. Margin')}
           </AppText>
           <CurrencyText
             paisa={valuation?.potentialProfitPaisa ?? 0}
@@ -193,7 +194,7 @@ export function InventoryScreen() {
       </View>
 
       <AppSegmentedTabs
-        options={VIEW_TABS}
+        options={viewTabs}
         selectedId={viewMode}
         onSelect={setViewMode}
       />
@@ -203,36 +204,39 @@ export function InventoryScreen() {
         onChangeText={setSearchInput}
         placeholder={
           viewMode === 'stock'
-            ? 'পণ্য, SKU বা বারকোড খুঁজুন'
-            : 'পণ্য, ব্যাচ বা নোট খুঁজুন'
+            ? bi('পণ্য, SKU বা বারকোড খুঁজুন', 'Search item, SKU, or barcode')
+            : bi('পণ্য, ব্যাচ বা নোট খুঁজুন', 'Search item, batch, or note')
         }
       />
 
       {viewMode === 'stock' ? (
         <View style={{ gap: spacing.md }}>
           <FilterBar<InventoryFilterStatus>
-            options={STOCK_FILTER_CHIPS}
+            options={stockFilterChips}
             selectedId={stockFilter}
             onSelect={setStockFilter}
           />
 
           {overviewQuery.isLoading ? (
-            <LoadingState label="স্টক তালিকা লোড হচ্ছে" />
+            <LoadingState label={bi('স্টক তালিকা লোড হচ্ছে', 'Loading inventory...')} />
           ) : overviewQuery.isError ? (
             <ErrorState
-              title="ইনভেন্টরি লোড করা যায়নি"
+              title={bi('ইনভেন্টরি লোড করা যায়নি', 'Failed to load inventory')}
               onRetry={() => void overviewQuery.refetch()}
             />
           ) : items.length === 0 ? (
             <EmptyState
               icon={<Layers size={20} strokeWidth={1.5} color={colors.textMuted} />}
-              title="কোনো স্টক পণ্য পাওয়া যায়নি"
-              description="ফিল্টার বা সার্চ পরিবর্তন করে দেখুন।"
+              title={bi('কোনো স্টক পণ্য পাওয়া যায়নি', 'No stock items found')}
+              description={bi('ফিল্টার বা সার্চ পরিবর্তন করে দেখুন।', 'Try another filter or search query.')}
             />
           ) : (
             <View style={{ gap: spacing.sm }}>
               <AppSectionHeader
-                title={`স্টক তালিকা (${toBengaliDigits(items.length)})`}
+                title={bi(
+                  `স্টক তালিকা (${digits(items.length)})`,
+                  `Stock List (${digits(items.length)})`
+                )}
               />
               {items.map((item) => {
                 const isOut = item.currentStock <= 0;
@@ -272,7 +276,7 @@ export function InventoryScreen() {
                         <AppBadge
                           label={
                             isOut
-                              ? 'স্টক শেষ'
+                              ? bi('স্টক শেষ', 'Out of stock')
                               : formatQuantity(item.currentStock, item.baseUnit)
                           }
                           tone={badgeTone}
@@ -281,7 +285,7 @@ export function InventoryScreen() {
 
                       <View style={styles.metaRow}>
                         <AppText variant="caption" color="secondary">
-                          স্টক ভ্যালু:{' '}
+                          {bi('স্টক ভ্যালু: ', 'Stock Value: ')}
                           <CurrencyText
                             paisa={item.stockValueCostPaisa}
                             variant="caption"
@@ -290,15 +294,17 @@ export function InventoryScreen() {
                           />
                         </AppText>
                         <AppText variant="caption" color="muted">
-                          ন্যূনতম: {formatQuantity(item.minStock, item.baseUnit)}
+                          {bi('ন্যূনতম: ', 'Min: ')}
+                          {formatQuantity(item.minStock, item.baseUnit)}
                         </AppText>
                       </View>
 
                       {item.trackExpiry && item.nearestExpiryDate ? (
                         <AppText variant="caption" color="warning">
-                          মেয়াদ: {formatDateBn(item.nearestExpiryDate)}
+                          {bi('মেয়াদ: ', 'Expiry: ')}
+                          {formatDateBn(item.nearestExpiryDate, false, locale)}
                           {item.nearestBatchNumber
-                            ? ` · ব্যাচ ${item.nearestBatchNumber}`
+                            ? bi(` · ব্যাচ ${item.nearestBatchNumber}`, ` · Batch ${item.nearestBatchNumber}`)
                             : ''}
                         </AppText>
                       ) : null}
@@ -307,7 +313,7 @@ export function InventoryScreen() {
 
                       <View style={[styles.actionRow, { gap: spacing.sm }]}>
                         <AppButton
-                          label="সমন্বয়"
+                          label={bi('সমন্বয়', 'Adjust')}
                           variant="secondary"
                           size="sm"
                           leftIcon={
@@ -321,7 +327,7 @@ export function InventoryScreen() {
                           style={styles.actionBtn}
                         />
                         <AppButton
-                          label="ট্রান্সফার"
+                          label={bi('ট্রান্সফার', 'Transfer')}
                           variant="secondary"
                           size="sm"
                           leftIcon={
@@ -335,7 +341,7 @@ export function InventoryScreen() {
                           style={styles.actionBtn}
                         />
                         <AppButton
-                          label="বিস্তারিত"
+                          label={bi('বিস্তারিত', 'Details')}
                           variant="ghost"
                           size="sm"
                           rightIcon={
@@ -360,22 +366,25 @@ export function InventoryScreen() {
       ) : (
         <View style={{ gap: spacing.md }}>
           <FilterBar<string>
-            options={MOVEMENT_FILTER_CHIPS}
+            options={movementFilterChips}
             selectedId={movementFilter}
             onSelect={setMovementFilter}
           />
 
           {movementsQuery.isLoading ? (
-            <LoadingState label="মুভমেন্ট ইতিহাস লোড হচ্ছে" />
+            <LoadingState label={bi('মুভমেন্ট ইতিহাস লোড হচ্ছে', 'Loading movement history...')} />
           ) : movementsQuery.isError ? (
             <ErrorState
-              title="ইতিহাস লোড করা যায়নি"
+              title={bi('ইতিহাস লোড করা যায়নি', 'Failed to load history')}
               onRetry={() => void movementsQuery.refetch()}
             />
           ) : movements.length === 0 ? (
             <EmptyState
-              title="কোনো স্টক মুভমেন্ট নেই"
-              description="পণ্য ক্রয়, বিক্রি বা সমন্বয়ের তথ্য এখানে দেখা যাবে।"
+              title={bi('কোনো স্টক মুভমেন্ট নেই', 'No stock movements')}
+              description={bi(
+                'পণ্য ক্রয়, বিক্রি বা সমন্বয়ের তথ্য এখানে দেখা যাবে।',
+                'Purchases, sales, and adjustments will appear here.'
+              )}
             />
           ) : (
             <AppCard padding="none">
@@ -411,8 +420,8 @@ export function InventoryScreen() {
                             {mov.productName}
                           </AppText>
                           <AppText variant="caption" color="muted">
-                            {MOVEMENT_LABELS[mov.movementType]} ·{' '}
-                            {formatDateTimeBn(mov.createdAt)}
+                            {movementLabels[mov.movementType]} ·{' '}
+                            {formatDateTimeBn(mov.createdAt, locale)}
                           </AppText>
                         </View>
                         <AppBadge
@@ -427,7 +436,9 @@ export function InventoryScreen() {
                           numberOfLines={1}
                         >
                           {mov.note ?? ''}
-                          {mov.batchNumber ? ` · ব্যাচ ${mov.batchNumber}` : ''}
+                          {mov.batchNumber
+                            ? bi(` · ব্যাচ ${mov.batchNumber}`, ` · Batch ${mov.batchNumber}`)
+                            : ''}
                         </AppText>
                       ) : null}
                     </Pressable>

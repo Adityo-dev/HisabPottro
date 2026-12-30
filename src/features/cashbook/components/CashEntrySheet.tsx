@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { View } from 'react-native';
 
@@ -10,6 +10,7 @@ import {
   AppSegmentedTabs,
   PaymentMethodSelector,
 } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { parseInputToPaisa } from '@/lib/utils/currency';
@@ -26,12 +27,6 @@ export interface CashEntrySheetProps {
   readonly onClose: () => void;
 }
 
-const ENTRY_TYPE_TABS = [
-  { id: 'CASH_IN', label: 'ক্যাশ ইন (+)' },
-  { id: 'CASH_OUT', label: 'ক্যাশ আউট (-)' },
-  { id: 'OPENING', label: 'প্রারম্ভিক জের' },
-] as const;
-
 function CashEntryBody({
   initialType,
   onClose,
@@ -40,8 +35,18 @@ function CashEntryBody({
   readonly onClose: () => void;
 }) {
   const { spacing } = useAppTheme();
+  const { bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
   const createMutation = useCreateCashEntryMutation();
+
+  const entryTypeTabs = useMemo(
+    () => [
+      { id: 'CASH_IN' as const, label: bi('ক্যাশ ইন (+)', 'Cash In (+)') },
+      { id: 'CASH_OUT' as const, label: bi('ক্যাশ আউট (-)', 'Cash Out (-)') },
+      { id: 'OPENING' as const, label: bi('প্রারম্ভিক জের', 'Opening') },
+    ],
+    [bi]
+  );
 
   const [entryType, setEntryType] = useState<'CASH_IN' | 'CASH_OUT' | 'OPENING'>(
     initialType
@@ -59,7 +64,9 @@ function CashEntryBody({
       paymentMethod: 'cash',
       amountText: '',
       categoryLabel:
-        initialType === 'CASH_IN' ? 'পুঁজি / অন্যান্য জমা' : 'উত্তোলন / অন্যান্য',
+        initialType === 'CASH_IN'
+          ? bi('পুঁজি / অন্যান্য জমা', 'Capital / Other Cash In')
+          : bi('উত্তোলন / অন্যান্য', 'Drawings / Other Out'),
       note: '',
     },
   });
@@ -73,11 +80,16 @@ function CashEntryBody({
         categoryLabel: values.categoryLabel,
         note: values.note?.trim() || null,
       });
-      showToast('ক্যাশবুক এন্ট্রি সম্পন্ন হয়েছে', 'success');
+      showToast(
+        bi('ক্যাশবুক এন্ট্রি সম্পন্ন হয়েছে', 'Cashbook entry saved'),
+        'success'
+      );
       onClose();
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : 'এন্ট্রি সংরক্ষণ করা যায়নি',
+        error instanceof Error
+          ? error.message
+          : bi('এন্ট্রি সংরক্ষণ করা যায়নি', 'Could not save entry'),
         'error'
       );
     }
@@ -86,17 +98,26 @@ function CashEntryBody({
   return (
     <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
       <AppSegmentedTabs
-        options={ENTRY_TYPE_TABS}
+        options={entryTypeTabs}
         selectedId={entryType}
         onSelect={(nextType) => {
           setEntryType(nextType);
           setValue('entryType', nextType);
           if (nextType === 'CASH_IN') {
-            setValue('categoryLabel', 'পুঁজি / অন্যান্য জমা');
+            setValue(
+              'categoryLabel',
+              bi('পুঁজি / অন্যান্য জমা', 'Capital / Other Cash In')
+            );
           } else if (nextType === 'CASH_OUT') {
-            setValue('categoryLabel', 'উত্তোলন / অন্যান্য');
+            setValue(
+              'categoryLabel',
+              bi('উত্তোলন / অন্যান্য', 'Drawings / Other Out')
+            );
           } else {
-            setValue('categoryLabel', 'প্রারম্ভিক ক্যাশ জের');
+            setValue(
+              'categoryLabel',
+              bi('প্রারম্ভিক ক্যাশ জের', 'Opening Cash Balance')
+            );
           }
         }}
       />
@@ -106,12 +127,12 @@ function CashEntryBody({
         name="amountText"
         render={({ field }) => (
           <AppInput
-            label="টাকার পরিমাণ"
+            label={bi('টাকার পরিমাণ', 'Amount')}
             value={field.value}
             onChangeText={field.onChange}
             numericMode={{ allowDecimal: true }}
             keyboardType="decimal-pad"
-            placeholder="০.০০"
+            placeholder={digits('0.00')}
             errorText={errors.amountText?.message}
           />
         )}
@@ -122,10 +143,13 @@ function CashEntryBody({
         name="categoryLabel"
         render={({ field }) => (
           <AppInput
-            label="হিসাবের খাত / কারণ"
+            label={bi('হিসাবের খাত / কারণ', 'Category / Reason')}
             value={field.value}
             onChangeText={field.onChange}
-            placeholder="যেমন: মালিকের পুঁজি জমা বা উত্তোলন"
+            placeholder={bi(
+              'যেমন: মালিকের পুঁজি জমা বা উত্তোলন',
+              'e.g. Owner capital or withdrawal'
+            )}
             errorText={errors.categoryLabel?.message}
           />
         )}
@@ -147,16 +171,16 @@ function CashEntryBody({
         name="note"
         render={({ field }) => (
           <AppInput
-            label="নোট (ঐচ্ছিক)"
+            label={bi('নোট (ঐচ্ছিক)', 'Note (Optional)')}
             value={field.value ?? ''}
             onChangeText={field.onChange}
-            placeholder="বিস্তারিত মন্তব্য"
+            placeholder={bi('বিস্তারিত মন্তব্য', 'Details')}
           />
         )}
       />
 
       <AppButton
-        label="ক্যাশবুকে সংরক্ষণ করুন"
+        label={bi('ক্যাশবুকে সংরক্ষণ করুন', 'Save to Cashbook')}
         variant={entryType === 'CASH_OUT' ? 'danger' : 'primary'}
         loading={createMutation.isPending}
         onPress={handleSubmit(onSubmit)}
@@ -171,8 +195,13 @@ export function CashEntrySheet({
   initialType = 'CASH_IN',
   onClose,
 }: CashEntrySheetProps) {
+  const { bi } = useTranslation();
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title="নতুন ক্যাশ এন্ট্রি">
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={bi('নতুন ক্যাশ এন্ট্রি', 'New Cash Entry')}
+    >
       {visible ? (
         <CashEntryBody
           key={initialType}

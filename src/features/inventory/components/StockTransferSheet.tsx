@@ -11,10 +11,11 @@ import {
   AppSelect,
   AppText,
 } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { parseBilingualNumber } from '@/lib/utils/digits';
-import { formatQuantity } from '@/lib/utils/number';
+import { formatQuantity, localizeUnitName } from '@/lib/utils/number';
 
 import {
   useOtherShopsQuery,
@@ -32,11 +33,6 @@ export interface StockTransferSheetProps {
   readonly onClose: () => void;
 }
 
-const TARGET_TYPE_TABS = [
-  { id: 'branch_shop', label: 'অন্য শাখা' },
-  { id: 'internal_location', label: 'গুদাম / কাউন্টার' },
-] as const;
-
 function StockTransferFormBody({
   product,
   otherShops,
@@ -47,10 +43,22 @@ function StockTransferFormBody({
   readonly onClose: () => void;
 }) {
   const { spacing } = useAppTheme();
+  const { locale, bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
   const transferMutation = useStockTransferMutation();
   const [targetType, setTargetType] = useState<'branch_shop' | 'internal_location'>(
     otherShops.length > 0 ? 'branch_shop' : 'internal_location'
+  );
+
+  const targetTypeTabs = useMemo(
+    () => [
+      { id: 'branch_shop' as const, label: bi('অন্য শাখা', 'Other Branch') },
+      {
+        id: 'internal_location' as const,
+        label: bi('গুদাম / কাউন্টার', 'Warehouse / Counter'),
+      },
+    ],
+    [bi]
   );
 
   const {
@@ -63,7 +71,8 @@ function StockTransferFormBody({
     defaultValues: {
       targetType: otherShops.length > 0 ? 'branch_shop' : 'internal_location',
       targetShopId: otherShops[0]?.id ?? '',
-      targetLocationLabel: otherShops[0]?.name ?? 'প্রধান গুদাম',
+      targetLocationLabel:
+        otherShops[0]?.name ?? bi('প্রধান গুদাম', 'Main Warehouse'),
       unitMode: 'base',
       quantityText: '',
       note: '',
@@ -83,10 +92,15 @@ function StockTransferFormBody({
   const unitTabs =
     product.packUnit && product.packConversionFactor > 1
       ? [
-          { id: 'base' as const, label: product.baseUnit },
+          {
+            id: 'base' as const,
+            label: localizeUnitName(product.baseUnit, locale),
+          },
           {
             id: 'pack' as const,
-            label: `${product.packUnit} (${product.packConversionFactor} ${product.baseUnit})`,
+            label: `${localizeUnitName(product.packUnit, locale)} (${digits(
+              product.packConversionFactor
+            )} ${localizeUnitName(product.baseUnit, locale)})`,
           },
         ]
       : null;
@@ -104,11 +118,16 @@ function StockTransferFormBody({
         quantity: qty,
         note: values.note ?? '',
       });
-      showToast('স্টক ট্রান্সফার সম্পন্ন হয়েছে', 'success');
+      showToast(
+        bi('স্টক ট্রান্সফার সম্পন্ন হয়েছে', 'Stock transfer completed'),
+        'success'
+      );
       onClose();
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : 'ট্রান্সফার করা যায়নি',
+        error instanceof Error
+          ? error.message
+          : bi('ট্রান্সফার করা যায়নি', 'Could not transfer stock'),
         'error'
       );
     }
@@ -121,13 +140,14 @@ function StockTransferFormBody({
           {product.name}
         </AppText>
         <AppText variant="secondary" color="secondary">
-          উপলব্ধ স্টক: {formatQuantity(product.currentStock, product.baseUnit)}
+          {bi('উপলব্ধ স্টক:', 'Available Stock:')}{' '}
+          {formatQuantity(product.currentStock, product.baseUnit)}
         </AppText>
       </View>
 
       {otherShops.length > 0 ? (
         <AppSegmentedTabs
-          options={TARGET_TYPE_TABS}
+          options={targetTypeTabs}
           selectedId={targetType}
           onSelect={(nextType) => {
             setTargetType(nextType);
@@ -137,7 +157,10 @@ function StockTransferFormBody({
               setValue('targetLocationLabel', otherShops[0].name);
             } else {
               setValue('targetShopId', '');
-              setValue('targetLocationLabel', 'গুদাম / ডিসপ্লে র‍্যাক');
+              setValue(
+                'targetLocationLabel',
+                bi('গুদাম / ডিসপ্লে র‍্যাক', 'Warehouse / Display Rack')
+              );
             }
           }}
         />
@@ -149,7 +172,7 @@ function StockTransferFormBody({
           name="targetShopId"
           render={({ field }) => (
             <AppSelect
-              label="গন্তব্য শাখা"
+              label={bi('গন্তব্য শাখা', 'Destination Branch')}
               value={field.value}
               options={shopOptions}
               onChange={(shopId) => {
@@ -168,10 +191,13 @@ function StockTransferFormBody({
           name="targetLocationLabel"
           render={({ field }) => (
             <AppInput
-              label="গন্তব্য স্থানের নাম"
+              label={bi('গন্তব্য স্থানের নাম', 'Destination Location')}
               value={field.value}
               onChangeText={field.onChange}
-              placeholder="যেমন: ২য় তলা গুদাম বা শাখা কাউন্টার"
+              placeholder={bi(
+                'যেমন: ২য় তলা গুদাম বা শাখা কাউন্টার',
+                'e.g. 2nd Floor Store or Counter'
+              )}
               errorText={errors.targetLocationLabel?.message}
             />
           )}
@@ -197,12 +223,12 @@ function StockTransferFormBody({
         name="quantityText"
         render={({ field }) => (
           <AppInput
-            label="ট্রান্সফারের পরিমাণ"
+            label={bi('ট্রান্সফারের পরিমাণ', 'Transfer Quantity')}
             value={field.value}
             onChangeText={field.onChange}
             numericMode={{ allowDecimal: true }}
             keyboardType="decimal-pad"
-            placeholder="যেমন: ২"
+            placeholder={bi('যেমন: ২', 'e.g. 2')}
             errorText={errors.quantityText?.message}
           />
         )}
@@ -213,16 +239,16 @@ function StockTransferFormBody({
         name="note"
         render={({ field }) => (
           <AppInput
-            label="নোট (ঐচ্ছিক)"
+            label={bi('নোট (ঐচ্ছিক)', 'Note (Optional)')}
             value={field.value ?? ''}
             onChangeText={field.onChange}
-            placeholder="ট্রান্সফার সংক্রান্ত মন্তব্য"
+            placeholder={bi('ট্রান্সফার সংক্রান্ত মন্তব্য', 'Transfer note')}
           />
         )}
       />
 
       <AppButton
-        label="স্টক ট্রান্সফার নিশ্চিত করুন"
+        label={bi('স্টক ট্রান্সফার নিশ্চিত করুন', 'Confirm Stock Transfer')}
         loading={transferMutation.isPending}
         onPress={handleSubmit(onSubmit)}
         fullWidth
@@ -236,6 +262,7 @@ export function StockTransferSheet({
   product,
   onClose,
 }: StockTransferSheetProps) {
+  const { bi } = useTranslation();
   const otherShopsQuery = useOtherShopsQuery();
   const otherShops = useMemo(
     () => otherShopsQuery.data ?? [],
@@ -243,7 +270,11 @@ export function StockTransferSheet({
   );
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title="স্টক ট্রান্সফার">
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={bi('স্টক ট্রান্সফার', 'Stock Transfer')}
+    >
       {visible && product ? (
         <StockTransferFormBody
           key={product.id}

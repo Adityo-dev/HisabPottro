@@ -1,6 +1,7 @@
 import { SEED_SHOPS, SEED_USERS } from '@/data/authSeed';
 import type { UserRole } from '@/lib/constants/app';
 import { getDatabase } from '@/lib/db/sqlite';
+import { biText } from '@/lib/i18n';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
 import { nowIso } from '@/lib/utils/ids';
 
@@ -194,13 +195,23 @@ export const authRepository: AuthRepository = {
     );
 
     if (!userRow) {
-      throw new Error('এই মোবাইল নম্বরে কোনো অ্যাকাউন্ট পাওয়া যায়নি');
+      throw new Error(
+        biText(
+          'এই মোবাইল নম্বরে কোনো অ্যাকাউন্ট পাওয়া যায়নি',
+          'No account found with this mobile number'
+        )
+      );
     }
     if (userRow.is_active !== 1) {
-      throw new Error('এই অ্যাকাউন্টটি বর্তমানে নিষ্ক্রিয় আছে');
+      throw new Error(
+        biText(
+          'এই অ্যাকাউন্টটি বর্তমানে নিষ্ক্রিয় আছে',
+          'This account is currently inactive'
+        )
+      );
     }
     if (userRow.password_hash !== input.password.trim()) {
-      throw new Error('পাসওয়ার্ড সঠিক নয়');
+      throw new Error(biText('পাসওয়ার্ড সঠিক নয়', 'Incorrect password'));
     }
 
     const shopRow = await db.getFirstAsync<ShopRow>(
@@ -208,7 +219,7 @@ export const authRepository: AuthRepository = {
       [userRow.shop_id]
     );
     if (!shopRow) {
-      throw new Error('দোকানের তথ্য পাওয়া যায়নি');
+      throw new Error(biText('দোকানের তথ্য পাওয়া যায়নি', 'Shop record not found'));
     }
 
     return {
@@ -228,13 +239,23 @@ export const authRepository: AuthRepository = {
     );
 
     if (!userRow) {
-      throw new Error('এই মোবাইল নম্বরে কোনো অ্যাকাউন্ট পাওয়া যায়নি');
+      throw new Error(
+        biText(
+          'এই মোবাইল নম্বরে কোনো অ্যাকাউন্ট পাওয়া যায়নি',
+          'No account found with this mobile number'
+        )
+      );
     }
     if (userRow.is_active !== 1) {
-      throw new Error('এই অ্যাকাউন্টটি বর্তমানে নিষ্ক্রিয় আছে');
+      throw new Error(
+        biText(
+          'এই অ্যাকাউন্টটি বর্তমানে নিষ্ক্রিয় আছে',
+          'This account is currently inactive'
+        )
+      );
     }
     if (userRow.pin_hash !== pin) {
-      throw new Error('৪ সংখ্যার পিন সঠিক নয়');
+      throw new Error(biText('৪ সংখ্যার পিন সঠিক নয়', 'Incorrect 4-digit PIN'));
     }
 
     const shopRow = await db.getFirstAsync<ShopRow>(
@@ -242,7 +263,7 @@ export const authRepository: AuthRepository = {
       [userRow.shop_id]
     );
     if (!shopRow) {
-      throw new Error('দোকানের তথ্য পাওয়া যায়নি');
+      throw new Error(biText('দোকানের তথ্য পাওয়া যায়নি', 'Shop record not found'));
     }
 
     return {
@@ -258,7 +279,12 @@ export const authRepository: AuthRepository = {
     const otp = normalizeDigitsToEnglish(input.otp).trim();
 
     if (otp !== '1234') {
-      throw new Error('ডেমো যাচাই কোড সঠিক নয় (সঠিক কোড: ১২৩৪)');
+      throw new Error(
+        biText(
+          'ডেমো যাচাই কোড সঠিক নয় (সঠিক কোড: ১২৩৪)',
+          'Invalid demo verification code (valid code: 1234)'
+        )
+      );
     }
 
     const userRow = await db.getFirstAsync<UserRow>(
@@ -266,7 +292,12 @@ export const authRepository: AuthRepository = {
       [phone]
     );
     if (!userRow) {
-      throw new Error('এই মোবাইল নম্বরে কোনো অ্যাকাউন্ট পাওয়া যায়নি');
+      throw new Error(
+        biText(
+          'এই মোবাইল নম্বরে কোনো অ্যাকাউন্ট পাওয়া যায়নি',
+          'No account found with this mobile number'
+        )
+      );
     }
 
     await db.runAsync(

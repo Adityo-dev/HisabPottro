@@ -33,9 +33,9 @@ import { useBrandsQuery } from '@/features/brands/hooks/useBrands';
 import { useCategoriesQuery } from '@/features/categories/hooks/useCategories';
 import { ROUTES } from '@/lib/constants/routes';
 import { useDebounce } from '@/lib/hooks/useDebounce';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
-import { toBengaliDigits } from '@/lib/utils/digits';
 
 import { BulkPriceSheet } from '../components/BulkPriceSheet';
 import { ProductListCard } from '../components/ProductListCard';
@@ -49,26 +49,27 @@ import type {
   ProductStockFilter,
 } from '../types/product.types';
 
-const STOCK_FILTER_OPTIONS = [
-  { id: 'all', label: 'সব পণ্য' },
-  { id: 'in_stock', label: 'পর্যাপ্ত' },
-  { id: 'low', label: 'কম স্টক' },
-  { id: 'out', label: 'স্টক শেষ' },
-  { id: 'archived', label: 'আর্কাইভ' },
-] as const;
-
-const SORT_OPTIONS: { value: ProductSortOption; label: string }[] = [
-  { value: 'name_asc', label: 'নাম (ক-হ)' },
-  { value: 'price_asc', label: 'দাম: কম থেকে বেশি' },
-  { value: 'price_desc', label: 'দাম: বেশি থেকে কম' },
-  { value: 'stock_asc', label: 'স্টক: কম থেকে বেশি' },
-  { value: 'newest', label: 'নতুন যোগ করা' },
-];
-
 export function ProductListScreen() {
   const router = useRouter();
   const { colors, layout, radius, spacing } = useAppTheme();
+  const { bi, t, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
+
+  const stockFilterOptions = [
+    { id: 'all' as const, label: bi('সব পণ্য', 'All Products') },
+    { id: 'in_stock' as const, label: bi('পর্যাপ্ত', 'In Stock') },
+    { id: 'low' as const, label: bi('কম স্টক', 'Low Stock') },
+    { id: 'out' as const, label: bi('স্টক শেষ', 'Out of Stock') },
+    { id: 'archived' as const, label: bi('আর্কাইভ', 'Archived') },
+  ] as const;
+
+  const sortOptions: { value: ProductSortOption; label: string }[] = [
+    { value: 'name_asc', label: bi('নাম (ক-হ)', 'Name (A-Z)') },
+    { value: 'price_asc', label: bi('দাম: কম থেকে বেশি', 'Price: Low to High') },
+    { value: 'price_desc', label: bi('দাম: বেশি থেকে কম', 'Price: High to Low') },
+    { value: 'stock_asc', label: bi('স্টক: কম থেকে বেশি', 'Stock: Low to High') },
+    { value: 'newest', label: bi('নতুন যোগ করা', 'Newest') },
+  ];
 
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebounce(searchInput, 250);
@@ -103,24 +104,24 @@ export function ProductListScreen() {
 
   const categoryOptions = useMemo(
     () => [
-      { value: 'all', label: 'সব ক্যাটাগরি' },
+      { value: 'all', label: bi('সব ক্যাটাগরি', 'All Categories') },
       ...(categoriesQuery.data ?? []).map((c) => ({
         value: c.id,
         label: c.name,
       })),
     ],
-    [categoriesQuery.data]
+    [categoriesQuery.data, bi]
   );
 
   const brandOptions = useMemo(
     () => [
-      { value: 'all', label: 'সব ব্র্যান্ড' },
+      { value: 'all', label: bi('সব ব্র্যান্ড', 'All Brands') },
       ...(brandsQuery.data ?? []).map((b) => ({
         value: b.id,
         label: b.name,
       })),
     ],
-    [brandsQuery.data]
+    [brandsQuery.data, bi]
   );
 
   const toggleSelectId = (id: string) => {
@@ -136,18 +137,27 @@ export function ProductListScreen() {
 
   const handleSimulatedBarcodeScan = () => {
     setSearchInput('890100100001');
-    showToast('বারকোড স্ক্যান (ডেমো): মিনিকেট চাল পাওয়া গেছে', 'info');
+    showToast(
+      bi(
+        'বারকোড স্ক্যান (ডেমো): মিনিকেট চাল পাওয়া গেছে',
+        'Barcode scan (demo): Miniket Rice matched'
+      ),
+      'info'
+    );
   };
 
   const handleBulkArchive = async () => {
     if (selectedIds.length === 0) return;
     try {
       const count = await bulkArchiveMutation.mutateAsync(selectedIds);
-      showToast(`${toBengaliDigits(count)}টি পণ্য আর্কাইভ হয়েছে`, 'info');
+      showToast(
+        bi(`${digits(count)}টি পণ্য আর্কাইভ হয়েছে`, `${digits(count)} products archived`),
+        'info'
+      );
       setBulkArchiveConfirm(false);
       exitSelectionMode();
     } catch {
-      showToast('আর্কাইভ করা যায়নি', 'error');
+      showToast(bi('আর্কাইভ করা যায়নি', 'Failed to archive'), 'error');
     }
   };
 
@@ -157,12 +167,12 @@ export function ProductListScreen() {
       padded={false}
       header={
         <AppHeader
-          title="পণ্য তালিকা"
-          subtitle={`মোট ${toBengaliDigits(totalCount)}টি পণ্য`}
+          title={bi('পণ্য তালিকা', 'Products')}
+          subtitle={bi(`মোট ${digits(totalCount)}টি পণ্য`, `${digits(totalCount)} products total`)}
           rightAction={
             <View style={[styles.headerActions, { gap: spacing.xs }]}>
               <AppIconButton
-                accessibilityLabel="একাধিক নির্বাচন"
+                accessibilityLabel={bi('একাধিক নির্বাচন', 'Bulk Select')}
                 variant={selectionMode ? 'accent' : 'surface'}
                 onPress={() => {
                   if (selectionMode) {
@@ -182,7 +192,7 @@ export function ProductListScreen() {
                 }
               />
               <AppButton
-                label="নতুন পণ্য"
+                label={bi('নতুন পণ্য', 'New Product')}
                 size="sm"
                 leftIcon={
                   <Plus
@@ -211,10 +221,10 @@ export function ProductListScreen() {
         <AppSearchInput
           value={searchInput}
           onChangeText={setSearchInput}
-          placeholder="নাম, SKU বা বারকোড খুঁজুন"
+          placeholder={bi('নাম, SKU বা বারকোড খুঁজুন', 'Search name, SKU, or barcode')}
           rightAction={
             <AppIconButton
-              accessibilityLabel="বারকোড স্ক্যান (ডেমো)"
+              accessibilityLabel={bi('বারকোড স্ক্যান (ডেমো)', 'Barcode scan (demo)')}
               variant="ghost"
               size={32}
               onPress={handleSimulatedBarcodeScan}
@@ -230,7 +240,7 @@ export function ProductListScreen() {
         />
 
         <FilterBar<ProductStockFilter>
-          options={STOCK_FILTER_OPTIONS}
+          options={stockFilterOptions}
           selectedId={stockFilter}
           onSelect={setStockFilter}
         />
@@ -242,7 +252,7 @@ export function ProductListScreen() {
               options={categoryOptions}
               onChange={setCategoryId}
               searchable
-              sheetTitle="ক্যাটাগরি ফিল্টার"
+              sheetTitle={bi('ক্যাটাগরি ফিল্টার', 'Filter Category')}
             />
           </View>
           <View style={styles.dropdownItem}>
@@ -251,7 +261,7 @@ export function ProductListScreen() {
               options={brandOptions}
               onChange={setBrandId}
               searchable
-              sheetTitle="ব্র্যান্ড ফিল্টার"
+              sheetTitle={bi('ব্র্যান্ড ফিল্টার', 'Filter Brand')}
             />
           </View>
         </View>
@@ -262,7 +272,7 @@ export function ProductListScreen() {
           contentContainerStyle={[styles.utilityRow, { gap: spacing.sm }]}
         >
           <AppButton
-            label="স্টক ও ইনভেন্টরি"
+            label={bi('স্টক ও ইনভেন্টরি', 'Stock & Inventory')}
             variant="secondary"
             size="sm"
             leftIcon={
@@ -275,7 +285,7 @@ export function ProductListScreen() {
             onPress={() => router.push(ROUTES.inventory.index)}
           />
           <AppButton
-            label="ক্যাটাগরি"
+            label={bi('ক্যাটাগরি', 'Categories')}
             variant="secondary"
             size="sm"
             leftIcon={
@@ -288,7 +298,7 @@ export function ProductListScreen() {
             onPress={() => router.push(ROUTES.products.categories)}
           />
           <AppButton
-            label="ব্র্যান্ড"
+            label={bi('ব্র্যান্ড', 'Brands')}
             variant="secondary"
             size="sm"
             leftIcon={
@@ -297,7 +307,7 @@ export function ProductListScreen() {
             onPress={() => router.push(ROUTES.products.brands)}
           />
           <AppButton
-            label="CSV আমদানি/রপ্তানি"
+            label={bi('CSV আমদানি/রপ্তানি', 'CSV Import / Export')}
             variant="secondary"
             size="sm"
             leftIcon={
@@ -312,9 +322,9 @@ export function ProductListScreen() {
           <View style={styles.sortSelectWrap}>
             <AppSelect<ProductSortOption>
               value={sort}
-              options={SORT_OPTIONS}
+              options={sortOptions}
               onChange={setSort}
-              sheetTitle="সাজানোর ক্রম"
+              sheetTitle={bi('সাজানোর ক্রম', 'Sort Order')}
             />
           </View>
         </ScrollView>
@@ -333,11 +343,11 @@ export function ProductListScreen() {
             ]}
           >
             <AppText variant="secondary" weight="medium">
-              {toBengaliDigits(selectedIds.length)}টি নির্বাচিত
+              {bi(`${digits(selectedIds.length)}টি নির্বাচিত`, `${digits(selectedIds.length)} selected`)}
             </AppText>
             <View style={[styles.bulkActions, { gap: spacing.xs }]}>
               <AppButton
-                label="দাম আপডেট"
+                label={bi('দাম আপডেট', 'Update Price')}
                 size="sm"
                 disabled={selectedIds.length === 0}
                 leftIcon={
@@ -350,14 +360,14 @@ export function ProductListScreen() {
                 onPress={() => setBulkPriceOpen(true)}
               />
               <AppButton
-                label="আর্কাইভ"
+                label={bi('আর্কাইভ', 'Archive')}
                 variant="secondary"
                 size="sm"
                 disabled={selectedIds.length === 0}
                 onPress={() => setBulkArchiveConfirm(true)}
               />
               <AppButton
-                label="বাতিল"
+                label={t('common.cancel')}
                 variant="ghost"
                 size="sm"
                 onPress={exitSelectionMode}
@@ -369,18 +379,21 @@ export function ProductListScreen() {
 
       <View style={styles.listWrap}>
         {productsQuery.isLoading ? (
-          <LoadingState label="পণ্য তালিকা লোড হচ্ছে" />
+          <LoadingState label={bi('পণ্য তালিকা লোড হচ্ছে', 'Loading products...')} />
         ) : productsQuery.isError ? (
           <ErrorState
-            title="পণ্য তালিকা লোড করা যায়নি"
+            title={bi('পণ্য তালিকা লোড করা যায়নি', 'Failed to load products')}
             onRetry={() => void productsQuery.refetch()}
           />
         ) : items.length === 0 ? (
           <EmptyState
             icon={<Package size={20} strokeWidth={1.5} color={colors.textMuted} />}
-            title="কোনো পণ্য পাওয়া যায়নি"
-            description="ফিল্টার পরিবর্তন করুন অথবা নতুন পণ্য যোগ করুন।"
-            actionLabel="নতুন পণ্য যোগ করুন"
+            title={bi('কোনো পণ্য পাওয়া যায়নি', 'No products found')}
+            description={bi(
+              'ফিল্টার পরিবর্তন করুন অথবা নতুন পণ্য যোগ করুন।',
+              'Change your filters or add a new product.'
+            )}
+            actionLabel={bi('নতুন পণ্য যোগ করুন', 'Add Product')}
             onAction={() => router.push(ROUTES.products.new)}
           />
         ) : (
@@ -431,9 +444,12 @@ export function ProductListScreen() {
 
       <ConfirmDialog
         visible={bulkArchiveConfirm}
-        title="নির্বাচিত পণ্য আর্কাইভ করবেন?"
-        description={`${toBengaliDigits(selectedIds.length)}টি পণ্য আর্কাইভ তালিকায় সরানো হবে।`}
-        confirmLabel="আর্কাইভ"
+        title={bi('নির্বাচিত পণ্য আর্কাইভ করবেন?', 'Archive selected products?')}
+        description={bi(
+          `${digits(selectedIds.length)}টি পণ্য আর্কাইভ তালিকায় সরানো হবে।`,
+          `${digits(selectedIds.length)} products will be moved to archive.`
+        )}
+        confirmLabel={bi('আর্কাইভ', 'Archive')}
         destructive
         loading={bulkArchiveMutation.isPending}
         onConfirm={handleBulkArchive}

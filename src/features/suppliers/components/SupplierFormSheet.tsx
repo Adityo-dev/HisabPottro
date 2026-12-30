@@ -4,6 +4,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { View } from 'react-native';
 
 import { AppBottomSheet, AppButton, AppInput } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { parseInputToPaisa } from '@/lib/utils/currency';
@@ -32,6 +33,7 @@ export function SupplierFormSheet({
   onSaved,
 }: SupplierFormSheetProps) {
   const { spacing } = useAppTheme();
+  const { bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
   const createMutation = useCreateSupplierMutation();
   const updateMutation = useUpdateSupplierMutation();
@@ -86,16 +88,19 @@ export function SupplierFormSheet({
           id: existingSupplier.id,
           input: payload,
         });
-        showToast('সাপ্লায়ারের তথ্য হালনাগাদ হয়েছে', 'success');
+        showToast(bi('সাপ্লায়ারের তথ্য হালনাগাদ হয়েছে', 'Supplier updated'), 'success');
         onSaved?.(existingSupplier.id);
       } else {
         const createdId = await createMutation.mutateAsync(payload);
-        showToast('নতুন সাপ্লায়ার যোগ হয়েছে', 'success');
+        showToast(bi('নতুন সাপ্লায়ার যোগ হয়েছে', 'New supplier added'), 'success');
         onSaved?.(createdId);
       }
       onClose();
     } catch {
-      showToast('সাপ্লায়ারের তথ্য সংরক্ষণ করা যায়নি', 'error');
+      showToast(
+        bi('সাপ্লায়ারের তথ্য সংরক্ষণ করা যায়নি', 'Failed to save supplier'),
+        'error'
+      );
     }
   };
 
@@ -103,7 +108,11 @@ export function SupplierFormSheet({
     <AppBottomSheet
       visible={visible}
       onClose={onClose}
-      title={isEdit ? 'সাপ্লায়ার সম্পাদনা' : 'নতুন সাপ্লায়ার যোগ'}
+      title={
+        isEdit
+          ? bi('সাপ্লায়ার সম্পাদনা', 'Edit Supplier')
+          : bi('নতুন সাপ্লায়ার যোগ', 'Add Supplier')
+      }
     >
       <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
         <Controller
@@ -111,10 +120,10 @@ export function SupplierFormSheet({
           name="name"
           render={({ field }) => (
             <AppInput
-              label="প্রতিনিধি বা মালিকের নাম"
+              label={bi('প্রতিনিধি বা মালিকের নাম', 'Contact Name')}
               value={field.value}
               onChangeText={field.onChange}
-              placeholder="যেমন: হাজী মো. আনোয়ার হোসেন"
+              placeholder={bi('যেমন: হাজী মো. আনোয়ার হোসেন', 'e.g. Anwar Hossain')}
               errorText={errors.name?.message}
             />
           )}
@@ -124,10 +133,10 @@ export function SupplierFormSheet({
           name="companyName"
           render={({ field }) => (
             <AppInput
-              label="প্রতিষ্ঠানের নাম"
+              label={bi('প্রতিষ্ঠানের নাম', 'Company Name')}
               value={field.value}
               onChangeText={field.onChange}
-              placeholder="যেমন: মেসার্স আনোয়ার ট্রেডার্স"
+              placeholder={bi('যেমন: মেসার্স আনোয়ার ট্রেডার্স', 'e.g. Anwar Traders')}
               errorText={errors.companyName?.message}
             />
           )}
@@ -137,7 +146,7 @@ export function SupplierFormSheet({
           name="phone"
           render={({ field }) => (
             <AppInput
-              label="মোবাইল নম্বর"
+              label={bi('মোবাইল নম্বর', 'Mobile Number')}
               value={field.value}
               onChangeText={field.onChange}
               keyboardType="phone-pad"
@@ -151,10 +160,10 @@ export function SupplierFormSheet({
           name="address"
           render={({ field }) => (
             <AppInput
-              label="ঠিকানা"
+              label={bi('ঠিকানা', 'Address')}
               value={field.value}
               onChangeText={field.onChange}
-              placeholder="মার্কেট বা জেলার নাম"
+              placeholder={bi('মার্কেট বা জেলার নাম', 'Market or district')}
               errorText={errors.address?.message}
             />
           )}
@@ -165,12 +174,12 @@ export function SupplierFormSheet({
             name="openingPayableText"
             render={({ field }) => (
               <AppInput
-                label="পূর্বের দেনা (যদি থাকে, টাকা)"
+                label={bi('পূর্বের দেনা (যদি থাকে, টাকা)', 'Opening Payable (Optional, BDT)')}
                 value={field.value ?? ''}
                 onChangeText={field.onChange}
                 numericMode={{ allowDecimal: true }}
                 keyboardType="decimal-pad"
-                placeholder="০.০০"
+                placeholder={digits('0.00')}
                 errorText={errors.openingPayableText?.message}
               />
             )}
@@ -181,10 +190,10 @@ export function SupplierFormSheet({
           name="notes"
           render={({ field }) => (
             <AppInput
-              label="মন্তব্য (ঐচ্ছিক)"
+              label={bi('মন্তব্য (ঐচ্ছিক)', 'Notes (Optional)')}
               value={field.value ?? ''}
               onChangeText={field.onChange}
-              placeholder="সাপ্লায়ার সংক্রান্ত নোট"
+              placeholder={bi('সাপ্লায়ার সংক্রান্ত নোট', 'Supplier notes')}
               errorText={errors.notes?.message}
             />
           )}

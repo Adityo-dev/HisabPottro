@@ -2,6 +2,7 @@ import { normalizeBangladeshPhone } from '@/features/auth/schemas/auth.schema';
 import type { ShopSummary } from '@/features/auth/types/auth.types';
 import type { UserRole } from '@/lib/constants/app';
 import { getDatabase } from '@/lib/db/sqlite';
+import { biText } from '@/lib/i18n';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
 import { createUuid, nowIso } from '@/lib/utils/ids';
 
@@ -259,7 +260,12 @@ export const userRepository: UserRepository = {
       [phone]
     );
     if (existing) {
-      throw new Error('এই মোবাইল নম্বরে ইতিমধ্যে একজন সদস্য নিবন্ধিত আছেন');
+      throw new Error(
+        biText(
+          'এই মোবাইল নম্বরে ইতিমধ্যে একজন সদস্য নিবন্ধিত আছেন',
+          'A member is already registered with this mobile number'
+        )
+      );
     }
 
     const id = createUuid();
@@ -290,7 +296,9 @@ export const userRepository: UserRepository = {
       [id]
     );
     if (!created) {
-      throw new Error('নতুন সদস্য সংরক্ষণ করা যায়নি');
+      throw new Error(
+        biText('নতুন সদস্য সংরক্ষণ করা যায়নি', 'Could not save new member')
+      );
     }
     return mapMemberRow(created);
   },
@@ -301,7 +309,12 @@ export const userRepository: UserRepository = {
     const pin = normalizeDigitsToEnglish(input.pin).trim();
 
     if (actingUserId && input.id === actingUserId && !input.isActive) {
-      throw new Error('নিজের চলমান অ্যাকাউন্ট নিষ্ক্রিয় করা যাবে না');
+      throw new Error(
+        biText(
+          'নিজের চলমান অ্যাকাউন্ট নিষ্ক্রিয় করা যাবে না',
+          'Cannot deactivate your own active account'
+        )
+      );
     }
 
     const duplicate = await db.getFirstAsync<{ id: string }>(
@@ -309,7 +322,12 @@ export const userRepository: UserRepository = {
       [phone, input.id]
     );
     if (duplicate) {
-      throw new Error('এই মোবাইল নম্বরটি অন্য সদস্যের অ্যাকাউন্টে ব্যবহৃত হচ্ছে');
+      throw new Error(
+        biText(
+          'এই মোবাইল নম্বরটি অন্য সদস্যের অ্যাকাউন্টে ব্যবহৃত হচ্ছে',
+          'This mobile number is used by another member'
+        )
+      );
     }
 
     const now = nowIso();
@@ -338,14 +356,24 @@ export const userRepository: UserRepository = {
       [input.id]
     );
     if (!updated) {
-      throw new Error('সদস্যের তথ্য আপডেট করা যায়নি');
+      throw new Error(
+        biText(
+          'সদস্যের তথ্য আপডেট করা যায়নি',
+          'Could not update member record'
+        )
+      );
     }
     return mapMemberRow(updated);
   },
 
   async softDeleteMember(memberId, actingUserId) {
     if (actingUserId && memberId === actingUserId) {
-      throw new Error('নিজের অ্যাকাউন্ট মুছে ফেলা যাবে না');
+      throw new Error(
+        biText(
+          'নিজের অ্যাকাউন্ট মুছে ফেলা যাবে না',
+          'Cannot delete your own account'
+        )
+      );
     }
     const db = await getDatabase();
     const now = nowIso();

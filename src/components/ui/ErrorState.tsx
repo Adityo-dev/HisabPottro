@@ -2,6 +2,7 @@ import { AlertTriangle } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
 
 import { AppButton } from './AppButton';
@@ -15,12 +16,13 @@ export interface ErrorStateProps {
 }
 
 export function ErrorState({
-  title = 'তথ্য লোড করা যায়নি',
-  description = 'অনুগ্রহ করে আবার চেষ্টা করুন।',
-  retryLabel = 'আবার চেষ্টা করুন',
+  title,
+  description,
+  retryLabel,
   onRetry,
 }: ErrorStateProps) {
   const { colors, radius, spacing } = useAppTheme();
+  const { t, bi } = useTranslation();
 
   return (
     <View style={[styles.container, { padding: spacing.xxl, gap: spacing.md }]}>
@@ -37,15 +39,15 @@ export function ErrorState({
       </View>
       <View style={[styles.copy, { gap: spacing.xs }]}>
         <AppText variant="subhead" align="center">
-          {title}
+          {title ?? t('common.errorTitle')}
         </AppText>
         <AppText variant="secondary" color="muted" align="center">
-          {description}
+          {description ?? bi('অনুগ্রহ করে আবার চেষ্টা করুন।', 'Please try again.')}
         </AppText>
       </View>
       {onRetry ? (
         <AppButton
-          label={retryLabel}
+          label={retryLabel ?? t('common.retry')}
           variant="secondary"
           size="sm"
           onPress={onRetry}
@@ -68,6 +70,5 @@ const styles = StyleSheet.create({
   },
   copy: {
     maxWidth: 280,
-    alignItems: 'center',
   },
 });

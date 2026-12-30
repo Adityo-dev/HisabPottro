@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { View } from 'react-native';
 
@@ -10,11 +10,12 @@ import {
   AppSegmentedTabs,
   AppText,
 } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { parseInputToPaisa } from '@/lib/utils/currency';
 import { parseBilingualNumber } from '@/lib/utils/digits';
-import { formatQuantity } from '@/lib/utils/number';
+import { formatQuantity, localizeUnitName } from '@/lib/utils/number';
 
 import { useStockAdjustmentMutation } from '../hooks/useInventory';
 import {
@@ -29,11 +30,6 @@ export interface StockAdjustmentSheetProps {
   readonly onClose: () => void;
 }
 
-const DIRECTION_TABS = [
-  { id: 'in', label: 'স্টক বাড়ান (+)' },
-  { id: 'out', label: 'স্টক কমান (-)' },
-] as const;
-
 function StockAdjustmentFormBody({
   product,
   onClose,
@@ -42,9 +38,18 @@ function StockAdjustmentFormBody({
   readonly onClose: () => void;
 }) {
   const { spacing } = useAppTheme();
+  const { locale, bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
   const adjustMutation = useStockAdjustmentMutation();
   const [direction, setDirection] = useState<'in' | 'out'>('in');
+
+  const directionTabs = useMemo(
+    () => [
+      { id: 'in' as const, label: bi('স্টক বাড়ান (+)', 'Stock In (+)') },
+      { id: 'out' as const, label: bi('স্টক কমান (-)', 'Stock Out (-)') },
+    ],
+    [bi]
+  );
 
   const {
     control,
@@ -67,10 +72,15 @@ function StockAdjustmentFormBody({
   const unitTabs =
     product.packUnit && product.packConversionFactor > 1
       ? [
-          { id: 'base' as const, label: product.baseUnit },
+          {
+            id: 'base' as const,
+            label: localizeUnitName(product.baseUnit, locale),
+          },
           {
             id: 'pack' as const,
-            label: `${product.packUnit} (${product.packConversionFactor} ${product.baseUnit})`,
+            label: `${localizeUnitName(product.packUnit, locale)} (${digits(
+              product.packConversionFactor
+            )} ${localizeUnitName(product.baseUnit, locale)})`,
           },
         ]
       : null;
@@ -92,11 +102,16 @@ function StockAdjustmentFormBody({
         expiryDate: values.expiryDate,
         note: values.note,
       });
-      showToast('স্টক সফলভাবে সমন্বয় হয়েছে', 'success');
+      showToast(
+        bi('স্টক সফলভাবে সমন্বয় হয়েছে', 'Stock adjusted successfully'),
+        'success'
+      );
       onClose();
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : 'স্টক সমন্বয় করা যায়নি',
+        error instanceof Error
+          ? error.message
+          : bi('স্টক সমন্বয় করা যায়নি', 'Could not adjust stock'),
         'error'
       );
     }
@@ -109,12 +124,13 @@ function StockAdjustmentFormBody({
           {product.name}
         </AppText>
         <AppText variant="secondary" color="secondary">
-          বর্তমান স্টক: {formatQuantity(product.currentStock, product.baseUnit)}
+          {bi('বর্তমান স্টক:', 'Current Stock:')}{' '}
+          {formatQuantity(product.currentStock, product.baseUnit)}
         </AppText>
       </View>
 
       <AppSegmentedTabs
-        options={DIRECTION_TABS}
+        options={directionTabs}
         selectedId={direction}
         onSelect={(next) => {
           setDirection(next);
@@ -141,12 +157,12 @@ function StockAdjustmentFormBody({
         name="quantityText"
         render={({ field }) => (
           <AppInput
-            label="পরিমাণ"
+            label={bi('পরিমাণ', 'Quantity')}
             value={field.value}
             onChangeText={field.onChange}
             numericMode={{ allowDecimal: true }}
             keyboardType="decimal-pad"
-            placeholder="যেমন: ৫"
+            placeholder={bi('যেমন: ৫', 'e.g. 5')}
             errorText={errors.quantityText?.message}
           />
         )}
@@ -158,12 +174,15 @@ function StockAdjustmentFormBody({
           name="unitCostText"
           render={({ field }) => (
             <AppInput
-              label={`একক ক্রয়মূল্য (প্রতি ${product.baseUnit})`}
+              label={bi(
+                `একক ক্রয়মূল্য (প্রতি ${product.baseUnit})`,
+                `Unit Cost (per ${localizeUnitName(product.baseUnit, 'en')})`
+              )}
               value={field.value}
               onChangeText={field.onChange}
               numericMode={{ allowDecimal: true }}
               keyboardType="decimal-pad"
-              placeholder="০.০০"
+              placeholder={digits('0.00')}
               errorText={errors.unitCostText?.message}
             />
           )}
@@ -177,10 +196,10 @@ function StockAdjustmentFormBody({
             name="batchNumber"
             render={({ field }) => (
               <AppInput
-                label="ব্যাচ নম্বর (ঐচ্ছিক)"
+                label={bi('ব্যাচ নম্বর (ঐচ্ছিক)', 'Batch Number (Optional)')}
                 value={field.value ?? ''}
                 onChangeText={field.onChange}
-                placeholder="যেমন: B-2026-12"
+                placeholder={bi('যেমন: B-2026-12', 'e.g. B-2026-12')}
               />
             )}
           />
@@ -189,7 +208,10 @@ function StockAdjustmentFormBody({
             name="expiryDate"
             render={({ field }) => (
               <AppInput
-                label="মেয়াদ উত্তীর্ণের তারিখ (YYYY-MM-DD)"
+                label={bi(
+                  'মেয়াদ উত্তীর্ণের তারিখ (YYYY-MM-DD)',
+                  'Expiry Date (YYYY-MM-DD)'
+                )}
                 value={field.value ?? ''}
                 onChangeText={field.onChange}
                 placeholder="2027-06-30"
@@ -204,17 +226,24 @@ function StockAdjustmentFormBody({
         name="note"
         render={({ field }) => (
           <AppInput
-            label="সমন্বয়ের কারণ"
+            label={bi('সমন্বয়ের কারণ', 'Reason for Adjustment')}
             value={field.value}
             onChangeText={field.onChange}
-            placeholder="যেমন: ক্ষতিগ্রস্ত পণ্য বাদ বা হাতে পাওয়া স্টক"
+            placeholder={bi(
+              'যেমন: ক্ষতিগ্রস্ত পণ্য বাদ বা হাতে পাওয়া স্টক',
+              'e.g. Damaged write-off or stock count correction'
+            )}
             errorText={errors.note?.message}
           />
         )}
       />
 
       <AppButton
-        label={direction === 'in' ? 'স্টক যোগ করুন' : 'স্টক সমন্বয় করুন'}
+        label={
+          direction === 'in'
+            ? bi('স্টক যোগ করুন', 'Add Stock')
+            : bi('স্টক সমন্বয় করুন', 'Adjust Stock')
+        }
         variant={direction === 'in' ? 'primary' : 'danger'}
         loading={adjustMutation.isPending}
         onPress={handleSubmit(onSubmit)}
@@ -229,8 +258,13 @@ export function StockAdjustmentSheet({
   product,
   onClose,
 }: StockAdjustmentSheetProps) {
+  const { bi } = useTranslation();
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title="স্টক সমন্বয়">
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={bi('স্টক সমন্বয়', 'Stock Adjustment')}
+    >
       {visible && product ? (
         <StockAdjustmentFormBody
           key={product.id}

@@ -30,12 +30,12 @@ import {
   LoadingState,
 } from '@/components';
 import { ROUTES } from '@/lib/constants/routes';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { calculateStockValuePaisa } from '@/lib/utils/calculations/inventory.calculation';
 import { formatShortDateBn } from '@/lib/utils/date';
-import { toBengaliDigits } from '@/lib/utils/digits';
-import { formatQuantity } from '@/lib/utils/number';
+import { formatQuantity, localizeUnitName } from '@/lib/utils/number';
 
 import { AddVariantSheet } from '../components/AddVariantSheet';
 import {
@@ -51,6 +51,7 @@ export interface ProductDetailScreenProps {
 export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
   const router = useRouter();
   const { colors, radius, spacing } = useAppTheme();
+  const { bi, t, locale, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
 
   const detailQuery = useProductDetailQuery(productId);
@@ -72,12 +73,14 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
         archived: nextArchived,
       });
       showToast(
-        nextArchived ? 'পণ্য আর্কাইভ করা হয়েছে' : 'পণ্য পুনরায় সক্রিয় হয়েছে',
+        nextArchived
+          ? bi('পণ্য আর্কাইভ করা হয়েছে', 'Product archived')
+          : bi('পণ্য পুনরায় সক্রিয় হয়েছে', 'Product reactivated'),
         'info'
       );
       setArchiveConfirmOpen(false);
     } catch {
-      showToast('অবস্থা পরিবর্তন করা যায়নি', 'error');
+      showToast(bi('অবস্থা পরিবর্তন করা যায়নি', 'Failed to update status'), 'error');
     }
   };
 
@@ -85,10 +88,10 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
     if (!variantToDelete) return;
     try {
       await deleteVariantMutation.mutateAsync(variantToDelete);
-      showToast('ভ্যারিয়েন্ট মুছে ফেলা হয়েছে', 'info');
+      showToast(bi('ভ্যারিয়েন্ট মুছে ফেলা হয়েছে', 'Variant deleted'), 'info');
       setVariantToDelete(null);
     } catch {
-      showToast('ভ্যারিয়েন্ট মুছা যায়নি', 'error');
+      showToast(bi('ভ্যারিয়েন্ট মুছা যায়নি', 'Could not delete variant'), 'error');
     }
   };
 
@@ -96,14 +99,14 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
     <AppScreen
       header={
         <AppHeader
-          title="পণ্যের বিবরণ"
+          title={bi('পণ্যের বিবরণ', 'Product Details')}
           subtitle={product?.sku}
           showBack
           rightAction={
             product ? (
               <View style={[styles.headerBtns, { gap: spacing.xs }]}>
                 <AppIconButton
-                  accessibilityLabel="এডিট করুন"
+                  accessibilityLabel={bi('এডিট করুন', 'Edit product')}
                   onPress={() => router.push(ROUTES.products.edit(product.id))}
                   icon={
                     <Pencil
@@ -115,7 +118,9 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
                 />
                 <AppIconButton
                   accessibilityLabel={
-                    product.status === 'active' ? 'আর্কাইভ করুন' : 'সক্রিয় করুন'
+                    product.status === 'active'
+                      ? bi('আর্কাইভ করুন', 'Archive')
+                      : bi('সক্রিয় করুন', 'Restore')
                   }
                   onPress={() => setArchiveConfirmOpen(true)}
                   icon={
@@ -141,10 +146,10 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
       }
     >
       {detailQuery.isLoading ? (
-        <LoadingState label="পণ্যের তথ্য লোড হচ্ছে" />
+        <LoadingState label={bi('পণ্যের তথ্য লোড হচ্ছে', 'Loading product details...')} />
       ) : detailQuery.isError || !product ? (
         <ErrorState
-          title="পণ্যটি পাওয়া যায়নি"
+          title={bi('পণ্যটি পাওয়া যায়নি', 'Product not found')}
           onRetry={() => void detailQuery.refetch()}
         />
       ) : (
@@ -173,12 +178,12 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
                   <AppBadge
                     label={
                       product.status === 'archived'
-                        ? 'আর্কাইভড'
+                        ? bi('আর্কাইভড', 'Archived')
                         : product.currentStock <= 0
-                          ? 'স্টক শেষ'
+                          ? bi('স্টক শেষ', 'Out of Stock')
                           : product.currentStock <= product.minStock
-                            ? 'স্টক কম'
-                            : 'সক্রিয়'
+                            ? bi('স্টক কম', 'Low Stock')
+                            : bi('সক্রিয়', 'Active')
                     }
                     tone={
                       product.status === 'archived'
@@ -191,7 +196,10 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
                     }
                   />
                   {product.trackExpiry ? (
-                    <AppBadge label="মেয়াদ ট্র্যাক চালু" tone="accent" />
+                    <AppBadge
+                      label={bi('মেয়াদ ট্র্যাক চালু', 'Expiry Tracked')}
+                      tone="accent"
+                    />
                   ) : null}
                 </View>
               </View>
@@ -200,31 +208,34 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
 
           <View style={[styles.statRow, { gap: spacing.md }]}>
             <AppStatCard
-              label="বর্তমান স্টক"
+              label={bi('বর্তমান স্টক', 'Current Stock')}
               valueText={formatQuantity(product.currentStock, product.baseUnit)}
-              comparisonText={`ন্যূনতম: ${formatQuantity(product.minStock, product.baseUnit)}`}
+              comparisonText={bi(
+                `ন্যূনতম: ${formatQuantity(product.minStock, product.baseUnit)}`,
+                `Min: ${formatQuantity(product.minStock, product.baseUnit)}`
+              )}
               comparisonTone={
                 product.currentStock <= product.minStock ? 'warning' : 'neutral'
               }
               style={styles.statItem}
             />
             <AppStatCard
-              label="স্টক মূল্য"
+              label={bi('স্টক মূল্য', 'Stock Value')}
               amountPaisa={calculateStockValuePaisa(
                 Math.max(0, product.currentStock),
                 product.purchasePricePaisa
               )}
-              comparisonText="ক্রয়মূল্য অনুযায়ী"
+              comparisonText={bi('ক্রয়মূল্য অনুযায়ী', 'At cost price')}
               style={styles.statItem}
             />
           </View>
 
           <AppCard padding="md">
             <View style={{ gap: spacing.sm }}>
-              <AppSectionHeader title="মূল্য ও ইউনিট তথ্য" />
+              <AppSectionHeader title={bi('মূল্য ও ইউনিট তথ্য', 'Pricing & Units')} />
               <View style={styles.kvRow}>
                 <AppText variant="secondary" color="muted">
-                  খুচরা বিক্রয়মূল্য
+                  {bi('খুচরা বিক্রয়মূল্য', 'Selling Price')}
                 </AppText>
                 <CurrencyText
                   paisa={product.sellingPricePaisa}
@@ -233,20 +244,20 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
               </View>
               <View style={styles.kvRow}>
                 <AppText variant="secondary" color="muted">
-                  পাইকারি মূল্য
+                  {bi('পাইকারি মূল্য', 'Wholesale Price')}
                 </AppText>
                 <CurrencyText paisa={product.wholesalePricePaisa} />
               </View>
               <View style={styles.kvRow}>
                 <AppText variant="secondary" color="muted">
-                  গড় ক্রয়মূল্য
+                  {bi('গড় ক্রয়মূল্য', 'Avg. Purchase Cost')}
                 </AppText>
                 <CurrencyText paisa={product.purchasePricePaisa} />
               </View>
               <AppDivider verticalGap="sm" />
               <View style={styles.kvRow}>
                 <AppText variant="secondary" color="muted">
-                  SKU ও বারকোড
+                  {bi('SKU ও বারকোড', 'SKU & Barcode')}
                 </AppText>
                 <View style={[styles.barcodeRight, { gap: spacing.xs }]}>
                   <Barcode size={16} strokeWidth={1.5} color={colors.textMuted} />
@@ -259,10 +270,12 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
               {product.packUnit ? (
                 <View style={styles.kvRow}>
                   <AppText variant="secondary" color="muted">
-                    প্যাক রূপান্তর
+                    {bi('প্যাক রূপান্তর', 'Pack Conversion')}
                   </AppText>
                   <AppText variant="secondary" weight="medium">
-                    ১ {product.packUnit} = {toBengaliDigits(product.packConversionFactor)} {product.baseUnit}
+                    {digits(1)} {localizeUnitName(product.packUnit, locale)} ={' '}
+                    {digits(product.packConversionFactor)}{' '}
+                    {localizeUnitName(product.baseUnit, locale)}
                   </AppText>
                 </View>
               ) : null}
@@ -271,17 +284,20 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
 
           <View style={{ gap: spacing.sm }}>
             <AppSectionHeader
-              title="পণ্যের ভ্যারিয়েন্ট"
-              actionLabel="+ ভ্যারিয়েন্ট"
+              title={bi('পণ্যের ভ্যারিয়েন্ট', 'Product Variants')}
+              actionLabel={bi('+ ভ্যারিয়েন্ট', '+ Variant')}
               onActionPress={() => setVariantSheetOpen(true)}
             />
             {product.variants.length === 0 ? (
               <AppCard padding="md">
                 <EmptyState
                   icon={<Layers size={20} strokeWidth={1.5} color={colors.textMuted} />}
-                  title="কোনো ভ্যারিয়েন্ট নেই"
-                  description="সাইজ, রঙ, ওজন বা প্যাকেজিং অনুযায়ী ভ্যারিয়েন্ট যোগ করতে পারেন।"
-                  actionLabel="ভ্যারিয়েন্ট যোগ করুন"
+                  title={bi('কোনো ভ্যারিয়েন্ট নেই', 'No variants yet')}
+                  description={bi(
+                    'সাইজ, রঙ, ওজন বা প্যাকেজিং অনুযায়ী ভ্যারিয়েন্ট যোগ করতে পারেন।',
+                    'Add variants by size, color, weight, or packaging.'
+                  )}
+                  actionLabel={bi('ভ্যারিয়েন্ট যোগ করুন', 'Add Variant')}
                   onAction={() => setVariantSheetOpen(true)}
                 />
               </AppCard>
@@ -301,7 +317,7 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
                             weight="semibold"
                           />
                           <AppIconButton
-                            accessibilityLabel="ভ্যারিয়েন্ট মুছুন"
+                            accessibilityLabel={bi('ভ্যারিয়েন্ট মুছুন', 'Delete variant')}
                             variant="ghost"
                             size={32}
                             onPress={() => setVariantToDelete(v.id)}
@@ -324,10 +340,10 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
           </View>
 
           <View style={{ gap: spacing.sm }}>
-            <AppSectionHeader title="সাম্প্রতিক স্টক মুভমেন্ট" />
+            <AppSectionHeader title={bi('সাম্প্রতিক স্টক মুভমেন্ট', 'Recent Stock Movements')} />
             {product.recentMovements.length === 0 ? (
               <AppCard padding="md">
-                <EmptyState title="কোনো স্টক মুভমেন্ট নেই" />
+                <EmptyState title={bi('কোনো স্টক মুভমেন্ট নেই', 'No stock movements')} />
               </AppCard>
             ) : (
               <AppCard padding="none">
@@ -337,7 +353,11 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
                     <React.Fragment key={mv.id}>
                       <ListItem
                         title={mv.note ?? mv.movementType}
-                        subtitle={`${formatShortDateBn(mv.createdAt)}${mv.batchNumber ? ` · ব্যাচ ${mv.batchNumber}` : ''}`}
+                        subtitle={`${formatShortDateBn(mv.createdAt, locale)}${
+                          mv.batchNumber
+                            ? bi(` · ব্যাচ ${mv.batchNumber}`, ` · Batch ${mv.batchNumber}`)
+                            : ''
+                        }`}
                         rightContent={
                           <AppBadge
                             label={`${isIn ? '+' : '-'}${formatQuantity(Math.abs(mv.quantityDelta), product.baseUnit)}`}
@@ -356,7 +376,7 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
           </View>
 
           <AppButton
-            label="পণ্যের তথ্য এডিট করুন"
+            label={bi('পণ্যের তথ্য এডিট করুন', 'Edit Product Info')}
             leftIcon={
               <Pencil
                 size={16}
@@ -382,15 +402,25 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
             visible={archiveConfirmOpen}
             title={
               product.status === 'active'
-                ? 'পণ্য আর্কাইভ করবেন?'
-                : 'পণ্য পুনরায় সক্রিয় করবেন?'
+                ? bi('পণ্য আর্কাইভ করবেন?', 'Archive this product?')
+                : bi('পণ্য পুনরায় সক্রিয় করবেন?', 'Restore this product?')
             }
             description={
               product.status === 'active'
-                ? 'আর্কাইভ করলে পণ্যটি মূল বিক্রি তালিকা থেকে লুকানো থাকবে।'
-                : 'পণ্যটি আবার সক্রিয় তালিকায় ফিরে আসবে।'
+                ? bi(
+                    'আর্কাইভ করলে পণ্যটি মূল বিক্রি তালিকা থেকে লুকানো থাকবে।',
+                    'Archiving hides this product from the active sales catalog.'
+                  )
+                : bi(
+                    'পণ্যটি আবার সক্রিয় তালিকায় ফিরে আসবে।',
+                    'This product will return to the active catalog.'
+                  )
             }
-            confirmLabel={product.status === 'active' ? 'আর্কাইভ' : 'সক্রিয় করুন'}
+            confirmLabel={
+              product.status === 'active'
+                ? bi('আর্কাইভ', 'Archive')
+                : bi('সক্রিয় করুন', 'Restore')
+            }
             destructive={product.status === 'active'}
             loading={archiveMutation.isPending}
             onConfirm={handleToggleArchive}
@@ -399,8 +429,8 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
 
           <ConfirmDialog
             visible={Boolean(variantToDelete)}
-            title="ভ্যারিয়েন্ট মুছে ফেলবেন?"
-            confirmLabel="মুছুন"
+            title={bi('ভ্যারিয়েন্ট মুছে ফেলবেন?', 'Delete variant?')}
+            confirmLabel={t('common.delete')}
             destructive
             loading={deleteVariantMutation.isPending}
             onConfirm={handleConfirmDeleteVariant}

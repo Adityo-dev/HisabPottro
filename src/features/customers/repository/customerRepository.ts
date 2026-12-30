@@ -1,5 +1,6 @@
 import { ensureShopDataSeeded } from '@/lib/db/seedShopData';
 import { getDatabase } from '@/lib/db/sqlite';
+import { biText } from '@/lib/i18n';
 import type { PaymentMethodCode } from '@/lib/constants/app';
 import type { LedgerEntryType } from '@/lib/types/common.types';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
@@ -278,7 +279,12 @@ export const customerRepository = {
     const db = await getDatabase();
     const amount = Math.round(input.amountPaisa);
     if (amount <= 0) {
-      throw new Error('আদায়ের পরিমাণ ০-এর বেশি হতে হবে');
+      throw new Error(
+        biText(
+          'আদায়ের পরিমাণ ০-এর বেশি হতে হবে',
+          'Collection amount must be greater than 0'
+        )
+      );
     }
 
     const customer = await db.getFirstAsync<{ id: string; name: string }>(
@@ -286,12 +292,13 @@ export const customerRepository = {
       [input.customerId, shopId]
     );
     if (!customer) {
-      throw new Error('কাস্টমার পাওয়া যায়নি');
+      throw new Error(biText('কাস্টমার পাওয়া যায়নি', 'Customer not found'));
     }
 
     const ts = nowIso();
     const paymentId = createUuid();
-    const noteText = input.note?.trim() || 'বাকি আদায়';
+    const noteText =
+      input.note?.trim() || biText('বাকি আদায়', 'Due Collection');
 
     await db.withTransactionAsync(async () => {
       await db.runAsync(
@@ -362,7 +369,9 @@ export const customerRepository = {
     const db = await getDatabase();
     const amount = Math.round(input.amountPaisa);
     if (amount <= 0) {
-      throw new Error('বাকির পরিমাণ ০-এর বেশি হতে হবে');
+      throw new Error(
+        biText('বাকির পরিমাণ ০-এর বেশি হতে হবে', 'Due amount must be greater than 0')
+      );
     }
 
     const customer = await db.getFirstAsync<{ id: string; name: string }>(
@@ -370,12 +379,13 @@ export const customerRepository = {
       [input.customerId, shopId]
     );
     if (!customer) {
-      throw new Error('কাস্টমার পাওয়া যায়নি');
+      throw new Error(biText('কাস্টমার পাওয়া যায়নি', 'Customer not found'));
     }
 
     const ts = nowIso();
     const entryId = createUuid();
-    const noteText = input.note?.trim() || 'নতুন বাকি খাতায় যুক্ত';
+    const noteText =
+      input.note?.trim() || biText('নতুন বাকি খাতায় যুক্ত', 'Added new khata due');
 
     await db.runAsync(
       `INSERT INTO ledger_entries

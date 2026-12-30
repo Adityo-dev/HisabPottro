@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { biText } from '@/lib/i18n';
 import { parseInputToPaisa } from '@/lib/utils/currency';
 
 export const cashEntryFormSchema = z.object({
@@ -16,16 +17,26 @@ export const cashEntryFormSchema = z.object({
   amountText: z
     .string()
     .trim()
-    .refine(
-      (val) => parseInputToPaisa(val) > 0,
-      'টাকার পরিমাণ ০-এর বেশি হতে হবে'
-    ),
+    .refine((val) => parseInputToPaisa(val) > 0, {
+      error: () =>
+        biText('টাকার পরিমাণ ০-এর বেশি হতে হবে', 'Amount must be greater than 0'),
+    }),
   categoryLabel: z
     .string()
     .trim()
-    .min(2, 'হিসাবের খাত লিখুন')
-    .max(60, 'খাত ৬০ অক্ষরের মধ্যে রাখুন'),
-  note: z.string().trim().max(180, 'নোট ১৮০ অক্ষরের মধ্যে রাখুন').optional(),
+    .min(2, {
+      error: () => biText('হিসাবের খাত লিখুন', 'Enter account category'),
+    })
+    .max(60, {
+      error: () => biText('খাত ৬০ অক্ষরের মধ্যে রাখুন', 'Keep category within 60 characters'),
+    }),
+  note: z
+    .string()
+    .trim()
+    .max(180, {
+      error: () => biText('নোট ১৮০ অক্ষরের মধ্যে রাখুন', 'Keep note within 180 characters'),
+    })
+    .optional(),
 });
 
 export type CashEntryFormValues = z.infer<typeof cashEntryFormSchema>;

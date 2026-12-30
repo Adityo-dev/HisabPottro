@@ -8,11 +8,13 @@ import {
   CurrencyText,
 } from '@/components';
 import type { SaleDetail } from '@/features/sales/types/sales.types';
-import { PAYMENT_METHOD_LABELS } from '@/lib/constants/app';
+import { getPaymentMethodLabel } from '@/lib/constants/app';
+import { translate, type TranslationKey, useTranslation } from '@/lib/i18n';
+import { type AppLocale, useSessionStore } from '@/lib/stores/session.store';
 import { useAppTheme } from '@/lib/theme';
 import { formatPaisa } from '@/lib/utils/currency';
 import { formatDateTimeBn } from '@/lib/utils/date';
-import { toBengaliDigits } from '@/lib/utils/digits';
+import { toLocaleDigits } from '@/lib/utils/digits';
 import { formatQuantity } from '@/lib/utils/number';
 
 export type ReceiptPaperFormat = '58' | '80' | 'pdf';
@@ -23,54 +25,124 @@ export const RECEIPT_FORMAT_TABS = [
   { id: 'pdf', label: 'PDF চালান' },
 ] as const;
 
+export function getReceiptFormatTabs(locale?: AppLocale) {
+  return [
+    { id: '58' as const, label: translate('receipt.tab58', undefined, locale) },
+    { id: '80' as const, label: translate('receipt.tab80', undefined, locale) },
+    { id: 'pdf' as const, label: translate('receipt.tabPdf', undefined, locale) },
+  ];
+}
+
 export function buildReceiptShareMessage(
   sale: SaleDetail,
-  format: ReceiptPaperFormat
+  format: ReceiptPaperFormat,
+  localeOverride?: AppLocale
 ): string {
+  const effectiveLocale =
+    localeOverride ?? useSessionStore.getState().receiptLocale;
+  const useBn = effectiveLocale === 'bn';
   const formatTitle =
     format === 'pdf'
-      ? 'A4 PDF চালান'
+      ? translate('receipt.titlePdf', undefined, effectiveLocale)
       : format === '80'
-        ? '৮০ মিমি থার্মাল রসিদ'
-        : '৫৮ মিমি থার্মাল রসিদ';
+        ? translate('receipt.title80', undefined, effectiveLocale)
+        : translate('receipt.title58', undefined, effectiveLocale);
 
   return [
     `${sale.shopName} (${formatTitle})`,
-    `ঠিকানা: ${sale.shopAddress}`,
-    `মোবাইল: ${toBengaliDigits(sale.shopPhone)}`,
+    `${translate('receipt.address', undefined, effectiveLocale)}: ${sale.shopAddress}`,
+    `${translate('receipt.phone', undefined, effectiveLocale)}: ${toLocaleDigits(
+      sale.shopPhone,
+      effectiveLocale
+    )}`,
     '---',
-    `চালান নম্বর: ${sale.invoiceNo}`,
-    `তারিখ: ${formatDateTimeBn(sale.soldAt)}`,
-    `কাস্টমার: ${sale.customerName}`,
+    `${translate('receipt.invoiceNo', undefined, effectiveLocale)}: ${sale.invoiceNo}`,
+    `${translate('receipt.dateTime', undefined, effectiveLocale)}: ${formatDateTimeBn(
+      sale.soldAt,
+      effectiveLocale
+    )}`,
+    `${translate('receipt.customer', undefined, effectiveLocale)}: ${sale.customerName}`,
     '---',
     ...sale.items.map(
       (i) =>
-        `${i.productName} (${formatQuantity(i.displayQuantity, i.unitName)} × ${formatPaisa(i.unitPricePaisa)}) = ${formatPaisa(i.netTotalPaisa)}`
+        `${i.productName} (${formatQuantity(
+          i.displayQuantity,
+          i.unitName,
+          useBn
+        )} × ${formatPaisa(i.unitPricePaisa, { bengaliDigits: useBn })}) = ${formatPaisa(
+          i.netTotalPaisa,
+          { bengaliDigits: useBn }
+        )}`
     ),
     '---',
-    `উপমোট: ${formatPaisa(sale.subtotalPaisa)}`,
+    `${translate('receipt.subtotal', undefined, effectiveLocale)}: ${formatPaisa(
+      sale.subtotalPaisa,
+      { bengaliDigits: useBn }
+    )}`,
     ...(sale.discountPaisa > 0
-      ? [`ডিসকাউন্ট: -${formatPaisa(sale.discountPaisa)}`]
+      ? [
+          `${translate('receipt.discount', undefined, effectiveLocale)}: -${formatPaisa(
+            sale.discountPaisa,
+            { bengaliDigits: useBn }
+          )}`,
+        ]
       : []),
-    ...(sale.taxPaisa > 0 ? [`ভ্যাট/ট্যাক্স: ${formatPaisa(sale.taxPaisa)}`] : []),
-    `সর্বমোট বিল: ${formatPaisa(sale.grandTotalPaisa)}`,
-    `জমা: ${formatPaisa(sale.paidPaisa)}`,
-    sale.duePaisa > 0 ? `বাকি: ${formatPaisa(sale.duePaisa)}` : 'অবস্থা: পরিশোধিত',
+    ...(sale.taxPaisa > 0
+      ? [
+          `${translate('receipt.tax', undefined, effectiveLocale)}: ${formatPaisa(
+            sale.taxPaisa,
+            { bengaliDigits: useBn }
+          )}`,
+        ]
+      : []),
+    `${translate('receipt.grandTotal', undefined, effectiveLocale)}: ${formatPaisa(
+      sale.grandTotalPaisa,
+      { bengaliDigits: useBn }
+    )}`,
+    `${translate('receipt.paid', undefined, effectiveLocale)}: ${formatPaisa(
+      sale.paidPaisa,
+      { bengaliDigits: useBn }
+    )}`,
+    sale.duePaisa > 0
+      ? `${translate('receipt.due', undefined, effectiveLocale)}: ${formatPaisa(
+          sale.duePaisa,
+          { bengaliDigits: useBn }
+        )}`
+      : `${useBn ? 'অবস্থা' : 'Status'}: ${translate(
+          'receipt.paidFull',
+          undefined,
+          effectiveLocale
+        )}`,
     '---',
-    'হিসাবপত্তর — ধন্যবাদ, আবার আসবেন',
+    `${translate('common.appName', undefined, effectiveLocale)} — ${translate(
+      'receipt.thankYou',
+      undefined,
+      effectiveLocale
+    )}`,
   ].join('\n');
 }
 
 export interface ThermalReceiptPreviewProps {
   readonly sale: SaleDetail;
   readonly format: ReceiptPaperFormat;
+  readonly locale?: AppLocale;
 }
 
 export function ThermalReceiptPreview({
   sale,
   format,
+  locale: localeProp,
 }: ThermalReceiptPreviewProps) {
   const { colors, radius, spacing } = useAppTheme();
+  const receiptLocale = useSessionStore((s) => s.receiptLocale);
+  const effectiveLocale = localeProp ?? receiptLocale;
+  const isBn = effectiveLocale === 'bn';
+  const { t: translateUi } = useTranslation();
+
+  const tr = (key: TranslationKey) =>
+    effectiveLocale === useSessionStore.getState().locale
+      ? translateUi(key)
+      : translate(key, undefined, effectiveLocale);
 
   const isPdf = format === 'pdf';
   const paperWidth = format === '58' ? '82%' : '100%';
@@ -100,11 +172,11 @@ export function ThermalReceiptPreview({
                 {sale.shopAddress}
               </AppText>
               <AppText variant="caption" color="muted" tabular>
-                মোবাইল: {toBengaliDigits(sale.shopPhone)}
+                {tr('receipt.phone')}: {toLocaleDigits(sale.shopPhone, effectiveLocale)}
               </AppText>
             </View>
             <View style={{ alignItems: 'flex-end', gap: 4 }}>
-              <AppBadge label="বিক্রয় চালান (PDF)" tone="accent" />
+              <AppBadge label={tr('receipt.badgePdf')} tone="accent" />
               <AppText variant="caption" weight="semibold" tabular>
                 {sale.invoiceNo}
               </AppText>
@@ -119,7 +191,7 @@ export function ThermalReceiptPreview({
               {sale.shopAddress}
             </AppText>
             <AppText variant="caption" color="muted" align="center" tabular>
-              মোবাইল: {toBengaliDigits(sale.shopPhone)}
+              {tr('receipt.phone')}: {toLocaleDigits(sale.shopPhone, effectiveLocale)}
             </AppText>
           </View>
         )}
@@ -129,7 +201,7 @@ export function ThermalReceiptPreview({
         <View style={{ gap: 4 }}>
           <View style={styles.row}>
             <AppText variant="caption" color="secondary">
-              চালান নম্বর:
+              {tr('receipt.invoiceNo')}:
             </AppText>
             <AppText variant="caption" weight="semibold" tabular>
               {sale.invoiceNo}
@@ -137,15 +209,15 @@ export function ThermalReceiptPreview({
           </View>
           <View style={styles.row}>
             <AppText variant="caption" color="secondary">
-              তারিখ ও সময়:
+              {tr('receipt.dateTime')}:
             </AppText>
             <AppText variant="caption" tabular>
-              {formatDateTimeBn(sale.soldAt)}
+              {formatDateTimeBn(sale.soldAt, effectiveLocale)}
             </AppText>
           </View>
           <View style={styles.row}>
             <AppText variant="caption" color="secondary">
-              কাস্টমার:
+              {tr('receipt.customer')}:
             </AppText>
             <AppText variant="caption" weight="medium">
               {sale.customerName}
@@ -154,10 +226,10 @@ export function ThermalReceiptPreview({
           {sale.customerPhone ? (
             <View style={styles.row}>
               <AppText variant="caption" color="secondary">
-                কাস্টমার মোবাইল:
+                {tr('receipt.customerPhone')}:
               </AppText>
               <AppText variant="caption" tabular>
-                {toBengaliDigits(sale.customerPhone)}
+                {toLocaleDigits(sale.customerPhone, effectiveLocale)}
               </AppText>
             </View>
           ) : null}
@@ -178,7 +250,7 @@ export function ThermalReceiptPreview({
             ]}
           >
             <AppText variant="caption" weight="semibold" style={{ flex: 2 }}>
-              পণ্যের নাম
+              {tr('receipt.productName')}
             </AppText>
             <AppText
               variant="caption"
@@ -186,7 +258,7 @@ export function ThermalReceiptPreview({
               align="right"
               style={{ flex: 1 }}
             >
-              পরিমাণ
+              {tr('receipt.quantity')}
             </AppText>
             <AppText
               variant="caption"
@@ -194,7 +266,7 @@ export function ThermalReceiptPreview({
               align="right"
               style={{ flex: 1 }}
             >
-              দর
+              {tr('receipt.unitPrice')}
             </AppText>
             <AppText
               variant="caption"
@@ -202,7 +274,7 @@ export function ThermalReceiptPreview({
               align="right"
               style={{ flex: 1 }}
             >
-              মোট
+              {tr('receipt.total')}
             </AppText>
           </View>
         ) : null}
@@ -221,16 +293,18 @@ export function ThermalReceiptPreview({
                   tabular
                   style={{ flex: 1 }}
                 >
-                  {formatQuantity(item.displayQuantity, item.unitName)}
+                  {formatQuantity(item.displayQuantity, item.unitName, isBn)}
                 </AppText>
                 <CurrencyText
                   paisa={item.unitPricePaisa}
+                  formatOptions={{ bengaliDigits: isBn }}
                   variant="caption"
                   color="secondary"
                   style={{ flex: 1, textAlign: 'right' }}
                 />
                 <CurrencyText
                   paisa={item.netTotalPaisa}
+                  formatOptions={{ bengaliDigits: isBn }}
                   variant="caption"
                   weight="semibold"
                   style={{ flex: 1, textAlign: 'right' }}
@@ -243,15 +317,17 @@ export function ThermalReceiptPreview({
                 </AppText>
                 <View style={styles.row}>
                   <AppText variant="caption" color="muted" tabular>
-                    {formatQuantity(item.displayQuantity, item.unitName)} ×{' '}
+                    {formatQuantity(item.displayQuantity, item.unitName, isBn)} ×{' '}
                     <CurrencyText
                       paisa={item.unitPricePaisa}
+                      formatOptions={{ bengaliDigits: isBn }}
                       variant="caption"
                       color="muted"
                     />
                   </AppText>
                   <CurrencyText
                     paisa={item.netTotalPaisa}
+                    formatOptions={{ bengaliDigits: isBn }}
                     variant="caption"
                     weight="semibold"
                   />
@@ -266,17 +342,22 @@ export function ThermalReceiptPreview({
         <View style={{ gap: 4 }}>
           <View style={styles.row}>
             <AppText variant="caption" color="secondary">
-              উপমোট
+              {tr('receipt.subtotal')}
             </AppText>
-            <CurrencyText paisa={sale.subtotalPaisa} variant="caption" />
+            <CurrencyText
+              paisa={sale.subtotalPaisa}
+              formatOptions={{ bengaliDigits: isBn }}
+              variant="caption"
+            />
           </View>
           {sale.discountPaisa > 0 ? (
             <View style={styles.row}>
               <AppText variant="caption" color="secondary">
-                ডিসকাউন্ট
+                {tr('receipt.discount')}
               </AppText>
               <CurrencyText
                 paisa={-sale.discountPaisa}
+                formatOptions={{ bengaliDigits: isBn }}
                 variant="caption"
                 color="positive"
               />
@@ -285,31 +366,44 @@ export function ThermalReceiptPreview({
           {sale.taxPaisa > 0 ? (
             <View style={styles.row}>
               <AppText variant="caption" color="secondary">
-                ভ্যাট/ট্যাক্স
+                {tr('receipt.tax')}
               </AppText>
-              <CurrencyText paisa={sale.taxPaisa} variant="caption" />
+              <CurrencyText
+                paisa={sale.taxPaisa}
+                formatOptions={{ bengaliDigits: isBn }}
+                variant="caption"
+              />
             </View>
           ) : null}
           {sale.roundOffPaisa !== 0 ? (
             <View style={styles.row}>
               <AppText variant="caption" color="secondary">
-                রাউন্ড সমন্বয়
+                {tr('receipt.roundOff')}
               </AppText>
-              <CurrencyText paisa={sale.roundOffPaisa} variant="caption" />
+              <CurrencyText
+                paisa={sale.roundOffPaisa}
+                formatOptions={{ bengaliDigits: isBn }}
+                variant="caption"
+              />
             </View>
           ) : null}
           <View style={styles.row}>
             <AppText variant="secondary" weight="semibold">
-              সর্বমোট বিল
+              {tr('receipt.grandTotal')}
             </AppText>
-            <CurrencyText paisa={sale.grandTotalPaisa} weight="semibold" />
+            <CurrencyText
+              paisa={sale.grandTotalPaisa}
+              formatOptions={{ bengaliDigits: isBn }}
+              weight="semibold"
+            />
           </View>
           <View style={styles.row}>
             <AppText variant="caption" color="positive">
-              জমা
+              {tr('receipt.paid')}
             </AppText>
             <CurrencyText
               paisa={sale.paidPaisa}
+              formatOptions={{ bengaliDigits: isBn }}
               variant="caption"
               color="positive"
             />
@@ -317,10 +411,11 @@ export function ThermalReceiptPreview({
           {sale.duePaisa > 0 ? (
             <View style={styles.row}>
               <AppText variant="caption" color="negative">
-                বাকি
+                {tr('receipt.due')}
               </AppText>
               <CurrencyText
                 paisa={sale.duePaisa}
+                formatOptions={{ bengaliDigits: isBn }}
                 variant="caption"
                 color="negative"
               />
@@ -333,14 +428,18 @@ export function ThermalReceiptPreview({
             <AppDivider />
             <View style={{ gap: 2 }}>
               <AppText variant="caption" weight="semibold" color="secondary">
-                পেমেন্ট মাধ্যম
+                {tr('receipt.paymentMethods')}
               </AppText>
               {sale.payments.map((pay) => (
                 <View key={pay.id} style={styles.row}>
                   <AppText variant="caption" color="muted">
-                    {PAYMENT_METHOD_LABELS[pay.method]}
+                    {getPaymentMethodLabel(pay.method, effectiveLocale)}
                   </AppText>
-                  <CurrencyText paisa={pay.amountPaisa} variant="caption" />
+                  <CurrencyText
+                    paisa={pay.amountPaisa}
+                    formatOptions={{ bengaliDigits: isBn }}
+                    variant="caption"
+                  />
                 </View>
               ))}
             </View>
@@ -352,15 +451,15 @@ export function ThermalReceiptPreview({
         {isPdf ? (
           <View style={styles.pdfFooter}>
             <AppText variant="caption" color="muted">
-              ক্রেতার স্বাক্ষর
+              {tr('receipt.customerSig')}
             </AppText>
             <AppText variant="caption" color="muted">
-              দোকান কর্তৃপক্ষের স্বাক্ষর
+              {tr('receipt.shopSig')}
             </AppText>
           </View>
         ) : (
           <AppText variant="caption" color="muted" align="center">
-            ধন্যবাদ, আবার আসবেন
+            {tr('receipt.thankYou')}
           </AppText>
         )}
       </View>

@@ -3,6 +3,8 @@ import type { ShopSummary } from '@/features/auth/types/auth.types';
 import { APP_CONFIG } from '@/lib/constants/app';
 import { ensureShopDataSeeded, resetShopDemoData } from '@/lib/db/seedShopData';
 import { getDatabase } from '@/lib/db/sqlite';
+import { biText } from '@/lib/i18n';
+import type { AppLocale } from '@/lib/stores/session.store';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
 import { createUuid, nowIso } from '@/lib/utils/ids';
 
@@ -35,6 +37,8 @@ interface ShopSettingsRow {
   round_to_taka: number;
   receipt_width_mm: number;
   voice_assistant_enabled: number;
+  app_locale?: string;
+  receipt_locale?: string;
   updated_at: string;
 }
 
@@ -65,6 +69,8 @@ function mapSettingsRow(
       roundToTaka: true,
       receiptWidthMm: 58,
       voiceAssistantEnabled: true,
+      appLocale: 'bn',
+      receiptLocale: 'bn',
       updatedAt: nowIso(),
     };
   }
@@ -76,6 +82,8 @@ function mapSettingsRow(
     roundToTaka: row.round_to_taka === 1,
     receiptWidthMm: row.receipt_width_mm === 80 ? 80 : 58,
     voiceAssistantEnabled: row.voice_assistant_enabled !== 0,
+    appLocale: row.app_locale === 'en' ? 'en' : 'bn',
+    receiptLocale: row.receipt_locale === 'en' ? 'en' : 'bn',
     updatedAt: row.updated_at,
   };
 }
@@ -99,7 +107,9 @@ export const settingsRepository = {
       shopRows.find((s) => s.id === shopId) ?? shopRows[0] ?? null;
 
     if (!activeShopRow) {
-      throw new Error('সক্রিয় দোকানের তথ্য পাওয়া যায়নি');
+      throw new Error(
+        biText('সক্রিয় দোকানের তথ্য পাওয়া যায়নি', 'Active shop details not found')
+      );
     }
 
     const configRow = await db.getFirstAsync<ShopSettingsRow>(
@@ -209,7 +219,9 @@ export const settingsRepository = {
       [id]
     );
     if (!row) {
-      throw new Error('নতুন দোকান তৈরি করা যায়নি');
+      throw new Error(
+        biText('নতুন দোকান তৈরি করা যায়নি', 'Could not create new shop')
+      );
     }
     return mapShopRow(row);
   },
@@ -227,7 +239,10 @@ export const settingsRepository = {
       await db.runAsync(
         `UPDATE shop_settings
          SET allow_negative_stock = ?, default_tax_percent = ?, round_to_taka = ?,
-             receipt_width_mm = ?, voice_assistant_enabled = ?, updated_at = ?
+             receipt_width_mm = ?, voice_assistant_enabled = ?,
+             app_locale = COALESCE(?, app_locale),
+             receipt_locale = COALESCE(?, receipt_locale),
+             updated_at = ?
          WHERE id = ?`,
         [
           input.allowNegativeStock ? 1 : 0,
@@ -235,6 +250,8 @@ export const settingsRepository = {
           input.roundToTaka ? 1 : 0,
           input.receiptWidthMm,
           input.voiceAssistantEnabled ? 1 : 0,
+          input.appLocale ?? null,
+          input.receiptLocale ?? null,
           ts,
           existing.id,
         ]
@@ -242,8 +259,8 @@ export const settingsRepository = {
     } else {
       await db.runAsync(
         `INSERT INTO shop_settings
-          (id, shop_id, allow_negative_stock, default_tax_percent, round_to_taka, receipt_width_mm, voice_assistant_enabled, created_at, updated_at, deleted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+          (id, shop_id, allow_negative_stock, default_tax_percent, round_to_taka, receipt_width_mm, voice_assistant_enabled, app_locale, receipt_locale, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
         [
           createUuid(),
           input.shopId,
@@ -252,11 +269,49 @@ export const settingsRepository = {
           input.roundToTaka ? 1 : 0,
           input.receiptWidthMm,
           input.voiceAssistantEnabled ? 1 : 0,
+          input.appLocale ?? 'bn',
+          input.receiptLocale ?? 'bn',
           ts,
           ts,
         ]
       );
     }
+  },
+
+  async updateShopLocale(
+    shopId: string,
+    patch: { readonly appLocale?: AppLocale; readonly receiptLocale?: AppLocale }
+  ): Promise<void> {
+    const db = await getDatabase();
+    const ts = nowIso();
+    await db.runAsync(
+      `UPDATE shop_settings
+       SET app_locale = COALESCE(?, app_locale),
+           receipt_locale = COALESCE(?, receipt_locale),
+           updated_at = ?
+       WHERE shop_id = ? AND deleted_at IS NULL`,
+      [patch.appLocale ?? null, patch.receiptLocale ?? null, ts, shopId]
+    );
+  },
+
+  async loadPersistedLocales(): Promise<{
+    readonly appLocale: AppLocale;
+    readonly receiptLocale: AppLocale;
+  }> {
+    const db = await getDatabase();
+    const row = await db.getFirstAsync<{
+      app_locale: string | null;
+      receipt_locale: string | null;
+    }>(
+      `SELECT app_locale, receipt_locale FROM shop_settings
+       WHERE deleted_at IS NULL
+       ORDER BY created_at ASC
+       LIMIT 1`
+    );
+    return {
+      appLocale: row?.app_locale === 'en' ? 'en' : 'bn',
+      receiptLocale: row?.receipt_locale === 'en' ? 'en' : 'bn',
+    };
   },
 
   async changeAccountCredentials(input: ChangeCredentialsInput): Promise<void> {
@@ -269,10 +324,14 @@ export const settingsRepository = {
       [input.userId]
     );
     if (!userRow) {
-      throw new Error('ব্যবহারকারীর তথ্য পাওয়া যায়নি');
+      throw new Error(
+        biText('ব্যবহারকারীর তথ্য পাওয়া যায়নি', 'User record not found')
+      );
     }
     if (userRow.password_hash !== input.currentPassword.trim()) {
-      throw new Error('বর্তমান পাসওয়ার্ড সঠিক নয়');
+      throw new Error(
+        biText('বর্তমান পাসওয়ার্ড সঠিক নয়', 'Current password is incorrect')
+      );
     }
 
     const cleanPin = normalizeDigitsToEnglish(input.newPin).trim();

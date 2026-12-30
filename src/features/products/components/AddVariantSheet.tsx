@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
 import { AppBottomSheet, AppButton, FormField } from '@/components';
+import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { parseInputToPaisa } from '@/lib/utils/currency';
@@ -34,6 +35,7 @@ export function AddVariantSheet({
   onClose,
 }: AddVariantSheetProps) {
   const { spacing } = useAppTheme();
+  const { bi } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
   const addMutation = useAddVariantMutation(productId);
 
@@ -67,11 +69,14 @@ export function AddVariantSheet({
         sellingPricePaisa: parseInputToPaisa(values.sellingPrice),
         wholesalePricePaisa: parseInputToPaisa(values.wholesalePrice),
       });
-      showToast('নতুন ভ্যারিয়েন্ট যোগ হয়েছে', 'success');
+      showToast(bi('নতুন ভ্যারিয়েন্ট যোগ হয়েছে', 'Variant added'), 'success');
       reset();
       onClose();
     } catch {
-      showToast('ভ্যারিয়েন্ট সংরক্ষণ করা যায়নি', 'error');
+      showToast(
+        bi('ভ্যারিয়েন্ট সংরক্ষণ করা যায়নি', 'Could not save variant'),
+        'error'
+      );
     }
   });
 
@@ -79,14 +84,14 @@ export function AddVariantSheet({
     <AppBottomSheet
       visible={visible}
       onClose={onClose}
-      title="নতুন ভ্যারিয়েন্ট যোগ করুন"
+      title={bi('নতুন ভ্যারিয়েন্ট যোগ করুন', 'Add New Variant')}
     >
       <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
         <FormField
           control={control}
           name="name"
-          label="ভ্যারিয়েন্টের নাম"
-          placeholder="যেমন: লাল · XL"
+          label={bi('ভ্যারিয়েন্টের নাম', 'Variant Name')}
+          placeholder={bi('যেমন: লাল · XL', 'e.g. Red · XL')}
         />
 
         <View style={[styles.row, { gap: spacing.sm }]}>
@@ -97,8 +102,8 @@ export function AddVariantSheet({
             <FormField
               control={control}
               name="barcode"
-              label="বারকোড"
-              placeholder="ঐচ্ছিক"
+              label={bi('বারকোড', 'Barcode')}
+              placeholder={bi('ঐচ্ছিক', 'Optional')}
             />
           </View>
         </View>
@@ -108,7 +113,7 @@ export function AddVariantSheet({
             <FormField
               control={control}
               name="size"
-              label="সাইজ"
+              label={bi('সাইজ', 'Size')}
               placeholder="M / L / XL"
             />
           </View>
@@ -116,8 +121,8 @@ export function AddVariantSheet({
             <FormField
               control={control}
               name="color"
-              label="রঙ"
-              placeholder="নীল / সাদা"
+              label={bi('রঙ', 'Color')}
+              placeholder={bi('নীল / সাদা', 'Blue / White')}
             />
           </View>
         </View>
@@ -127,16 +132,16 @@ export function AddVariantSheet({
             <FormField
               control={control}
               name="weight"
-              label="ওজন"
-              placeholder="৫০০ গ্রাম"
+              label={bi('ওজন', 'Weight')}
+              placeholder={bi('৫০০ গ্রাম', '500g')}
             />
           </View>
           <View style={styles.col}>
             <FormField
               control={control}
               name="packaging"
-              label="প্যাকেজিং"
-              placeholder="বক্স / প্যাক"
+              label={bi('প্যাকেজিং', 'Packaging')}
+              placeholder={bi('বক্স / প্যাক', 'Box / Pack')}
             />
           </View>
         </View>
@@ -146,7 +151,7 @@ export function AddVariantSheet({
             <FormField
               control={control}
               name="purchasePrice"
-              label="ক্রয়মূল্য (৳)"
+              label={bi('ক্রয়মূল্য (৳)', 'Purchase Price (৳)')}
               keyboardType="decimal-pad"
               numericMode={{ allowDecimal: true, maxDecimals: 2 }}
             />
@@ -155,7 +160,7 @@ export function AddVariantSheet({
             <FormField
               control={control}
               name="sellingPrice"
-              label="বিক্রয়মূল্য (৳)"
+              label={bi('বিক্রয়মূল্য (৳)', 'Selling Price (৳)')}
               keyboardType="decimal-pad"
               numericMode={{ allowDecimal: true, maxDecimals: 2 }}
             />
@@ -165,13 +170,13 @@ export function AddVariantSheet({
         <FormField
           control={control}
           name="wholesalePrice"
-          label="পাইকারি মূল্য (৳)"
+          label={bi('পাইকারি মূল্য (৳)', 'Wholesale Price (৳)')}
           keyboardType="decimal-pad"
           numericMode={{ allowDecimal: true, maxDecimals: 2 }}
         />
 
         <AppButton
-          label="ভ্যারিয়েন্ট সংরক্ষণ করুন"
+          label={bi('ভ্যারিয়েন্ট সংরক্ষণ করুন', 'Save Variant')}
           loading={addMutation.isPending}
           onPress={onSubmit}
           fullWidth
