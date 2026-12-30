@@ -131,8 +131,6 @@ export function FloatingTabBar({
                 styles.tabButton,
                 {
                   borderRadius: radius.xs,
-                  borderTopWidth: isFocused ? 2 : 0,
-                  borderTopColor: isFocused ? colors.dockActive : 'transparent',
                   opacity: pressed ? 0.78 : 1,
                 },
               ]}
