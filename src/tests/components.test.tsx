@@ -114,15 +114,16 @@ describe('Shared UI components', () => {
     expect(getByText('৩')).toBeTruthy();
   });
 
-  it('uses neutral obsidian dark palette while keeping light palette intact', async () => {
+  it('uses slate-pine dark palette while keeping light palette intact', async () => {
     expect(lightColors.background).toBe('#F4F3EE');
     expect(lightColors.heroBg).toBe('#0E3B31');
 
-    expect(darkColors.background).toBe('#0D0E10');
-    expect(darkColors.surface).toBe('#151619');
-    expect(darkColors.primaryActionBg).toBe('#F0EFEA');
-    expect(darkColors.heroAccent).toBe('#5EC28A');
-    expect(Object.values(darkColors)).not.toContain('#D8EA68');
+    expect(darkColors.background).toBe('#0F1419');
+    expect(darkColors.surface).toBe('#171E25');
+    expect(darkColors.heroBg).toBe('#122E27');
+    expect(darkColors.primaryActionBg).toBe('#157552');
+    expect(darkColors.heroAccent).toBe('#C6DF68');
+    expect(Object.values(darkColors)).not.toContain('#F0EFEA');
 
     useThemeStore.getState().setMode('dark');
     const { getByText, unmount } = await render(

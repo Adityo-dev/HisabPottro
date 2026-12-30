@@ -70,10 +70,11 @@ export function AppInput({
             borderColor,
             borderWidth: focused || errorText ? 1.5 : 1,
             borderRadius: radius.sm,
+            borderCurve: 'continuous',
             paddingHorizontal: spacing.md,
             gap: spacing.sm,
           },
-          multiline && styles.multilineField,
+          multiline && [styles.multilineField, { paddingVertical: spacing.md }],
         ]}
       >
         {leftSlot ? <View style={styles.slot}>{leftSlot}</View> : null}
@@ -127,7 +128,6 @@ const styles = StyleSheet.create({
   },
   multilineField: {
     alignItems: 'flex-start',
-    paddingVertical: 10,
   },
   input: {
     flex: 1,

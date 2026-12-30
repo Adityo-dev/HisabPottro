@@ -40,6 +40,7 @@ export function AppCard({
       backgroundColor: variant === 'raised' ? colors.surfaceRaised : colors.surface,
       borderColor: colors.border,
       borderRadius: radius.md,
+      borderCurve: 'continuous',
       padding: paddingValue,
     },
     variant === 'default' ? getElevation(colors.isDark, 'card') : {},

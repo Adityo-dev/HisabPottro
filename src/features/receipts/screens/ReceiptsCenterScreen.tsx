@@ -173,6 +173,9 @@ export function ReceiptsCenterScreen() {
                 return (
                   <Pressable
                     key={sale.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={sale.invoiceNo}
+                    accessibilityState={{ selected: isSelected }}
                     onPress={() => setSelectedSaleId(sale.id)}
                     style={({ pressed }) => [
                       styles.invoiceChip,

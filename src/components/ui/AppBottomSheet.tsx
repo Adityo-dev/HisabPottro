@@ -59,6 +59,7 @@ export function AppBottomSheet({
                 borderColor: colors.border,
                 borderTopLeftRadius: radius.lg,
                 borderTopRightRadius: radius.lg,
+                borderCurve: 'continuous',
                 paddingHorizontal: spacing.lg,
                 paddingTop: spacing.sm,
                 paddingBottom: Math.max(insets.bottom, spacing.lg),

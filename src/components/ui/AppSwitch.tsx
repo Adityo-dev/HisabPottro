@@ -60,6 +60,8 @@ export function AppSwitch({
             backgroundColor: trackBg,
             borderColor: trackBorder,
             borderRadius: radius.md,
+            borderCurve: 'continuous',
+            padding: spacing.xxs,
             alignItems: value ? 'flex-end' : 'flex-start',
           },
         ]}
@@ -70,6 +72,7 @@ export function AppSwitch({
             {
               backgroundColor: thumbBg,
               borderRadius: radius.sm,
+              borderCurve: 'continuous',
             },
           ]}
         />
@@ -93,7 +96,6 @@ const styles = StyleSheet.create({
     width: 48,
     height: 28,
     borderWidth: 1,
-    padding: 3,
     justifyContent: 'center',
   },
   thumb: {

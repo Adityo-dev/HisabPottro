@@ -28,6 +28,7 @@ export function AppBarChart({
   formatValue = (val) => formatCompactPaisa(val),
 }: AppBarChartProps) {
   const { colors, radius, spacing } = useAppTheme();
+  const primaryBarColor = colors.isDark ? colors.accentText : colors.accent;
 
   const maxVal = data.reduce((max, item) => {
     const candidate = Math.max(item.primaryValue, item.secondaryValue ?? 0);
@@ -49,7 +50,11 @@ export function AppBarChart({
           <View
             style={[
               styles.legendDot,
-              { backgroundColor: colors.accent, borderRadius: radius.xs },
+              {
+                backgroundColor: primaryBarColor,
+                borderRadius: radius.xs,
+                borderCurve: 'continuous',
+              },
             ]}
           />
           <AppText variant="caption" color="secondary">
@@ -74,7 +79,7 @@ export function AppBarChart({
         </AppText>
       </View>
 
-      <View style={styles.chartWrap}>
+      <View style={[styles.chartWrap, { gap: spacing.xs }]}>
         <Svg
           width="100%"
           height={chartHeight}
@@ -132,8 +137,8 @@ export function AppBarChart({
                     width={barWidth}
                     height={primaryHeight}
                     rx={1}
-                    fill={colors.accent}
-                    fillOpacity={isLatest ? 1 : 0.48}
+                    fill={primaryBarColor}
+                    fillOpacity={isLatest ? 1 : colors.isDark ? 0.62 : 0.48}
                   />
                 ) : null}
                 {hasSecondary && secondaryHeight > 0 ? (
@@ -156,7 +161,7 @@ export function AppBarChart({
           {data.map((point, index) => (
             <AppText
               key={`${point.label}-${index}`}
-              variant="caption"
+              variant="micro"
               color="muted"
               align="center"
               numberOfLines={1}
@@ -190,7 +195,6 @@ const styles = StyleSheet.create({
   },
   chartWrap: {
     width: '100%',
-    gap: 6,
   },
   labelsRow: {
     flexDirection: 'row',
@@ -198,6 +202,5 @@ const styles = StyleSheet.create({
   },
   xLabel: {
     flex: 1,
-    fontSize: 11,
   },
 });

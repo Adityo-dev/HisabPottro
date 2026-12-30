@@ -193,6 +193,8 @@ export function PartiesScreen() {
                 <AppCard key={customer.id} padding="md">
                   <View style={{ gap: spacing.sm }}>
                     <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${customer.name} ${bi('খাতা দেখুন', 'Open Ledger')}`}
                       onPress={() =>
                         router.push(ROUTES.customers.detail(customer.id))
                       }
@@ -271,6 +273,8 @@ export function PartiesScreen() {
               <AppCard key={supplier.id} padding="md">
                 <View style={{ gap: spacing.sm }}>
                   <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${supplier.companyName} ${bi('খাতা দেখুন', 'Open Ledger')}`}
                     onPress={() =>
                       router.push(ROUTES.suppliers.detail(supplier.id))
                     }

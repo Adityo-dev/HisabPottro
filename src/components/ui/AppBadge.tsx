@@ -36,23 +36,17 @@ export function AppBadge({
     positive: {
       bg: colors.positiveSubtle,
       fg: colors.positive,
-      border: colors.isDark
-        ? 'rgba(86, 194, 136, 0.28)'
-        : 'rgba(21, 128, 61, 0.22)',
+      border: colors.positiveBorder,
     },
     warning: {
       bg: colors.warningSubtle,
       fg: colors.warning,
-      border: colors.isDark
-        ? 'rgba(229, 165, 75, 0.28)'
-        : 'rgba(180, 83, 9, 0.22)',
+      border: colors.warningBorder,
     },
     negative: {
       bg: colors.negativeSubtle,
       fg: colors.negative,
-      border: colors.isDark
-        ? 'rgba(240, 113, 117, 0.28)'
-        : 'rgba(185, 28, 28, 0.22)',
+      border: colors.negativeBorder,
     },
   };
 
@@ -66,9 +60,10 @@ export function AppBadge({
           backgroundColor: active.bg,
           borderColor: active.border,
           borderRadius: radius.xs,
+          borderCurve: 'continuous',
           paddingHorizontal: spacing.sm,
-          paddingVertical: 3,
-          gap: spacing.xs + 2,
+          paddingVertical: spacing.xxs,
+          gap: spacing.xs,
         },
         style,
       ]}
@@ -77,7 +72,7 @@ export function AppBadge({
         <View
           style={[
             styles.dot,
-            { backgroundColor: active.fg, borderRadius: 1 },
+            { backgroundColor: active.fg, borderRadius: radius.xs },
           ]}
         />
       ) : null}

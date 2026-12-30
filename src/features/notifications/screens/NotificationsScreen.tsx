@@ -9,7 +9,7 @@ import {
   UserCheck,
 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import {
   AppBadge,
@@ -221,63 +221,60 @@ export function NotificationsScreen() {
                 const isRead = readIds.includes(item.id);
                 return (
                   <React.Fragment key={item.id}>
-                    <Pressable
-                      onPress={() => handleOpenNotification(item)}
-                      style={({ pressed }) => [
-                        {
-                          backgroundColor: isRead
-                            ? 'transparent'
-                            : colors.accentMuted,
-                          opacity: pressed ? 0.85 : 1,
-                        },
-                      ]}
-                    >
-                      <ListItem
-                        title={item.title}
-                        subtitle={item.description}
-                        leftIcon={
-                          <View
-                            style={[
-                              styles.iconBox,
-                              {
-                                backgroundColor: colors.surfaceRaised,
-                                borderColor: colors.border,
-                                borderRadius: radius.sm,
-                              },
-                            ]}
-                          >
-                            {renderCategoryIcon(item)}
-                          </View>
-                        }
-                        rightContent={
-                          <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                            <View style={[styles.badgeLine, { gap: 6 }]}>
-                              {!isRead ? (
-                                <View
-                                  style={[
-                                    styles.unreadDot,
-                                    { backgroundColor: colors.accent },
-                                  ]}
-                                />
-                              ) : null}
-                              <AppBadge
-                                label={item.badgeLabel}
-                                tone={item.severity}
-                              />
-                            </View>
-                            {item.amountPaisa !== null ? (
-                              <CurrencyText
-                                paisa={item.amountPaisa}
-                                variant="caption"
-                                weight="semibold"
+                    <ListItem
+                      title={item.title}
+                      subtitle={item.description}
+                      style={
+                        isRead
+                          ? undefined
+                          : { backgroundColor: colors.accentMuted }
+                      }
+                      leftIcon={
+                        <View
+                          style={[
+                            styles.iconBox,
+                            {
+                              backgroundColor: colors.surfaceRaised,
+                              borderColor: colors.border,
+                              borderRadius: radius.sm,
+                              borderCurve: 'continuous',
+                            },
+                          ]}
+                        >
+                          {renderCategoryIcon(item)}
+                        </View>
+                      }
+                      rightContent={
+                        <View style={{ alignItems: 'flex-end', gap: spacing.xs }}>
+                          <View style={[styles.badgeLine, { gap: spacing.xs }]}>
+                            {!isRead ? (
+                              <View
+                                style={[
+                                  styles.unreadDot,
+                                  {
+                                    backgroundColor: colors.accent,
+                                    borderRadius: radius.xs,
+                                  },
+                                ]}
                               />
                             ) : null}
+                            <AppBadge
+                              label={item.badgeLabel}
+                              tone={item.severity}
+                            />
                           </View>
-                        }
-                        showChevron
-                        onPress={() => handleOpenNotification(item)}
-                      />
-                    </Pressable>
+                          {item.amountPaisa !== null ? (
+                            <CurrencyText
+                              paisa={item.amountPaisa}
+                              variant="caption"
+                              weight="semibold"
+                            />
+                          ) : null}
+                        </View>
+                      }
+                      showChevron
+                      onPress={() => handleOpenNotification(item)}
+                    />
                     {idx < filtered.length - 1 ? <AppDivider /> : null}
                   </React.Fragment>
                 );
@@ -326,7 +323,6 @@ const styles = StyleSheet.create({
   unreadDot: {
     width: 7,
     height: 7,
-    borderRadius: 4,
   },
   footerNote: {
     flexDirection: 'row',

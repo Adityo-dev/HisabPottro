@@ -82,6 +82,7 @@ export function AppSelect<T extends string = string>({
             backgroundColor: disabled ? colors.surfaceRaised : colors.surface,
             borderColor: errorText ? colors.negative : colors.borderStrong,
             borderRadius: radius.sm,
+            borderCurve: 'continuous',
             paddingHorizontal: spacing.md,
             opacity: disabled ? 0.5 : pressed ? 0.88 : 1,
           },
@@ -132,6 +133,7 @@ export function AppSelect<T extends string = string>({
                       paddingHorizontal: spacing.md,
                       paddingVertical: spacing.sm,
                       borderRadius: radius.md,
+                      borderCurve: 'continuous',
                       backgroundColor: isSelected
                         ? colors.accentMuted
                         : pressed

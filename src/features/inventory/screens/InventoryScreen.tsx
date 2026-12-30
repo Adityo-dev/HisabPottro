@@ -252,6 +252,8 @@ export function InventoryScreen() {
                   <AppCard key={item.id} padding="md">
                     <View style={{ gap: spacing.sm }}>
                       <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${item.name} ${bi('বিস্তারিত', 'Details')}`}
                         onPress={() =>
                           router.push(ROUTES.products.detail(item.id))
                         }
@@ -398,6 +400,8 @@ export function InventoryScreen() {
                 return (
                   <React.Fragment key={mov.id}>
                     <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${mov.productName} ${movementLabels[mov.movementType]}`}
                       onPress={() =>
                         router.push(ROUTES.products.detail(mov.productId))
                       }

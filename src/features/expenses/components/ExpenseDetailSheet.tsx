@@ -124,7 +124,7 @@ export function ExpenseDetailSheet({
           <AppButton
             label={t('common.delete')}
             variant="danger"
-            leftIcon={<Trash2 size={15} strokeWidth={1.5} color="#FDFBF7" />}
+            leftIcon={<Trash2 size={15} strokeWidth={1.5} color={colors.dangerActionText} />}
             onPress={() => setConfirmDelete(true)}
             style={styles.halfBtn}
           />

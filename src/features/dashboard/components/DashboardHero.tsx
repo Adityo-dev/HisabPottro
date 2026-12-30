@@ -84,6 +84,7 @@ export function DashboardHero({
                 backgroundColor: colors.heroSurface,
                 borderColor: colors.heroBorder,
                 borderRadius: radius.sm,
+                borderCurve: 'continuous',
               },
             ]}
           >
@@ -106,18 +107,25 @@ export function DashboardHero({
                     backgroundColor: colors.heroSurface,
                     borderColor: colors.heroBorder,
                     borderRadius: radius.xs,
+                    borderCurve: 'continuous',
+                    paddingHorizontal: spacing.xs,
+                    paddingVertical: spacing.xxs,
+                    gap: spacing.xs,
                   },
                 ]}
               >
                 <View
                   style={[
                     styles.liveDot,
-                    { backgroundColor: colors.heroAccent },
+                    {
+                      backgroundColor: colors.heroAccent,
+                      borderRadius: radius.xs,
+                    },
                   ]}
                 />
                 <AppText
-                  variant="caption"
-                  style={[styles.liveText, { color: colors.heroTextMuted }]}
+                  variant="micro"
+                  style={{ color: colors.heroTextMuted }}
                 >
                   {bi('লাইভ খাতা', 'Live Ledger')}
                 </AppText>
@@ -162,7 +170,7 @@ export function DashboardHero({
                   {
                     backgroundColor: colors.heroAccent,
                     borderColor: colors.heroBg,
-                    borderRadius: 1,
+                    borderRadius: radius.xs,
                   },
                 ]}
               />
@@ -178,6 +186,7 @@ export function DashboardHero({
             backgroundColor: colors.heroSurface,
             borderColor: colors.heroBorder,
             borderRadius: radius.md,
+            borderCurve: 'continuous',
             padding: spacing.md,
             gap: spacing.xs,
           },
@@ -205,6 +214,9 @@ export function DashboardHero({
               {
                 borderColor: colors.heroBorder,
                 borderRadius: radius.xs,
+                borderCurve: 'continuous',
+                paddingHorizontal: spacing.xs,
+                paddingVertical: spacing.xxs,
               },
             ]}
           >
@@ -340,19 +352,11 @@ const styles = StyleSheet.create({
   liveTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
   },
   liveDot: {
     width: 5,
     height: 5,
-    borderRadius: 1,
-  },
-  liveText: {
-    fontSize: 10,
-    lineHeight: 14,
   },
   shopAvatar: {
     width: 40,
@@ -393,8 +397,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
   },
   balanceRow: {
     flexDirection: 'row',

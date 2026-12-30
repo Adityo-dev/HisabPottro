@@ -85,6 +85,7 @@ export function FloatingTabBar({
             backgroundColor: colors.dockBg,
             borderColor: colors.dockBorder,
             borderRadius: radius.md,
+            borderCurve: 'continuous',
             paddingHorizontal: spacing.sm,
           },
           getElevation(colors.isDark, 'floating'),
@@ -129,6 +130,7 @@ export function FloatingTabBar({
                     {
                       backgroundColor: colors.dockActive,
                       borderRadius: radius.sm,
+                      borderCurve: 'continuous',
                       borderColor: colors.dockBorder,
                     },
                   ]}
@@ -154,18 +156,18 @@ export function FloatingTabBar({
                 styles.tabButton,
                 {
                   borderRadius: radius.xs,
+                  borderCurve: 'continuous',
+                  gap: spacing.xxs,
                   opacity: pressed ? 0.78 : 1,
                 },
               ]}
             >
               {renderIcon(route.name, isFocused)}
               <AppText
-                variant="caption"
+                variant="micro"
                 numberOfLines={1}
                 style={{
                   fontFamily: isFocused ? fonts.semibold : fonts.regular,
-                  fontSize: 11,
-                  lineHeight: 15,
                   color: isFocused ? colors.dockActive : colors.dockInactive,
                 }}
               >
@@ -201,7 +203,6 @@ const styles = StyleSheet.create({
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
   },
   centerSlot: {
     width: 58,

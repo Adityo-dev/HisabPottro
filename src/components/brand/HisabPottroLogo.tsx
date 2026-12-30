@@ -32,11 +32,11 @@ export function HisabPottroMark({
       ? colors.heroBg
       : variant === 'monochrome'
         ? colors.background
-        : '#F5F4EE';
+        : colors.heroText;
 
   const inkFill =
     variant === 'light'
-      ? '#F5F4EE'
+      ? colors.heroText
       : variant === 'monochrome'
         ? colors.textPrimary
         : colors.heroBg;

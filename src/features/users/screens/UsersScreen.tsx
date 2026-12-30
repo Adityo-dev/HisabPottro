@@ -179,6 +179,9 @@ export function UsersScreen() {
                 return (
                   <React.Fragment key={shop.id}>
                     <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={shop.name}
+                      accessibilityState={{ selected: isSelected }}
                       onPress={() => handleSwitchShop(shop.id, shop.name)}
                       style={({ pressed }) => [
                         {

@@ -39,6 +39,7 @@ export function AppSegmentedTabs<T extends string = string>({
           backgroundColor: trackBg,
           borderColor: trackBorder,
           borderRadius: radius.md,
+          borderCurve: 'continuous',
           padding: spacing.xs,
           gap: spacing.xs,
         },
@@ -66,6 +67,8 @@ export function AppSegmentedTabs<T extends string = string>({
               {
                 minHeight: layout.controlHeightSm,
                 borderRadius: radius.sm,
+                borderCurve: 'continuous',
+                paddingHorizontal: spacing.md,
                 backgroundColor: active ? activeBg : 'transparent',
                 opacity: pressed ? 0.85 : 1,
               },
@@ -97,6 +100,5 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 10,
   },
 });

@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react-native';
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { useAppTheme } from '@/lib/theme';
@@ -13,6 +13,7 @@ export interface ListItemProps {
   readonly showChevron?: boolean;
   readonly onPress?: () => void;
   readonly showBottomDivider?: boolean;
+  readonly style?: ViewStyle;
 }
 
 export function ListItem({
@@ -23,6 +24,7 @@ export function ListItem({
   showChevron = false,
   onPress,
   showBottomDivider = false,
+  style,
 }: ListItemProps) {
   const { colors, layout, radius, spacing } = useAppTheme();
 
@@ -38,6 +40,7 @@ export function ListItem({
           borderBottomWidth: showBottomDivider ? StyleSheet.hairlineWidth : 0,
           borderBottomColor: colors.border,
         },
+        style,
       ]}
     >
       {leftIcon ? (
@@ -47,6 +50,7 @@ export function ListItem({
             {
               backgroundColor: colors.surfaceRaised,
               borderRadius: radius.sm,
+              borderCurve: 'continuous',
             },
           ]}
         >

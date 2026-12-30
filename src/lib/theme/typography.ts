@@ -12,6 +12,7 @@ export const fontFamilies = {
 } as const;
 
 export type TextVariant =
+  | 'micro'
   | 'caption'
   | 'secondary'
   | 'body'
@@ -22,6 +23,12 @@ export type TextVariant =
   | 'heroFigure';
 
 export const typographyScale: Record<TextVariant, TextStyle> = {
+  micro: {
+    fontSize: 11,
+    lineHeight: 15,
+    fontFamily: fontFamilies.regular,
+    letterSpacing: 0.1,
+  },
   caption: {
     fontSize: 12,
     lineHeight: 18,

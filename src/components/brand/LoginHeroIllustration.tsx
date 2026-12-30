@@ -9,12 +9,12 @@ export function LoginHeroIllustration() {
 
   const surface = colors.heroSurface;
   const lineMuted = colors.heroTextMuted;
-  const cream = colors.isDark ? '#23282E' : '#F4F3EE';
-  const paper = colors.isDark ? '#1A1E23' : '#FFFFFF';
-  const ink = colors.isDark ? '#E4E7EB' : colors.heroBg;
+  const cream = colors.isDark ? colors.surfaceRaised : colors.background;
+  const paper = colors.surface;
+  const ink = colors.isDark ? colors.heroText : colors.heroBg;
   const lime = colors.heroAccent;
   const forest = colors.heroBg;
-  const amber = colors.isDark ? colors.warning : '#D97706';
+  const amber = colors.warning;
 
   return (
     <View style={styles.container}>

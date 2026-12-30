@@ -46,8 +46,9 @@ export function FilterBar<T extends string = string>({
                   ? colors.primaryActionBg
                   : colors.borderStrong,
                 borderRadius: radius.sm,
+                borderCurve: 'continuous',
                 paddingHorizontal: spacing.md,
-                paddingVertical: spacing.xs + 2,
+                paddingVertical: spacing.xs,
                 opacity: pressed ? 0.85 : 1,
               },
             ]}

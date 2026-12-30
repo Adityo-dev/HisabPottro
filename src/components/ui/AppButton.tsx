@@ -77,7 +77,7 @@ export function AppButton({
     accent: colors.heroAccent,
     tonalDark: colors.heroSurface,
     ghost: 'transparent',
-    danger: colors.isDark ? '#C93B40' : colors.negative,
+    danger: colors.dangerActionBg,
   };
 
   const borderMap: Record<ButtonVariant, string> = {
@@ -95,7 +95,7 @@ export function AppButton({
     accent: colors.heroAccentText,
     tonalDark: colors.heroText,
     ghost: colors.accentText,
-    danger: '#FDFBF7',
+    danger: colors.dangerActionText,
   };
 
   return (
@@ -119,11 +119,18 @@ export function AppButton({
             minHeight: heightMap[size],
             paddingHorizontal: paddingHorizontalMap[size],
             borderRadius: radius.sm,
+            borderCurve: 'continuous',
             backgroundColor: bgMap[variant],
             borderColor: borderMap[variant],
             borderWidth:
               variant === 'secondary' || variant === 'tonalDark' ? 1 : 0,
-            opacity: isDisabled ? 0.5 : pressed ? 0.92 : 1,
+            opacity: isDisabled
+              ? colors.isDark
+                ? 0.64
+                : 0.52
+              : pressed
+                ? 0.92
+                : 1,
           },
           fullWidth && styles.fullWidth,
           style,

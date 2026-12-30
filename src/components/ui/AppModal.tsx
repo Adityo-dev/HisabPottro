@@ -61,6 +61,7 @@ export function AppModal({
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
                 borderRadius: radius.md,
+                borderCurve: 'continuous',
                 padding: spacing.xl,
                 gap: spacing.lg,
               },

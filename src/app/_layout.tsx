@@ -9,7 +9,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -26,8 +26,27 @@ void SplashScreen.preventAutoHideAsync();
 function RootNavigator() {
   const { colors, resolvedScheme } = useAppTheme();
 
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') {
+      return;
+    }
+    document.documentElement.style.colorScheme = resolvedScheme;
+    document.body.style.backgroundColor = colors.background;
+
+    const styleId = 'hisabpottro-focus-reset';
+    let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent =
+      'input, textarea, input:focus, textarea:focus, input:focus-visible, textarea:focus-visible { outline: none !important; box-shadow: none !important; }' +
+      `input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus { -webkit-text-fill-color: ${colors.textPrimary} !important; -webkit-box-shadow: 0 0 0 1000px ${colors.surface} inset !important; caret-color: ${colors.textPrimary}; }`;
+  }, [colors.background, colors.surface, colors.textPrimary, resolvedScheme]);
+
   return (
-    <>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <StatusBar style={resolvedScheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -55,7 +74,7 @@ function RootNavigator() {
         <Stack.Screen name="settings" />
       </Stack>
       <AppToastHost />
-    </>
+    </View>
   );
 }
 
@@ -66,21 +85,6 @@ export default function RootLayout() {
     NotoSansBengali_600SemiBold,
   });
   const [dbReady, setDbReady] = useState(false);
-
-  useEffect(() => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined') {
-      return;
-    }
-    const styleId = 'hisabpottro-focus-reset';
-    if (document.getElementById(styleId)) {
-      return;
-    }
-    const styleEl = document.createElement('style');
-    styleEl.id = styleId;
-    styleEl.textContent =
-      'input, textarea, input:focus, textarea:focus, input:focus-visible, textarea:focus-visible { outline: none !important; box-shadow: none !important; }';
-    document.head.appendChild(styleEl);
-  }, []);
 
   useEffect(() => {
     let active = true;
