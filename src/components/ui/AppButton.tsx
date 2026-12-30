@@ -77,7 +77,7 @@ export function AppButton({
     accent: colors.heroAccent,
     tonalDark: colors.heroSurface,
     ghost: 'transparent',
-    danger: colors.negative,
+    danger: colors.isDark ? '#C93B40' : colors.negative,
   };
 
   const borderMap: Record<ButtonVariant, string> = {

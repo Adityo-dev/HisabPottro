@@ -36,17 +36,23 @@ export function AppBadge({
     positive: {
       bg: colors.positiveSubtle,
       fg: colors.positive,
-      border: 'rgba(21, 128, 61, 0.22)',
+      border: colors.isDark
+        ? 'rgba(86, 194, 136, 0.28)'
+        : 'rgba(21, 128, 61, 0.22)',
     },
     warning: {
       bg: colors.warningSubtle,
       fg: colors.warning,
-      border: 'rgba(180, 83, 9, 0.22)',
+      border: colors.isDark
+        ? 'rgba(229, 165, 75, 0.28)'
+        : 'rgba(180, 83, 9, 0.22)',
     },
     negative: {
       bg: colors.negativeSubtle,
       fg: colors.negative,
-      border: 'rgba(185, 28, 28, 0.22)',
+      border: colors.isDark
+        ? 'rgba(240, 113, 117, 0.28)'
+        : 'rgba(185, 28, 28, 0.22)',
     },
   };
 

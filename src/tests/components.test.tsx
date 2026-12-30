@@ -2,8 +2,17 @@ import { fireEvent, render } from '@testing-library/react-native';
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { AppButton, AppInput, ArcGauge, ConfirmDialog, CurrencyText } from '@/components';
+import {
+  AppBadge,
+  AppButton,
+  AppInput,
+  ArcGauge,
+  ConfirmDialog,
+  CurrencyText,
+} from '@/components';
+import { useThemeStore } from '@/lib/stores/theme.store';
 import { AppThemeProvider } from '@/lib/theme';
+import { darkColors, lightColors } from '@/lib/theme/colors';
 
 function TestWrapper({ children }: { readonly children: React.ReactNode }) {
   return (
@@ -103,5 +112,26 @@ describe('Shared UI components', () => {
     expect(getByText('সংগ্রহ হার')).toBeTruthy();
     expect(getByText('১২')).toBeTruthy();
     expect(getByText('৩')).toBeTruthy();
+  });
+
+  it('uses neutral obsidian dark palette while keeping light palette intact', async () => {
+    expect(lightColors.background).toBe('#F4F3EE');
+    expect(lightColors.heroBg).toBe('#0E3B31');
+
+    expect(darkColors.background).toBe('#0D0E10');
+    expect(darkColors.surface).toBe('#151619');
+    expect(darkColors.primaryActionBg).toBe('#F0EFEA');
+    expect(darkColors.heroAccent).toBe('#5EC28A');
+    expect(Object.values(darkColors)).not.toContain('#D8EA68');
+
+    useThemeStore.getState().setMode('dark');
+    const { getByText, unmount } = await render(
+      <TestWrapper>
+        <AppBadge label="পরিশোধিত" tone="positive" />
+      </TestWrapper>
+    );
+    expect(getByText('পরিশোধিত')).toBeTruthy();
+    await unmount();
+    useThemeStore.getState().setMode('light');
   });
 });
