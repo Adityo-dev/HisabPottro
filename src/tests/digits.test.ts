@@ -1,3 +1,6 @@
+import * as Crypto from 'expo-crypto';
+
+import { createUuid } from '@/lib/utils/ids';
 import {
   normalizeDigitsToEnglish,
   parseBilingualInt,
@@ -36,5 +39,16 @@ describe('Bilingual digits and paisa currency utilities', () => {
     expect(formatPaisa(-550)).toBe('-৳ ৫.৫০');
     expect(parseInputToPaisa('১২৫০.৫০')).toBe(125050);
     expect(parseInputToPaisa('19.99')).toBe(1999);
+  });
+
+  it('generates valid v4 UUIDs even when Crypto.randomUUID fails in non-HTTPS LAN browsers', () => {
+    const spy = jest.spyOn(Crypto, 'randomUUID').mockImplementation(() => {
+      throw new TypeError('getCrypto(...).randomUUID is not a function');
+    });
+    const generated = createUuid();
+    expect(generated).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+    );
+    spy.mockRestore();
   });
 });
