@@ -1,7 +1,7 @@
 import React from 'react';
 
-import { ProductsShellScreen } from '@/features/products/screens/ProductsShellScreen';
+import { ProductListScreen } from '@/features/products/screens/ProductListScreen';
 
 export default function ProductsRoute() {
-  return <ProductsShellScreen />;
+  return <ProductListScreen />;
 }

@@ -9,9 +9,19 @@ export const ROUTES = {
   },
   auth: {
     login: '/(auth)/login',
-    pin: '/(auth)/pin',
-    forgotPassword: '/(auth)/forgot-password',
-    shopSelect: '/(auth)/shop-select',
-    shopSetup: '/(auth)/shop-setup',
+  },
+  products: {
+    new: '/products/new',
+    detail: (id: string) => ({
+      pathname: '/products/[id]/index' as const,
+      params: { id },
+    }),
+    edit: (id: string) => ({
+      pathname: '/products/[id]/edit' as const,
+      params: { id },
+    }),
+    categories: '/products/categories',
+    brands: '/products/brands',
+    csv: '/products/csv',
   },
 } as const;

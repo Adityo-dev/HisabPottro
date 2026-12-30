@@ -1,0 +1,155 @@
+import { Package } from 'lucide-react-native';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import {
+  AppBadge,
+  AppCard,
+  AppCheckbox,
+  AppText,
+  CurrencyText,
+} from '@/components';
+import { useAppTheme } from '@/lib/theme';
+import { toBengaliDigits } from '@/lib/utils/digits';
+import { formatQuantity } from '@/lib/utils/number';
+
+import type { ProductListItem } from '../types/product.types';
+
+export interface ProductListCardProps {
+  readonly item: ProductListItem;
+  readonly selectionMode: boolean;
+  readonly selected: boolean;
+  readonly onPress: () => void;
+  readonly onToggleSelect: () => void;
+}
+
+export function ProductListCard({
+  item,
+  selectionMode,
+  selected,
+  onPress,
+  onToggleSelect,
+}: ProductListCardProps) {
+  const { colors, radius, spacing } = useAppTheme();
+
+  const isOut = item.currentStock <= 0;
+  const isLow = item.currentStock > 0 && item.currentStock <= item.minStock;
+  const stockTone = isOut ? 'negative' : isLow ? 'warning' : 'positive';
+  const stockLabel = isOut
+    ? 'স্টক শেষ'
+    : formatQuantity(item.currentStock, item.baseUnit);
+
+  return (
+    <AppCard
+      padding="md"
+      onPress={selectionMode ? onToggleSelect : onPress}
+      style={
+        selected
+          ? { borderColor: colors.accent, backgroundColor: colors.accentMuted }
+          : undefined
+      }
+    >
+      <View style={[styles.row, { gap: spacing.md }]}>
+        {selectionMode ? (
+          <AppCheckbox checked={selected} onToggle={onToggleSelect} />
+        ) : (
+          <View
+            style={[
+              styles.thumbBox,
+              {
+                backgroundColor: colors.surfaceRaised,
+                borderColor: colors.border,
+                borderRadius: radius.md,
+              },
+            ]}
+          >
+            <Package size={20} strokeWidth={1.5} color={colors.accentText} />
+          </View>
+        )}
+
+        <View style={styles.mainCol}>
+          <View style={[styles.titleRow, { gap: spacing.sm }]}>
+            <AppText
+              variant="body"
+              weight="medium"
+              numberOfLines={1}
+              style={styles.nameText}
+            >
+              {item.name}
+            </AppText>
+            <AppBadge label={stockLabel} tone={stockTone} />
+          </View>
+
+          <AppText variant="caption" color="muted" numberOfLines={1}>
+            {item.categoryName}
+            {item.brandName ? ` · ${item.brandName}` : ''} · {item.sku}
+            {item.variantCount > 0
+              ? ` · ${toBengaliDigits(item.variantCount)} ভ্যারিয়েন্ট`
+              : ''}
+          </AppText>
+
+          <View style={[styles.priceRow, { gap: spacing.md }]}>
+            <View style={[styles.pricePair, { gap: spacing.xs }]}>
+              <AppText variant="caption" color="muted">
+                বিক্রয়:
+              </AppText>
+              <CurrencyText
+                paisa={item.sellingPricePaisa}
+                variant="secondary"
+                weight="semibold"
+              />
+            </View>
+            <View style={[styles.pricePair, { gap: spacing.xs }]}>
+              <AppText variant="caption" color="muted">
+                পাইকারি:
+              </AppText>
+              <CurrencyText
+                paisa={item.wholesalePricePaisa}
+                variant="caption"
+                color="secondary"
+              />
+            </View>
+            {item.status === 'archived' ? (
+              <AppBadge label="আর্কাইভ" tone="neutral" showDot={false} />
+            ) : null}
+          </View>
+        </View>
+      </View>
+    </AppCard>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  thumbBox: {
+    width: 44,
+    height: 44,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mainCol: {
+    flex: 1,
+    gap: 4,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  nameText: {
+    flex: 1,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
+  pricePair: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+});
