@@ -59,14 +59,14 @@ export const typographyScale: Record<TextVariant, TextStyle> = {
     letterSpacing: 0,
   },
   figure: {
-    fontSize: 24,
-    lineHeight: 30,
+    fontSize: 21,
+    lineHeight: 27,
     fontFamily: fontFamilies.semibold,
     fontVariant: ['tabular-nums'],
   },
   heroFigure: {
-    fontSize: 30,
-    lineHeight: 36,
+    fontSize: 32,
+    lineHeight: 38,
     fontFamily: fontFamilies.semibold,
     fontVariant: ['tabular-nums'],
   },

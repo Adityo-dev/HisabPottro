@@ -118,7 +118,7 @@ export function AppButton({
           {
             minHeight: heightMap[size],
             paddingHorizontal: paddingHorizontalMap[size],
-            borderRadius: radius.md,
+            borderRadius: radius.sm,
             backgroundColor: bgMap[variant],
             borderColor: borderMap[variant],
             borderWidth:

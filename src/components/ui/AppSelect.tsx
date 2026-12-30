@@ -78,7 +78,7 @@ export function AppSelect<T extends string = string>({
             minHeight: layout.controlHeightMd,
             backgroundColor: disabled ? colors.surfaceRaised : colors.surface,
             borderColor: errorText ? colors.negative : colors.borderStrong,
-            borderRadius: radius.md,
+            borderRadius: radius.sm,
             paddingHorizontal: spacing.md,
             opacity: disabled ? 0.5 : pressed ? 0.88 : 1,
           },

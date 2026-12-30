@@ -68,7 +68,7 @@ export function AppInput({
             minHeight: multiline ? 88 : layout.controlHeightMd,
             backgroundColor: editable ? colors.surface : colors.surfaceRaised,
             borderColor,
-            borderRadius: radius.md,
+            borderRadius: radius.sm,
             paddingHorizontal: spacing.md,
             gap: spacing.sm,
           },

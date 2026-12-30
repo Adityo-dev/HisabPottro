@@ -22,12 +22,32 @@ export function AppBadge({
 }: AppBadgeProps) {
   const { colors, radius, spacing } = useAppTheme();
 
-  const palette: Record<BadgeTone, { bg: string; fg: string }> = {
-    neutral: { bg: colors.surfaceRaised, fg: colors.textSecondary },
-    accent: { bg: colors.accentMuted, fg: colors.accentText },
-    positive: { bg: colors.positiveSubtle, fg: colors.positive },
-    warning: { bg: colors.warningSubtle, fg: colors.warning },
-    negative: { bg: colors.negativeSubtle, fg: colors.negative },
+  const palette: Record<BadgeTone, { bg: string; fg: string; border: string }> = {
+    neutral: {
+      bg: colors.surfaceRaised,
+      fg: colors.textSecondary,
+      border: colors.border,
+    },
+    accent: {
+      bg: colors.accentMuted,
+      fg: colors.accentText,
+      border: colors.borderStrong,
+    },
+    positive: {
+      bg: colors.positiveSubtle,
+      fg: colors.positive,
+      border: 'rgba(21, 128, 61, 0.22)',
+    },
+    warning: {
+      bg: colors.warningSubtle,
+      fg: colors.warning,
+      border: 'rgba(180, 83, 9, 0.22)',
+    },
+    negative: {
+      bg: colors.negativeSubtle,
+      fg: colors.negative,
+      border: 'rgba(185, 28, 28, 0.22)',
+    },
   };
 
   const active = palette[tone];
@@ -38,10 +58,11 @@ export function AppBadge({
         styles.container,
         {
           backgroundColor: active.bg,
-          borderRadius: radius.sm,
+          borderColor: active.border,
+          borderRadius: radius.xs,
           paddingHorizontal: spacing.sm,
-          paddingVertical: spacing.xs,
-          gap: spacing.xs,
+          paddingVertical: 3,
+          gap: spacing.xs + 2,
         },
         style,
       ]}
@@ -50,7 +71,7 @@ export function AppBadge({
         <View
           style={[
             styles.dot,
-            { backgroundColor: active.fg, borderRadius: radius.full },
+            { backgroundColor: active.fg, borderRadius: 1 },
           ]}
         />
       ) : null}
@@ -66,9 +87,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
+    borderWidth: StyleSheet.hairlineWidth,
   },
   dot: {
-    width: 6,
-    height: 6,
+    width: 5,
+    height: 5,
   },
 });

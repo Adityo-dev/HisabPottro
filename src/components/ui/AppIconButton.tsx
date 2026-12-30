@@ -58,7 +58,7 @@ export function AppIconButton({
         {
           width: buttonSize,
           height: buttonSize,
-          borderRadius: radius.md,
+          borderRadius: radius.sm,
           backgroundColor,
           borderColor,
           borderWidth: hasBorder ? 1 : 0,

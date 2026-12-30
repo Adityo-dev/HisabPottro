@@ -43,7 +43,7 @@ const LOGIN_METHODS = [
 
 export function LoginScreen() {
   const router = useRouter();
-  const { colors, resolvedScheme, spacing } = useAppTheme();
+  const { colors, radius, resolvedScheme, spacing } = useAppTheme();
   const setThemeMode = useThemeStore((state) => state.setMode);
   const showToast = useUiStore((state) => state.showToast);
 
@@ -119,32 +119,60 @@ export function LoginScreen() {
 
   return (
     <AppScreen contentContainerStyle={styles.screenContent}>
-      <View style={styles.topActions}>
-        <AppIconButton
-          accessibilityLabel="থিম পরিবর্তন করুন"
-          variant="surface"
-          onPress={toggleTheme}
-          icon={
-            resolvedScheme === 'dark' ? (
-              <Sun size={18} strokeWidth={1.6} color={colors.textPrimary} />
-            ) : (
-              <Moon size={18} strokeWidth={1.6} color={colors.textPrimary} />
-            )
-          }
-        />
-      </View>
-
-      <View style={[styles.centerWrap, { gap: spacing.xl }]}>
-        <View style={[styles.brandHeader, { gap: spacing.sm }]}>
-          <HisabPottroMark size={52} variant="forest" />
-          <View style={[styles.brandTitles, { gap: spacing.xs }]}>
-            <AppText variant="pageTitle" align="center">
-              {APP_CONFIG.appNameBn}
-            </AppText>
-            <AppText variant="secondary" color="muted" align="center">
-              আপনার দোকানের হিসাব খাতায় প্রবেশ করুন
-            </AppText>
+      <View style={[styles.centerWrap, { gap: spacing.lg }]}>
+        <View
+          style={[
+            styles.brandBar,
+            {
+              backgroundColor: colors.heroBg,
+              borderColor: colors.heroBorder,
+              borderRadius: radius.md,
+              padding: spacing.lg,
+            },
+          ]}
+        >
+          <View style={[styles.brandCluster, { gap: spacing.md }]}>
+            <View
+              style={[
+                styles.brandMarkBox,
+                {
+                  backgroundColor: colors.heroSurface,
+                  borderColor: colors.heroBorder,
+                  borderRadius: radius.sm,
+                },
+              ]}
+            >
+              <HisabPottroMark size={38} variant="forest" />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText
+                variant="title"
+                weight="semibold"
+                style={{ color: colors.heroText }}
+              >
+                {APP_CONFIG.appNameBn}
+              </AppText>
+              <AppText
+                variant="caption"
+                style={{ color: colors.heroTextMuted }}
+              >
+                ব্যবসা ও ট্রেডিং হিসাব টার্মিনাল
+              </AppText>
+            </View>
           </View>
+          <AppIconButton
+            accessibilityLabel="থিম পরিবর্তন করুন"
+            variant="hero"
+            size={38}
+            onPress={toggleTheme}
+            icon={
+              resolvedScheme === 'dark' ? (
+                <Sun size={17} strokeWidth={1.6} color={colors.heroText} />
+              ) : (
+                <Moon size={17} strokeWidth={1.6} color={colors.heroText} />
+              )
+            }
+          />
         </View>
 
         <AppCard padding="lg" style={styles.authCard}>
@@ -289,24 +317,32 @@ export function LoginScreen() {
 const styles = StyleSheet.create({
   screenContent: {
     flexGrow: 1,
-    justifyContent: 'space-between',
-  },
-  topActions: {
-    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
   centerWrap: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
     width: '100%',
-  },
-  brandHeader: {
     alignItems: 'center',
+  },
+  brandBar: {
     width: '100%',
     maxWidth: 420,
-  },
-  brandTitles: {
+    borderWidth: 1,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  brandCluster: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  brandMarkBox: {
+    width: 46,
+    height: 46,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   authCard: {
     width: '100%',

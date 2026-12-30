@@ -26,7 +26,7 @@ export function FilterBar<T extends string = string>({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={[styles.row, { gap: spacing.sm }]}
+      contentContainerStyle={[styles.row, { gap: spacing.xs }]}
     >
       {options.map((option) => {
         const active = option.id === selectedId;
@@ -42,17 +42,19 @@ export function FilterBar<T extends string = string>({
                 backgroundColor: active
                   ? colors.primaryActionBg
                   : colors.surface,
-                borderColor: active ? colors.primaryActionBg : colors.border,
-                borderRadius: radius.md,
+                borderColor: active
+                  ? colors.primaryActionBg
+                  : colors.borderStrong,
+                borderRadius: radius.sm,
                 paddingHorizontal: spacing.md,
-                paddingVertical: spacing.sm,
+                paddingVertical: spacing.xs + 2,
                 opacity: pressed ? 0.85 : 1,
               },
             ]}
           >
             <AppText
               variant="secondary"
-              weight={active ? 'medium' : 'regular'}
+              weight={active ? 'semibold' : 'regular'}
               color={active ? 'onAccent' : 'secondary'}
             >
               {option.label}
@@ -71,7 +73,7 @@ const styles = StyleSheet.create({
   },
   chip: {
     borderWidth: 1,
-    minHeight: 36,
+    minHeight: 34,
     justifyContent: 'center',
   },
 });

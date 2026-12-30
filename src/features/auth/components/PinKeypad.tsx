@@ -57,7 +57,7 @@ export function PinKeypad({
                 styles.pinBox,
                 {
                   height: layout.controlHeightLg,
-                  borderRadius: radius.md,
+                  borderRadius: radius.sm,
                   backgroundColor: isFilled
                     ? colors.surfaceRaised
                     : colors.surface,
@@ -105,7 +105,7 @@ export function PinKeypad({
                     styles.keyButton,
                     {
                       minHeight: layout.controlHeightLg,
-                      borderRadius: radius.md,
+                      borderRadius: radius.sm,
                       backgroundColor: isAction
                         ? colors.surfaceRaised
                         : colors.surface,

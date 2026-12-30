@@ -107,6 +107,7 @@ export function AppBarChart({
 
           {data.map((point, index) => {
             const centerX = index * slotWidth + slotWidth / 2;
+            const isLatest = index === data.length - 1;
             const primaryHeight = Math.max(
               point.primaryValue > 0 ? 4 : 0,
               (point.primaryValue / scaleMax) * (chartHeight - 12)
@@ -130,8 +131,9 @@ export function AppBarChart({
                     y={chartHeight - primaryHeight - 1}
                     width={barWidth}
                     height={primaryHeight}
-                    rx={3}
+                    rx={1}
                     fill={colors.accent}
+                    fillOpacity={isLatest ? 1 : 0.48}
                   />
                 ) : null}
                 {hasSecondary && secondaryHeight > 0 ? (
@@ -140,8 +142,9 @@ export function AppBarChart({
                     y={chartHeight - secondaryHeight - 1}
                     width={barWidth}
                     height={secondaryHeight}
-                    rx={3}
+                    rx={1}
                     fill={colors.warning}
+                    fillOpacity={isLatest ? 1 : 0.55}
                   />
                 ) : null}
               </React.Fragment>

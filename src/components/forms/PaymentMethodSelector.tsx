@@ -97,9 +97,9 @@ export function PaymentMethodSelector({
                   borderColor: active
                     ? colors.primaryActionBg
                     : colors.borderStrong,
-                  borderRadius: radius.md,
+                  borderRadius: radius.sm,
                   paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.sm,
+                  paddingVertical: spacing.xs + 2,
                   gap: spacing.xs,
                   opacity: pressed ? 0.85 : 1,
                 },

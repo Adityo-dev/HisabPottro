@@ -105,8 +105,8 @@ export function FloatingTabBar({
                     styles.centerCircle,
                     {
                       backgroundColor: colors.dockActive,
-                      borderRadius: radius.md,
-                      borderColor: colors.dockBg,
+                      borderRadius: radius.sm,
+                      borderColor: colors.dockBorder,
                     },
                   ]}
                 >
@@ -130,7 +130,9 @@ export function FloatingTabBar({
               style={({ pressed }) => [
                 styles.tabButton,
                 {
-                  borderRadius: radius.sm,
+                  borderRadius: radius.xs,
+                  borderTopWidth: isFocused ? 2 : 0,
+                  borderTopColor: isFocused ? colors.dockActive : 'transparent',
                   opacity: pressed ? 0.78 : 1,
                 },
               ]}
@@ -181,14 +183,14 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   centerSlot: {
-    width: 60,
+    width: 58,
     alignItems: 'center',
     justifyContent: 'center',
   },
   centerCircle: {
-    width: 48,
-    height: 48,
-    borderWidth: 2,
+    width: 44,
+    height: 44,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

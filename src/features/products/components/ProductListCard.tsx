@@ -59,7 +59,7 @@ export function ProductListCard({
               {
                 backgroundColor: colors.surfaceRaised,
                 borderColor: colors.border,
-                borderRadius: radius.md,
+                borderRadius: radius.sm,
               },
             ]}
           >

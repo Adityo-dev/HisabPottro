@@ -57,8 +57,8 @@ export function AppBottomSheet({
               {
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
-                borderTopLeftRadius: radius.md,
-                borderTopRightRadius: radius.md,
+                borderTopLeftRadius: radius.lg,
+                borderTopRightRadius: radius.lg,
                 paddingHorizontal: spacing.lg,
                 paddingTop: spacing.sm,
                 paddingBottom: Math.max(insets.bottom, spacing.lg),
@@ -69,7 +69,7 @@ export function AppBottomSheet({
             <View
               style={[
                 styles.handle,
-                { backgroundColor: colors.borderStrong, borderRadius: radius.full },
+                { backgroundColor: colors.borderStrong, borderRadius: radius.xs },
               ]}
             />
             {title ? (

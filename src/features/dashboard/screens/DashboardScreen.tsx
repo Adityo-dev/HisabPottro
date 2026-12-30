@@ -19,7 +19,6 @@ import {
   AppScreen,
   AppSectionHeader,
   AppText,
-  ArcGauge,
   CurrencyText,
   EmptyState,
   ErrorState,
@@ -77,7 +76,7 @@ export function DashboardScreen() {
       id: 'sale',
       label: 'বিক্রি',
       icon: (
-        <ReceiptText size={20} strokeWidth={1.6} color={colors.accentText} />
+        <ReceiptText size={18} strokeWidth={1.6} color={colors.accentText} />
       ),
       onPress: () => router.push(ROUTES.tabs.sales),
     },
@@ -85,20 +84,20 @@ export function DashboardScreen() {
       id: 'purchase',
       label: 'ক্রয় হিসাব',
       icon: (
-        <ShoppingBag size={20} strokeWidth={1.6} color={colors.accentText} />
+        <ShoppingBag size={18} strokeWidth={1.6} color={colors.accentText} />
       ),
       onPress: () => router.push(ROUTES.purchases.index),
     },
     {
       id: 'inventory',
       label: 'স্টক খাতা',
-      icon: <Package size={20} strokeWidth={1.6} color={colors.accentText} />,
+      icon: <Package size={18} strokeWidth={1.6} color={colors.accentText} />,
       onPress: () => router.push(ROUTES.inventory.index),
     },
     {
       id: 'parties',
       label: 'বাকি-খাতা',
-      icon: <Users size={20} strokeWidth={1.6} color={colors.accentText} />,
+      icon: <Users size={18} strokeWidth={1.6} color={colors.accentText} />,
       onPress: () => router.push(ROUTES.tabs.parties),
     },
   ] as const;
@@ -106,7 +105,10 @@ export function DashboardScreen() {
   const summary = dashboardQuery.data;
   const collectionProgress =
     summary && summary.periodSalesPaisa > 0
-      ? summary.periodCollectedPaisa / summary.periodSalesPaisa
+      ? Math.max(
+          0,
+          Math.min(1, summary.periodCollectedPaisa / summary.periodSalesPaisa)
+        )
       : 0;
   const collectionPercentLabel = formatPercent(
     Math.round(collectionProgress * 100),
@@ -126,6 +128,7 @@ export function DashboardScreen() {
       <DashboardHero
         contextLabel={contextLabel}
         totalCashPaisa={summary?.totalCashPaisa ?? 0}
+        periodNetProfitPaisa={summary?.periodNetProfitPaisa ?? 0}
         datePreset={datePreset}
         alertCount={alertCount}
         onChangeDatePreset={setDatePreset}
@@ -138,51 +141,60 @@ export function DashboardScreen() {
 
       <View
         style={[
-          styles.bodySheet,
+          styles.bodyArea,
           {
             backgroundColor: colors.background,
-            borderTopLeftRadius: radius.md,
-            borderTopRightRadius: radius.md,
             paddingHorizontal: spacing.lg,
-            paddingTop: spacing.xl,
+            paddingTop: spacing.lg,
             gap: spacing.lg,
           },
         ]}
       >
-        <View style={styles.quickActionGrid}>
-          {quickActions.map((action) => (
-            <Pressable
-              key={action.id}
-              accessibilityRole="button"
-              onPress={action.onPress}
-              style={({ pressed }) => [
-                styles.quickActionItem,
-                { opacity: pressed ? 0.8 : 1 },
-              ]}
-            >
-              <View
-                style={[
-                  styles.quickActionTile,
+        <AppCard padding="none">
+          <View style={styles.commandBar}>
+            {quickActions.map((action, index) => (
+              <Pressable
+                key={action.id}
+                accessibilityRole="button"
+                onPress={action.onPress}
+                style={({ pressed }) => [
+                  styles.commandCell,
                   {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.borderStrong,
-                    borderRadius: radius.md,
+                    borderRightColor: colors.border,
+                    borderRightWidth:
+                      index < quickActions.length - 1
+                        ? StyleSheet.hairlineWidth
+                        : 0,
+                    paddingVertical: spacing.md,
+                    paddingHorizontal: spacing.xs,
+                    opacity: pressed ? 0.8 : 1,
                   },
                 ]}
               >
-                {action.icon}
-              </View>
-              <AppText
-                variant="caption"
-                color="secondary"
-                weight="medium"
-                align="center"
-              >
-                {action.label}
-              </AppText>
-            </Pressable>
-          ))}
-        </View>
+                <View
+                  style={[
+                    styles.commandIconBox,
+                    {
+                      backgroundColor: colors.surfaceRaised,
+                      borderRadius: radius.sm,
+                    },
+                  ]}
+                >
+                  {action.icon}
+                </View>
+                <AppText
+                  variant="caption"
+                  color="secondary"
+                  weight="medium"
+                  align="center"
+                  numberOfLines={1}
+                >
+                  {action.label}
+                </AppText>
+              </Pressable>
+            ))}
+          </View>
+        </AppCard>
 
         {dashboardQuery.isLoading ? (
           <LoadingState label="হিসাব ও পরিসংখ্যান লোড হচ্ছে" />
@@ -197,7 +209,8 @@ export function DashboardScreen() {
               summary={summary}
               datePreset={datePreset}
               onPressSales={() => router.push(ROUTES.tabs.sales)}
-              onPressProducts={() => router.push(ROUTES.tabs.products)}
+              onPressPurchases={() => router.push(ROUTES.purchases.index)}
+              onPressProducts={() => router.push(ROUTES.inventory.index)}
               onPressParties={() => router.push(ROUTES.tabs.parties)}
               onPressMore={() => router.push(ROUTES.tabs.more)}
             />
@@ -223,20 +236,78 @@ export function DashboardScreen() {
 
             <AppCard padding="md">
               <View style={{ gap: spacing.md }}>
-                <AppSectionHeader title="নগদ আদায় ও বাকি অনুপাত" />
-                <ArcGauge
-                  progress={collectionProgress}
-                  centerValue={collectionPercentLabel}
-                  centerLabel="নগদ আদায়"
-                  leftValue={toBengaliDigits(summary.periodSalesCount)}
-                  leftLabel="চালান"
-                  rightValue={
-                    summary.periodDueSalesPaisa > 0
-                      ? `${toBengaliDigits(Math.round(summary.periodDueSalesPaisa / 100))} ৳`
-                      : '০ ৳'
-                  }
-                  rightLabel="নতুন বাকি"
-                />
+                <View style={styles.collectionTop}>
+                  <View style={{ gap: 2 }}>
+                    <AppText
+                      variant="secondary"
+                      color="secondary"
+                      weight="semibold"
+                    >
+                      নগদ আদায় ও বাকি অনুপাত
+                    </AppText>
+                    <AppText variant="caption" color="muted">
+                      নগদ আদায়ের হার ও বকেয়া তুলনা
+                    </AppText>
+                  </View>
+                  <AppText
+                    variant="figure"
+                    weight="semibold"
+                    color="positive"
+                    tabular
+                  >
+                    {collectionPercentLabel}
+                  </AppText>
+                </View>
+
+                <View
+                  style={[
+                    styles.progressTrack,
+                    {
+                      backgroundColor: colors.surfaceRaised,
+                      borderRadius: radius.xs,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.progressFill,
+                      {
+                        width: `${Math.round(collectionProgress * 100)}%`,
+                        backgroundColor: colors.accent,
+                        borderRadius: radius.xs,
+                      },
+                    ]}
+                  />
+                </View>
+
+                <View style={styles.collectionFooter}>
+                  <View style={styles.collectionStat}>
+                    <AppText variant="caption" color="muted">
+                      চালান
+                    </AppText>
+                    <AppText variant="subhead" weight="semibold" tabular>
+                      {toBengaliDigits(summary.periodSalesCount)}
+                    </AppText>
+                  </View>
+                  <View
+                    style={[
+                      styles.collectionStat,
+                      { alignItems: 'flex-end' },
+                    ]}
+                  >
+                    <AppText variant="caption" color="muted">
+                      নতুন বাকি
+                    </AppText>
+                    <CurrencyText
+                      paisa={summary.periodDueSalesPaisa}
+                      variant="subhead"
+                      weight="semibold"
+                      color={
+                        summary.periodDueSalesPaisa > 0 ? 'warning' : 'primary'
+                      }
+                    />
+                  </View>
+                </View>
               </View>
             </AppCard>
 
@@ -264,7 +335,7 @@ export function DashboardScreen() {
                           subtitle={`ন্যূনতম: ${formatQuantity(item.minStock, item.baseUnit)}`}
                           leftIcon={
                             <AlertTriangle
-                              size={18}
+                              size={17}
                               strokeWidth={1.5}
                               color={isOut ? colors.negative : colors.warning}
                             />
@@ -282,7 +353,7 @@ export function DashboardScreen() {
                               tone={isOut ? 'negative' : 'warning'}
                             />
                           }
-                          onPress={() => router.push(ROUTES.tabs.products)}
+                          onPress={() => router.push(ROUTES.inventory.index)}
                         />
                         {idx < summary.lowStockProducts.length - 1 ? (
                           <AppDivider />
@@ -309,19 +380,19 @@ export function DashboardScreen() {
                       leftIcon={
                         tx.kind === 'purchase' ? (
                           <ShoppingBag
-                            size={18}
+                            size={17}
                             strokeWidth={1.5}
                             color={colors.textSecondary}
                           />
                         ) : tx.isInflow ? (
                           <ArrowDownLeft
-                            size={18}
+                            size={17}
                             strokeWidth={1.5}
                             color={colors.positive}
                           />
                         ) : (
                           <ArrowUpRight
-                            size={18}
+                            size={17}
                             strokeWidth={1.5}
                             color={colors.negative}
                           />
@@ -398,24 +469,45 @@ const styles = StyleSheet.create({
     paddingTop: 0,
     gap: 0,
   },
-  bodySheet: {
-    marginTop: -12,
+  bodyArea: {
     flex: 1,
   },
-  quickActionGrid: {
+  commandBar: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'stretch',
   },
-  quickActionItem: {
+  commandCell: {
     flex: 1,
-    alignItems: 'center',
-    gap: 8,
-  },
-  quickActionTile: {
-    width: 48,
-    height: 48,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
+  },
+  commandIconBox: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  collectionTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  progressTrack: {
+    height: 8,
+    width: '100%',
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+  },
+  collectionFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  collectionStat: {
+    gap: 2,
   },
 });
