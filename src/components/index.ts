@@ -24,6 +24,7 @@ export * from './layout/AppScreen';
 export * from './layout/AppSectionHeader';
 export * from './layout/FloatingTabBar';
 
+export * from './data-display/AppBarChart';
 export * from './data-display/AppStatCard';
 export * from './data-display/ArcGauge';
 export * from './data-display/CurrencyText';

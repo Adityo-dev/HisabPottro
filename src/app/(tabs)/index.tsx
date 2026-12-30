@@ -1,7 +1,7 @@
 import React from 'react';
 
-import { DashboardShellScreen } from '@/features/dashboard/screens/DashboardShellScreen';
+import { DashboardScreen } from '@/features/dashboard/screens/DashboardScreen';
 
 export default function DashboardRoute() {
-  return <DashboardShellScreen />;
+  return <DashboardScreen />;
 }
