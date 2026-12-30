@@ -6,8 +6,8 @@ import {
   SlidersHorizontal,
   Users,
 } from 'lucide-react-native';
-import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { useAppTheme } from '@/lib/theme';
@@ -27,6 +27,27 @@ export function FloatingTabBar({
   insets,
 }: FloatingTabBarProps) {
   const { colors, fonts, radius, spacing } = useAppTheme();
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      return;
+    }
+    const showSub = Keyboard.addListener('keyboardDidShow', () => {
+      setKeyboardOpen(true);
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardOpen(false);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  if (keyboardOpen) {
+    return null;
+  }
 
   const renderIcon = (routeName: string, focused: boolean) => {
     const color = focused ? colors.dockActive : colors.dockInactive;

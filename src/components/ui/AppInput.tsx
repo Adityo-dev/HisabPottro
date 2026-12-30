@@ -68,6 +68,7 @@ export function AppInput({
             minHeight: multiline ? 88 : layout.controlHeightMd,
             backgroundColor: editable ? colors.surface : colors.surfaceRaised,
             borderColor,
+            borderWidth: focused || errorText ? 1.5 : 1,
             borderRadius: radius.sm,
             paddingHorizontal: spacing.md,
             gap: spacing.sm,
@@ -130,7 +131,10 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     paddingVertical: 0,
+    outlineWidth: 0,
+    outlineColor: 'transparent',
   },
   multilineInput: {
     minHeight: 68,

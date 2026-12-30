@@ -9,7 +9,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -59,6 +59,21 @@ export default function RootLayout() {
     NotoSansBengali_600SemiBold,
   });
   const [dbReady, setDbReady] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') {
+      return;
+    }
+    const styleId = 'hisabpottro-focus-reset';
+    if (document.getElementById(styleId)) {
+      return;
+    }
+    const styleEl = document.createElement('style');
+    styleEl.id = styleId;
+    styleEl.textContent =
+      'input, textarea, input:focus, textarea:focus, input:focus-visible, textarea:focus-visible { outline: none !important; box-shadow: none !important; }';
+    document.head.appendChild(styleEl);
+  }, []);
 
   useEffect(() => {
     let active = true;
