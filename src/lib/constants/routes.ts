@@ -13,11 +13,11 @@ export const ROUTES = {
   products: {
     new: '/products/new',
     detail: (id: string) => ({
-      pathname: '/products/[id]/index' as const,
+      pathname: '/products/[id]' as const,
       params: { id },
     }),
     edit: (id: string) => ({
-      pathname: '/products/[id]/edit' as const,
+      pathname: '/products/edit/[id]' as const,
       params: { id },
     }),
     categories: '/products/categories',
@@ -25,7 +25,7 @@ export const ROUTES = {
     csv: '/products/csv',
   },
   inventory: {
-    index: '/inventory/index',
+    index: '/inventory',
   },
   sales: {
     detail: (id: string) => ({
@@ -34,7 +34,7 @@ export const ROUTES = {
     }),
   },
   purchases: {
-    index: '/purchases/index',
+    index: '/purchases/list',
     new: '/purchases/new',
     detail: (id: string) => ({
       pathname: '/purchases/[id]' as const,

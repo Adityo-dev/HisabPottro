@@ -13,7 +13,7 @@ export default function PurchasesStackLayout() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen name="index" />
+      <Stack.Screen name="list" />
       <Stack.Screen name="new" />
       <Stack.Screen name="[id]" />
     </Stack>

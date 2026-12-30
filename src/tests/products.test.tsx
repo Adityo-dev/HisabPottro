@@ -175,6 +175,12 @@ describe('ProductListScreen', () => {
     expect(getByText('ডাভ ময়েশ্চারাইজিং সাবান')).toBeTruthy();
     expect(getByText('মোট ২টি পণ্য')).toBeTruthy();
 
+    await fireEvent.press(getByText('মিনিকেট চাল (৫ কেজি)'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/products/[id]',
+      params: { id: 'p-1' },
+    });
+
     await fireEvent.press(getByRole('button', { name: 'একাধিক নির্বাচন' }));
     expect(getByText('০টি নির্বাচিত')).toBeTruthy();
 

@@ -17,8 +17,8 @@ export default function ProductsStackLayout() {
       <Stack.Screen name="categories" />
       <Stack.Screen name="brands" />
       <Stack.Screen name="csv" />
-      <Stack.Screen name="[id]/index" />
-      <Stack.Screen name="[id]/edit" />
+      <Stack.Screen name="[id]" />
+      <Stack.Screen name="edit/[id]" />
     </Stack>
   );
 }
