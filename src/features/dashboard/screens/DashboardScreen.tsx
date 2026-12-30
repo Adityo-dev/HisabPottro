@@ -456,6 +456,10 @@ export function DashboardScreen() {
         lowStockProducts={summary?.lowStockProducts ?? []}
         topCustomerDues={summary?.topCustomerDues ?? []}
         onClose={() => setAlertsSheetOpen(false)}
+        onOpenAllNotifications={() => {
+          setAlertsSheetOpen(false);
+          router.push(ROUTES.notifications.index);
+        }}
       />
 
       <TransactionDetailSheet

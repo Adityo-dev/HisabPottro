@@ -15,6 +15,7 @@ import {
   AppText,
   FormField,
   HisabPottroMark,
+  LoginHeroIllustration,
 } from '@/components';
 import { APP_CONFIG } from '@/lib/constants/app';
 import { ROUTES } from '@/lib/constants/routes';
@@ -118,191 +119,232 @@ export function LoginScreen() {
   };
 
   return (
-    <AppScreen contentContainerStyle={styles.screenContent}>
-      <View style={[styles.centerWrap, { gap: spacing.lg }]}>
+    <AppScreen
+      padded={false}
+      backgroundColor={colors.heroBg}
+      contentContainerStyle={styles.screenContent}
+    >
+      <View style={styles.pageShell}>
         <View
           style={[
-            styles.brandBar,
+            styles.heroCanopy,
             {
               backgroundColor: colors.heroBg,
-              borderColor: colors.heroBorder,
-              borderRadius: radius.md,
-              padding: spacing.lg,
+              paddingHorizontal: spacing.lg,
+              paddingTop: spacing.lg,
+              paddingBottom: spacing.xxl + spacing.md,
             },
           ]}
         >
-          <View style={[styles.brandCluster, { gap: spacing.md }]}>
-            <View
-              style={[
-                styles.brandMarkBox,
-                {
-                  backgroundColor: colors.heroSurface,
-                  borderColor: colors.heroBorder,
-                  borderRadius: radius.sm,
-                },
-              ]}
-            >
-              <HisabPottroMark size={38} variant="forest" />
+          <View style={styles.heroInner}>
+            <View style={styles.topRow}>
+              <View style={[styles.brandCluster, { gap: spacing.sm }]}>
+                <View
+                  style={[
+                    styles.brandMarkBox,
+                    {
+                      backgroundColor: colors.heroSurface,
+                      borderColor: colors.heroBorder,
+                      borderRadius: radius.sm,
+                    },
+                  ]}
+                >
+                  <HisabPottroMark size={30} variant="forest" />
+                </View>
+                <View>
+                  <AppText
+                    variant="subhead"
+                    weight="semibold"
+                    style={{ color: colors.heroText }}
+                  >
+                    {APP_CONFIG.appNameBn}
+                  </AppText>
+                  <AppText
+                    variant="caption"
+                    style={{ color: colors.heroTextMuted }}
+                  >
+                    ব্যবসা ও দোকান হিসাব
+                  </AppText>
+                </View>
+              </View>
+
+              <AppIconButton
+                accessibilityLabel="থিম পরিবর্তন করুন"
+                variant="hero"
+                size={36}
+                onPress={toggleTheme}
+                icon={
+                  resolvedScheme === 'dark' ? (
+                    <Sun size={16} strokeWidth={1.5} color={colors.heroText} />
+                  ) : (
+                    <Moon size={16} strokeWidth={1.5} color={colors.heroText} />
+                  )
+                }
+              />
             </View>
-            <View style={{ flex: 1, gap: 2 }}>
+
+            <LoginHeroIllustration />
+
+            <View style={[styles.heroHeadlineWrap, { gap: 4 }]}>
               <AppText
                 variant="title"
                 weight="semibold"
+                align="center"
                 style={{ color: colors.heroText }}
               >
-                {APP_CONFIG.appNameBn}
+                দোকানের প্রতিদিনের সঠিক হিসাব
               </AppText>
               <AppText
                 variant="caption"
+                align="center"
                 style={{ color: colors.heroTextMuted }}
               >
-                ব্যবসা ও ট্রেডিং হিসাব টার্মিনাল
+                বিক্রি, বাকি-খাতা ও স্টক এক নিরাপদ জায়গায়
               </AppText>
             </View>
           </View>
-          <AppIconButton
-            accessibilityLabel="থিম পরিবর্তন করুন"
-            variant="hero"
-            size={38}
-            onPress={toggleTheme}
-            icon={
-              resolvedScheme === 'dark' ? (
-                <Sun size={17} strokeWidth={1.6} color={colors.heroText} />
-              ) : (
-                <Moon size={17} strokeWidth={1.6} color={colors.heroText} />
-              )
-            }
-          />
         </View>
 
-        <AppCard padding="lg" style={styles.authCard}>
-          <View style={{ gap: spacing.lg }}>
-            <AppSegmentedTabs<LoginMethod>
-              options={LOGIN_METHODS}
-              selectedId={method}
-              onSelect={(next) => {
-                setMethod(next);
-                setPinError(undefined);
-              }}
-            />
+        <View
+          style={[
+            styles.sheetOverlap,
+            {
+              paddingHorizontal: spacing.lg,
+              paddingBottom: spacing.xl,
+              marginTop: -spacing.lg,
+              gap: spacing.md,
+            },
+          ]}
+        >
+          <AppCard padding="lg" style={styles.authCard}>
+            <View style={{ gap: spacing.lg }}>
+              <AppSegmentedTabs<LoginMethod>
+                options={LOGIN_METHODS}
+                selectedId={method}
+                onSelect={(next) => {
+                  setMethod(next);
+                  setPinError(undefined);
+                }}
+              />
 
-            {method === 'password' ? (
-              <View style={{ gap: spacing.md }}>
-                <FormField
-                  control={control}
-                  name="phone"
-                  label="মোবাইল নম্বর"
-                  placeholder="০১৭১১-১১২২৩৩"
-                  keyboardType="phone-pad"
-                  numericMode={{ allowDecimal: false, allowNegative: false }}
-                  leftSlot={
-                    <Phone
-                      size={18}
-                      strokeWidth={1.5}
-                      color={colors.textMuted}
+              {method === 'password' ? (
+                <View style={{ gap: spacing.md }}>
+                  <FormField
+                    control={control}
+                    name="phone"
+                    label="মোবাইল নম্বর"
+                    placeholder="০১৭১১-১১২২৩৩"
+                    keyboardType="phone-pad"
+                    numericMode={{ allowDecimal: false, allowNegative: false }}
+                    leftSlot={
+                      <Phone
+                        size={18}
+                        strokeWidth={1.5}
+                        color={colors.textMuted}
+                      />
+                    }
+                  />
+
+                  <FormField
+                    control={control}
+                    name="password"
+                    label="পাসওয়ার্ড"
+                    placeholder="পাসওয়ার্ড লিখুন"
+                    secureTextEntry={!showPassword}
+                    leftSlot={
+                      <Lock
+                        size={18}
+                        strokeWidth={1.5}
+                        color={colors.textMuted}
+                      />
+                    }
+                    rightSlot={
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'
+                        }
+                        onPress={() => setShowPassword((prev) => !prev)}
+                        hitSlop={8}
+                      >
+                        {showPassword ? (
+                          <EyeOff
+                            size={18}
+                            strokeWidth={1.5}
+                            color={colors.textMuted}
+                          />
+                        ) : (
+                          <Eye
+                            size={18}
+                            strokeWidth={1.5}
+                            color={colors.textMuted}
+                          />
+                        )}
+                      </Pressable>
+                    }
+                  />
+
+                  <View style={styles.forgotRow}>
+                    <AppButton
+                      label="পাসওয়ার্ড ভুলে গেছেন?"
+                      variant="ghost"
+                      size="sm"
+                      onPress={() => {
+                        setForgotPhone(getValues('phone'));
+                        setForgotVisible(true);
+                      }}
                     />
-                  }
-                />
+                  </View>
 
-                <FormField
-                  control={control}
-                  name="password"
-                  label="পাসওয়ার্ড"
-                  placeholder="পাসওয়ার্ড লিখুন"
-                  secureTextEntry={!showPassword}
-                  leftSlot={
-                    <Lock
-                      size={18}
-                      strokeWidth={1.5}
-                      color={colors.textMuted}
-                    />
-                  }
-                  rightSlot={
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'
-                      }
-                      onPress={() => setShowPassword((prev) => !prev)}
-                      hitSlop={8}
-                    >
-                      {showPassword ? (
-                        <EyeOff
-                          size={18}
-                          strokeWidth={1.5}
-                          color={colors.textMuted}
-                        />
-                      ) : (
-                        <Eye
-                          size={18}
-                          strokeWidth={1.5}
-                          color={colors.textMuted}
-                        />
-                      )}
-                    </Pressable>
-                  }
-                />
-
-                <View style={styles.forgotRow}>
                   <AppButton
-                    label="পাসওয়ার্ড ভুলে গেছেন?"
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => {
-                      setForgotPhone(getValues('phone'));
-                      setForgotVisible(true);
-                    }}
+                    label="প্রবেশ করুন"
+                    variant="primary"
+                    size="lg"
+                    fullWidth
+                    loading={isSubmitting || passwordLogin.isPending}
+                    onPress={handlePasswordSubmit}
                   />
                 </View>
+              ) : (
+                <View style={{ gap: spacing.md }}>
+                  <AppInput
+                    label="মোবাইল নম্বর"
+                    placeholder="০১৭১১-১১২২৩৩"
+                    value={pinPhone}
+                    onChangeText={(text) => {
+                      setPinPhone(text);
+                      setPinError(undefined);
+                    }}
+                    keyboardType="phone-pad"
+                    numericMode={{ allowDecimal: false, allowNegative: false }}
+                    leftSlot={
+                      <Phone
+                        size={18}
+                        strokeWidth={1.5}
+                        color={colors.textMuted}
+                      />
+                    }
+                  />
 
-                <AppButton
-                  label="প্রবেশ করুন"
-                  variant="primary"
-                  size="lg"
-                  fullWidth
-                  loading={isSubmitting || passwordLogin.isPending}
-                  onPress={handlePasswordSubmit}
-                />
-              </View>
-            ) : (
-              <View style={{ gap: spacing.md }}>
-                <AppInput
-                  label="মোবাইল নম্বর"
-                  placeholder="০১৭১১-১১২২৩৩"
-                  value={pinPhone}
-                  onChangeText={(text) => {
-                    setPinPhone(text);
-                    setPinError(undefined);
-                  }}
-                  keyboardType="phone-pad"
-                  numericMode={{ allowDecimal: false, allowNegative: false }}
-                  leftSlot={
-                    <Phone
-                      size={18}
-                      strokeWidth={1.5}
-                      color={colors.textMuted}
-                    />
-                  }
-                />
+                  <PinKeypad
+                    pin={pinValue}
+                    onPinChange={(next) => {
+                      setPinValue(next);
+                      setPinError(undefined);
+                    }}
+                    onSubmit={handlePinSubmit}
+                    loading={pinLogin.isPending}
+                    errorText={pinError}
+                  />
+                </View>
+              )}
+            </View>
+          </AppCard>
 
-                <PinKeypad
-                  pin={pinValue}
-                  onPinChange={(next) => {
-                    setPinValue(next);
-                    setPinError(undefined);
-                  }}
-                  onSubmit={handlePinSubmit}
-                  loading={pinLogin.isPending}
-                  errorText={pinError}
-                />
-              </View>
-            )}
-          </View>
-        </AppCard>
-
-        <AppText variant="caption" color="muted" align="center">
-          অ্যাকাউন্ট লগইন ছাড়া অ্যাপের ভেতরে যাওয়া যাবে না
-        </AppText>
+          <AppText variant="caption" color="muted" align="center">
+            অ্যাকাউন্ট লগইন ছাড়া অ্যাপের ভেতরে যাওয়া যাবে না
+          </AppText>
+        </View>
       </View>
 
       <ForgotPasswordSheet
@@ -317,32 +359,46 @@ export function LoginScreen() {
 const styles = StyleSheet.create({
   screenContent: {
     flexGrow: 1,
-    justifyContent: 'center',
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: 0,
   },
-  centerWrap: {
+  pageShell: {
+    flexGrow: 1,
+    width: '100%',
+  },
+  heroCanopy: {
     width: '100%',
     alignItems: 'center',
   },
-  brandBar: {
+  heroInner: {
     width: '100%',
     maxWidth: 420,
-    borderWidth: 1,
+    gap: 12,
+  },
+  topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
   brandCluster: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
   },
   brandMarkBox: {
-    width: 46,
-    height: 46,
+    width: 38,
+    height: 38,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  heroHeadlineWrap: {
+    alignItems: 'center',
+  },
+  sheetOverlap: {
+    width: '100%',
+    alignItems: 'center',
   },
   authCard: {
     width: '100%',

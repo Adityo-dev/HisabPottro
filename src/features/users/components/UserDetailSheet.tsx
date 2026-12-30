@@ -1,0 +1,272 @@
+import { Edit3, KeyRound, Phone, Store, Trash2 } from 'lucide-react-native';
+import React, { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import {
+  AppBadge,
+  AppBottomSheet,
+  AppButton,
+  AppCard,
+  AppDivider,
+  AppSectionHeader,
+  AppText,
+  ConfirmDialog,
+  CurrencyText,
+  EmptyState,
+  ListItem,
+  LoadingState,
+} from '@/components';
+import { USER_ROLE_LABELS } from '@/lib/constants/app';
+import { useUiStore } from '@/lib/stores/ui.store';
+import { useAppTheme } from '@/lib/theme';
+import { formatDateTimeBn } from '@/lib/utils/date';
+import { toBengaliDigits } from '@/lib/utils/digits';
+
+import {
+  useMemberDetailQuery,
+  useSoftDeleteMemberMutation,
+} from '../hooks/useUsers';
+import type { TeamMemberItem } from '../types/user.types';
+
+export interface UserDetailSheetProps {
+  readonly memberId: string | null;
+  readonly isCurrentUser: boolean;
+  readonly canManageUsers: boolean;
+  readonly onClose: () => void;
+  readonly onEdit: (member: TeamMemberItem) => void;
+}
+
+export function UserDetailSheet({
+  memberId,
+  isCurrentUser,
+  canManageUsers,
+  onClose,
+  onEdit,
+}: UserDetailSheetProps) {
+  const { colors, radius, spacing } = useAppTheme();
+  const showToast = useUiStore((s) => s.showToast);
+  const detailQuery = useMemberDetailQuery(memberId);
+  const deleteMutation = useSoftDeleteMemberMutation();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const detail = detailQuery.data;
+
+  const handleDelete = async () => {
+    if (!detail) return;
+    try {
+      await deleteMutation.mutateAsync(detail.member.id);
+      setConfirmDelete(false);
+      onClose();
+      showToast('সদস্যকে তালিকা থেকে সরানো হয়েছে', 'success');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'সদস্য সরানো যায়নি',
+        'error'
+      );
+    }
+  };
+
+  return (
+    <AppBottomSheet
+      visible={Boolean(memberId)}
+      onClose={onClose}
+      title="সদস্যের বিবরণ ও কার্যক্রম"
+    >
+      <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+        {detailQuery.isLoading ? (
+          <LoadingState label="সদস্যের তথ্য লোড হচ্ছে..." />
+        ) : !detail ? (
+          <EmptyState
+            title="সদস্য পাওয়া যায়নি"
+            description="এই সদস্যের তথ্য মুছে ফেলা হয়ে থাকতে পারে।"
+          />
+        ) : (
+          <>
+            <AppCard padding="md">
+              <View style={{ gap: spacing.sm }}>
+                <View style={styles.headerRow}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <AppText variant="title" weight="semibold">
+                      {detail.member.fullName}
+                    </AppText>
+                    <View style={[styles.metaRow, { gap: spacing.xs }]}>
+                      <Phone size={14} strokeWidth={1.5} color={colors.textMuted} />
+                      <AppText variant="secondary" color="secondary" tabular>
+                        {toBengaliDigits(detail.member.phone)}
+                      </AppText>
+                    </View>
+                  </View>
+                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                    <AppBadge
+                      label={USER_ROLE_LABELS[detail.member.role]}
+                      tone="accent"
+                    />
+                    <AppBadge
+                      label={detail.member.isActive ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
+                      tone={detail.member.isActive ? 'positive' : 'negative'}
+                    />
+                  </View>
+                </View>
+
+                <AppDivider />
+
+                <View style={[styles.metaRow, { gap: spacing.xs }]}>
+                  <Store size={14} strokeWidth={1.5} color={colors.textMuted} />
+                  <AppText variant="caption" color="secondary">
+                    দোকান: {detail.member.shopName}
+                  </AppText>
+                </View>
+
+                <View style={[styles.metaRow, { gap: spacing.xs }]}>
+                  <KeyRound size={14} strokeWidth={1.5} color={colors.textMuted} />
+                  <AppText variant="caption" color="muted" tabular>
+                    ডেমো পিন: {toBengaliDigits(detail.member.demoPin)} · পাসওয়ার্ড:{' '}
+                    {detail.member.demoPassword}
+                  </AppText>
+                </View>
+
+                <View
+                  style={[
+                    styles.kpiStrip,
+                    {
+                      backgroundColor: colors.surfaceRaised,
+                      borderRadius: radius.sm,
+                      borderColor: colors.border,
+                      padding: spacing.sm,
+                      marginTop: spacing.xs,
+                    },
+                  ]}
+                >
+                  <View style={styles.kpiItem}>
+                    <AppText variant="caption" color="muted">
+                      মোট বিক্রি
+                    </AppText>
+                    <AppText variant="body" weight="semibold" tabular>
+                      {toBengaliDigits(detail.totalSalesCount)} টি
+                    </AppText>
+                  </View>
+                  <View style={styles.kpiItem}>
+                    <AppText variant="caption" color="muted">
+                      মোট ক্রয়
+                    </AppText>
+                    <AppText variant="body" weight="semibold" tabular>
+                      {toBengaliDigits(detail.totalPurchasesCount)} টি
+                    </AppText>
+                  </View>
+                  <View style={styles.kpiItem}>
+                    <AppText variant="caption" color="muted">
+                      খরচ এন্ট্রি
+                    </AppText>
+                    <AppText variant="body" weight="semibold" tabular>
+                      {toBengaliDigits(detail.totalExpensesCount)} টি
+                    </AppText>
+                  </View>
+                </View>
+              </View>
+            </AppCard>
+
+            {canManageUsers ? (
+              <View style={[styles.actionsRow, { gap: spacing.sm }]}>
+                <AppButton
+                  label="তথ্য ও রোল সম্পাদনা"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={
+                    <Edit3 size={16} strokeWidth={1.5} color={colors.textPrimary} />
+                  }
+                  onPress={() => onEdit(detail.member)}
+                  style={{ flex: 1 }}
+                />
+                {!isCurrentUser ? (
+                  <AppButton
+                    label="সরান"
+                    variant="danger"
+                    size="sm"
+                    leftIcon={
+                      <Trash2
+                        size={16}
+                        strokeWidth={1.5}
+                        color={colors.primaryActionText}
+                      />
+                    }
+                    onPress={() => setConfirmDelete(true)}
+                  />
+                ) : null}
+              </View>
+            ) : null}
+
+            <View style={{ gap: spacing.sm }}>
+              <AppSectionHeader title="সাম্প্রতিক কাজের ইতিহাস" />
+              {detail.activities.length === 0 ? (
+                <AppCard padding="md">
+                  <AppText variant="secondary" color="muted">
+                    এই সদস্যের মাধ্যমে কোনো লেনদেন এখনো রেকর্ড হয়নি।
+                  </AppText>
+                </AppCard>
+              ) : (
+                <AppCard padding="none">
+                  {detail.activities.map((act, idx) => (
+                    <React.Fragment key={act.id}>
+                      <ListItem
+                        title={act.title}
+                        subtitle={`${act.subtitle} · ${formatDateTimeBn(act.occurredAt)}`}
+                        rightContent={
+                          act.amountPaisa !== null ? (
+                            <CurrencyText
+                              paisa={act.amountPaisa}
+                              variant="secondary"
+                              weight="semibold"
+                            />
+                          ) : (
+                            <AppBadge label="স্টক" tone="neutral" />
+                          )
+                        }
+                      />
+                      {idx < detail.activities.length - 1 ? <AppDivider /> : null}
+                    </React.Fragment>
+                  ))}
+                </AppCard>
+              )}
+            </View>
+          </>
+        )}
+      </View>
+
+      <ConfirmDialog
+        visible={confirmDelete}
+        title="সদস্য সরিয়ে ফেলবেন?"
+        description="এই সদস্যের অ্যাকাউন্টটি আর্কাইভ হবে এবং আর লগইন করতে পারবে না।"
+        confirmLabel="হ্যাঁ, সরান"
+        cancelLabel="বাতিল"
+        destructive
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => void handleDelete()}
+      />
+    </AppBottomSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  kpiStrip: {
+    flexDirection: 'row',
+    borderWidth: 1,
+  },
+  kpiItem: {
+    flex: 1,
+    gap: 2,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+});

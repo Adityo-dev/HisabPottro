@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import {
   AppBadge,
   AppBottomSheet,
+  AppButton,
   AppCard,
   AppDivider,
   AppSectionHeader,
@@ -26,6 +27,7 @@ export interface AlertsSheetProps {
   readonly lowStockProducts: readonly LowStockProductItem[];
   readonly topCustomerDues: readonly CustomerDueSummary[];
   readonly onClose: () => void;
+  readonly onOpenAllNotifications?: () => void;
 }
 
 export function AlertsSheet({
@@ -33,6 +35,7 @@ export function AlertsSheet({
   lowStockProducts,
   topCustomerDues,
   onClose,
+  onOpenAllNotifications,
 }: AlertsSheetProps) {
   const { colors, spacing } = useAppTheme();
   const hasAny = lowStockProducts.length > 0 || topCustomerDues.length > 0;
@@ -117,6 +120,15 @@ export function AlertsSheet({
               ))}
             </AppCard>
           </View>
+        ) : null}
+
+        {onOpenAllNotifications ? (
+          <AppButton
+            label="সব সতর্কতা ও নোটিফিকেশন দেখুন"
+            variant="secondary"
+            onPress={onOpenAllNotifications}
+            fullWidth
+          />
         ) : null}
       </View>
     </AppBottomSheet>

@@ -417,3 +417,36 @@ export async function ensureShopDataSeeded(): Promise<void> {
   }
   return seedPromise;
 }
+
+const TABLES_RESET_ORDER = [
+  'sale_items',
+  'purchase_items',
+  'payments',
+  'ledger_entries',
+  'cashbook_entries',
+  'stock_movements',
+  'expenses',
+  'expense_categories',
+  'sales',
+  'purchases',
+  'product_variants',
+  'products',
+  'customers',
+  'suppliers',
+  'categories',
+  'brands',
+  'shop_settings',
+  'users',
+  'shops',
+] as const;
+
+export async function resetShopDemoData(): Promise<void> {
+  const db = await getDatabase();
+  await db.withTransactionAsync(async () => {
+    for (const table of TABLES_RESET_ORDER) {
+      await db.runAsync(`DELETE FROM ${table}`);
+    }
+  });
+  seedPromise = null;
+  await ensureShopDataSeeded();
+}

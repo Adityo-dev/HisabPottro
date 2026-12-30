@@ -65,4 +65,19 @@ export const ROUTES = {
   reports: {
     index: '/reports',
   },
+  users: {
+    index: '/users',
+  },
+  receipts: {
+    index: '/receipts',
+  },
+  voiceAssistant: {
+    index: '/voice-assistant',
+  },
+  notifications: {
+    index: '/notifications',
+  },
+  settings: {
+    index: '/settings',
+  },
 } as const;

@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import {
   BarChart3,
+  Bell,
   BookOpen,
   CreditCard,
   Layers,
@@ -52,10 +53,6 @@ export function MoreShellScreen() {
   const sessionQuery = useActiveSessionQuery();
 
   const [logoutVisible, setLogoutVisible] = useState(false);
-
-  const handleModulePress = (name: string) => {
-    showToast(`${name} মডিউল পরবর্তী ধাপে যুক্ত হবে`, 'info');
-  };
 
   const handleConfirmLogout = () => {
     setLogoutVisible(false);
@@ -161,11 +158,11 @@ export function MoreShellScreen() {
           />
           <ListItem
             title="রসিদ ও প্রিন্ট"
-            subtitle="58mm, 80mm ও PDF রসিদ প্রিভিউ"
+            subtitle="৫৮ মিমি, ৮০ মিমি ও PDF রসিদ প্রিভিউ"
             leftIcon={<Printer size={18} strokeWidth={1.5} color={colors.textSecondary} />}
             showChevron
             showBottomDivider
-            onPress={() => handleModulePress('রসিদ ও প্রিন্ট')}
+            onPress={() => router.push(ROUTES.receipts.index)}
           />
           <ListItem
             title="বাংলা ভয়েস অ্যাসিস্ট্যান্ট"
@@ -173,14 +170,22 @@ export function MoreShellScreen() {
             leftIcon={<Mic size={18} strokeWidth={1.5} color={colors.textSecondary} />}
             showChevron
             showBottomDivider
-            onPress={() => handleModulePress('ভয়েস অ্যাসিস্ট্যান্ট')}
+            onPress={() => router.push(ROUTES.voiceAssistant.index)}
           />
           <ListItem
             title="ইউজার ও রোল"
             subtitle="পারিবারিক সদস্য ও অনুমতি নিয়ন্ত্রণ"
             leftIcon={<Shield size={18} strokeWidth={1.5} color={colors.textSecondary} />}
             showChevron
-            onPress={() => handleModulePress('ইউজার ও রোল')}
+            showBottomDivider
+            onPress={() => router.push(ROUTES.users.index)}
+          />
+          <ListItem
+            title="নোটিফিকেশন কেন্দ্র"
+            subtitle="কম স্টক, মেয়াদ ও বাকি তাগাদা সতর্কতা"
+            leftIcon={<Bell size={18} strokeWidth={1.5} color={colors.textSecondary} />}
+            showChevron
+            onPress={() => router.push(ROUTES.notifications.index)}
           />
         </AppCard>
       </View>
@@ -200,10 +205,10 @@ export function MoreShellScreen() {
             />
             <ListItem
               title="দোকানের তথ্য ও ব্যাকআপ"
-              subtitle="Phase 7-এ যুক্ত হবে"
+              subtitle="দোকান প্রোফাইল, বিলিং নিয়ম, পাসওয়ার্ড ও রিসেট"
               leftIcon={<Settings size={18} strokeWidth={1.5} color={colors.textSecondary} />}
               showChevron
-              onPress={() => handleModulePress('সেটিংস')}
+              onPress={() => router.push(ROUTES.settings.index)}
             />
           </View>
         </AppCard>
