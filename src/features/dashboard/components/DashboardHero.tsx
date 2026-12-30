@@ -58,7 +58,7 @@ export function DashboardHero({
   onCollectDue,
 }: DashboardHeroProps) {
   const { colors, radius, resolvedScheme, spacing } = useAppTheme();
-  const [hideBalance, setHideBalance] = useState(false);
+  const [hideBalance, setHideBalance] = useState(true);
 
   return (
     <View
@@ -210,17 +210,28 @@ export function DashboardHero({
             <AppText variant="caption" style={{ color: colors.heroTextMuted }}>
               নিট লাভ:{' '}
             </AppText>
-            <CurrencyText
-              paisa={periodNetProfitPaisa}
-              variant="caption"
-              weight="semibold"
-              style={{
-                color:
-                  periodNetProfitPaisa >= 0
-                    ? colors.heroAccent
-                    : colors.heroText,
-              }}
-            />
+            {hideBalance ? (
+              <AppText
+                variant="caption"
+                weight="semibold"
+                tabular
+                style={{ color: colors.heroTextMuted }}
+              >
+                ••••
+              </AppText>
+            ) : (
+              <CurrencyText
+                paisa={periodNetProfitPaisa}
+                variant="caption"
+                weight="semibold"
+                style={{
+                  color:
+                    periodNetProfitPaisa >= 0
+                      ? colors.heroAccent
+                      : colors.heroText,
+                }}
+              />
+            )}
           </View>
         </View>
 

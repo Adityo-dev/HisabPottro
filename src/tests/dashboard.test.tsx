@@ -131,12 +131,14 @@ describe('DashboardScreen and AppBarChart', () => {
       .spyOn(dashboardRepository, 'getSummary')
       .mockResolvedValue(MOCK_SUMMARY);
 
-    const { findByText, getByText, client } = await renderWithProviders(
+    const { findByText, getByRole, getByText, client } = await renderWithProviders(
       <DashboardScreen />
     );
 
     expect(await findByText('বিক্রি · মোঃ সাইফুল ইসলাম')).toBeTruthy();
     expect(getByText('হিসাবপত্তর')).toBeTruthy();
+    expect(getByText('৳ ••••••')).toBeTruthy();
+    await fireEvent.press(getByRole('button', { name: 'টাকা দেখান' }));
     expect(getByText('৳ ২,৫০০.০০')).toBeTruthy();
     expect(getByText('ডাভ ময়েশ্চারাইজিং সাবান')).toBeTruthy();
     expect(getByText('গত ৭ দিনের বিক্রি ও খরচ')).toBeTruthy();
