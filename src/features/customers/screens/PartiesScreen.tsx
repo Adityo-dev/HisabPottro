@@ -224,7 +224,7 @@ export function PartiesScreen() {
                         style={styles.halfBtn}
                       />
                       <AppButton
-                        label="বাকি আদায়"
+                        label="বাকি / আদায়"
                         variant={hasDue ? 'primary' : 'secondary'}
                         size="sm"
                         onPress={() => setCollectTarget(customer)}

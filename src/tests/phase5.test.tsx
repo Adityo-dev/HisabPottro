@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -10,10 +10,12 @@ import {
 } from '@/components';
 import { categoryRepository } from '@/features/categories/repository/categoryRepository';
 import {
+  addDueFormSchema,
   customerFormSchema,
   dueCollectionFormSchema,
 } from '@/features/customers/schemas/customer.schema';
 import { customerRepository } from '@/features/customers/repository/customerRepository';
+import { CustomerDetailScreen } from '@/features/customers/screens/CustomerDetailScreen';
 import { PartiesScreen } from '@/features/customers/screens/PartiesScreen';
 import { inventoryRepository } from '@/features/inventory/repository/inventoryRepository';
 import {
@@ -434,6 +436,122 @@ describe('SalesScreen & PurchaseListScreen', () => {
 
     await fireEvent.press(getByText('নতুন ক্রয়'));
     expect(mockPush).toHaveBeenCalledWith('/purchases/new');
+
+    client.clear();
+  });
+});
+
+describe('Unified Customer Khata (CustomerDetailScreen)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('shows all credit-taken, payment, and prior balance entries in one single list and records new due & collection', async () => {
+    const addDueParsed = addDueFormSchema.parse({
+      amountText: '৩৫০',
+      note: 'চাল ও তেল বাকি',
+    });
+    expect(addDueParsed.amountText).toBe('৩৫০');
+
+    jest.spyOn(customerRepository, 'getCustomerById').mockResolvedValue({
+      id: 'test-id',
+      shopId: 'shop-1',
+      name: 'রফিকুল ইসলাম',
+      phone: '01799887766',
+      address: 'মিরপুর ২',
+      notes: null,
+      totalPurchasePaisa: 65000,
+      totalDebitPaisa: 115000,
+      totalPaidPaisa: 30000,
+      currentDuePaisa: 85000,
+      saleCount: 1,
+      createdAt: '2026-12-01T08:00:00.000Z',
+      ledgerEntries: [
+        {
+          id: 'le-4',
+          entryType: 'SALE_CHARGE',
+          debitPaisa: 45000,
+          creditPaisa: 0,
+          runningBalancePaisa: 85000,
+          referenceType: 'sale',
+          referenceId: 'sale-9',
+          invoiceNo: 'INV-009',
+          note: 'বিক্রয় বিল বাকি',
+          entryDate: '2026-12-30T11:00:00.000Z',
+        },
+        {
+          id: 'le-3',
+          entryType: 'DUE_COLLECTION',
+          debitPaisa: 0,
+          creditPaisa: 30000,
+          runningBalancePaisa: 40000,
+          referenceType: 'payment',
+          referenceId: 'pay-3',
+          paymentMethod: 'bkash',
+          note: 'বিকাশে আংশিক শোধ',
+          entryDate: '2026-12-28T15:00:00.000Z',
+        },
+        {
+          id: 'le-2',
+          entryType: 'KHATA_DUE',
+          debitPaisa: 20000,
+          creditPaisa: 0,
+          runningBalancePaisa: 70000,
+          referenceType: 'khata_due',
+          referenceId: 'kd-2',
+          note: 'পরবর্তীতে চিনি ও ডাল বাকি',
+          entryDate: '2026-12-25T10:00:00.000Z',
+        },
+        {
+          id: 'le-1',
+          entryType: 'OPENING_BALANCE',
+          debitPaisa: 50000,
+          creditPaisa: 0,
+          runningBalancePaisa: 50000,
+          referenceType: 'opening',
+          referenceId: 'test-id',
+          note: 'পূর্বের বাকি হিসাব',
+          entryDate: '2026-12-01T08:00:00.000Z',
+        },
+      ],
+      paymentHistory: [],
+    });
+
+    const addDueSpy = jest
+      .spyOn(customerRepository, 'addCustomerDue')
+      .mockResolvedValue('kd-new');
+
+    const { client, renderPromise } = renderWithProviders(
+      <CustomerDetailScreen />
+    );
+    const { findByText, getByPlaceholderText, getByText, queryByText } =
+      await renderPromise;
+
+    expect(await findByText('সম্পূর্ণ লেনদেনের খাতা')).toBeTruthy();
+    expect(queryByText('পেমেন্ট ইতিহাস')).toBeNull();
+    expect(getByText('পূর্বের জের')).toBeTruthy();
+    expect(getByText('খাতায় নতুন বাকি')).toBeTruthy();
+    expect(getByText('বিকাশ')).toBeTruthy();
+    expect(getByText('INV-009')).toBeTruthy();
+
+    await fireEvent.press(getByText('বাকি দিলাম (+)'));
+    const amountInput = await findByText('নতুন বাকির পরিমাণ (টাকা)');
+    expect(amountInput).toBeTruthy();
+
+    await fireEvent.changeText(getByPlaceholderText('০.০০'), '৩৫০');
+    await fireEvent.changeText(
+      getByPlaceholderText('যেমন: মিনিকেট চাল ৫ কেজি ও সয়াবিন তেল'),
+      'চাল ৫ কেজি'
+    );
+    await fireEvent.press(getByText('বাকি খাতায় তুলুন'));
+
+    await waitFor(() => {
+      expect(addDueSpy).toHaveBeenCalledWith(expect.any(String), {
+        customerId: 'test-id',
+        amountPaisa: 35000,
+        note: 'চাল ৫ কেজি',
+      });
+    });
 
     client.clear();
   });

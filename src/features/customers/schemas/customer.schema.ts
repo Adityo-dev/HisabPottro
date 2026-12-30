@@ -44,3 +44,13 @@ export const dueCollectionFormSchema = z.object({
 });
 
 export type DueCollectionFormValues = z.infer<typeof dueCollectionFormSchema>;
+
+export const addDueFormSchema = z.object({
+  amountText: z
+    .string()
+    .trim()
+    .refine((val) => parseInputToPaisa(val) > 0, 'বাকির পরিমাণ ০-এর বেশি হতে হবে'),
+  note: z.string().trim().max(160, 'বিবরণ ১৬০ অক্ষরের মধ্যে রাখুন').optional(),
+});
+
+export type AddDueFormValues = z.infer<typeof addDueFormSchema>;

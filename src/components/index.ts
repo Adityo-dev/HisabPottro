@@ -32,6 +32,7 @@ export * from './data-display/AppStatCard';
 export * from './data-display/ArcGauge';
 export * from './data-display/CurrencyText';
 export * from './data-display/FilterBar';
+export * from './data-display/LedgerTimelineCard';
 export * from './data-display/ListItem';
 
 export * from './forms/FormField';

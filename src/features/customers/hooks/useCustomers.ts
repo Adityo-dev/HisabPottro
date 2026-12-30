@@ -5,7 +5,11 @@ import { queryKeys } from '@/lib/query/queryClient';
 import { useSessionStore } from '@/lib/stores/session.store';
 
 import { customerRepository } from '../repository/customerRepository';
-import type { CollectDueInput, SaveCustomerInput } from '../types/customer.types';
+import type {
+  AddCustomerDueInput,
+  CollectDueInput,
+  SaveCustomerInput,
+} from '../types/customer.types';
 
 export function useCustomersQuery(params?: { search?: string; dueOnly?: boolean }) {
   const shopId = useSessionStore((s) => s.currentShopId) ?? SEED_SHOPS[0]!.id;
@@ -77,6 +81,19 @@ export function useCollectDueMutation() {
   return useMutation({
     mutationFn: (input: CollectDueInput) =>
       customerRepository.collectDue(shopId, userId, input),
+    onSuccess: (_, input) => {
+      invalidate(input.customerId);
+    },
+  });
+}
+
+export function useAddCustomerDueMutation() {
+  const shopId = useSessionStore((s) => s.currentShopId) ?? SEED_SHOPS[0]!.id;
+  const invalidate = useCustomerInvalidate();
+
+  return useMutation({
+    mutationFn: (input: AddCustomerDueInput) =>
+      customerRepository.addCustomerDue(shopId, input),
     onSuccess: (_, input) => {
       invalidate(input.customerId);
     },

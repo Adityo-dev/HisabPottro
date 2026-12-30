@@ -26,6 +26,7 @@ export type LedgerEntryType =
   | 'SALE_CHARGE'
   | 'SALE_PAYMENT'
   | 'SALE_RETURN_CREDIT'
+  | 'KHATA_DUE'
   | 'PURCHASE_BILL'
   | 'PURCHASE_PAYMENT'
   | 'PURCHASE_RETURN_DEBIT'

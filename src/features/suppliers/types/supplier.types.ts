@@ -24,6 +24,7 @@ export interface SupplierLedgerItem {
   readonly runningPayablePaisa: number;
   readonly referenceType: string;
   readonly referenceId: string;
+  readonly paymentMethod?: PaymentMethodCode | null;
   readonly note: string | null;
   readonly entryDate: string;
 }

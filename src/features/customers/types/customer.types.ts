@@ -9,6 +9,7 @@ export interface CustomerListItem {
   readonly address: string;
   readonly notes: string | null;
   readonly totalPurchasePaisa: number;
+  readonly totalDebitPaisa?: number;
   readonly totalPaidPaisa: number;
   readonly currentDuePaisa: number;
   readonly saleCount: number;
@@ -23,6 +24,8 @@ export interface CustomerLedgerItem {
   readonly runningBalancePaisa: number;
   readonly referenceType: string;
   readonly referenceId: string;
+  readonly paymentMethod?: PaymentMethodCode | null;
+  readonly invoiceNo?: string | null;
   readonly note: string | null;
   readonly entryDate: string;
 }
@@ -51,6 +54,12 @@ export interface SaveCustomerInput {
 export interface CollectDueInput {
   readonly customerId: string;
   readonly method: PaymentMethodCode;
+  readonly amountPaisa: number;
+  readonly note: string | null;
+}
+
+export interface AddCustomerDueInput {
+  readonly customerId: string;
   readonly amountPaisa: number;
   readonly note: string | null;
 }

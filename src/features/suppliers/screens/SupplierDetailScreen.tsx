@@ -1,50 +1,43 @@
 import { useLocalSearchParams } from 'expo-router';
 import {
-  Banknote,
   Building2,
   MapPin,
   Pencil,
   Phone,
   Wallet,
 } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
-  AppBadge,
   AppButton,
   AppCard,
-  AppDivider,
   AppHeader,
   AppIconButton,
   AppScreen,
-  AppSegmentedTabs,
+  AppSectionHeader,
   AppStatCard,
   AppText,
   CurrencyText,
-  EmptyState,
   ErrorState,
+  LedgerTimelineCard,
   LoadingState,
+  type LedgerTimelineRowData,
 } from '@/components';
 import { PAYMENT_METHOD_LABELS } from '@/lib/constants/app';
 import { useAppTheme } from '@/lib/theme';
 import type { LedgerEntryType } from '@/lib/types/common.types';
-import { formatDateTimeBn } from '@/lib/utils/date';
 import { toBengaliDigits } from '@/lib/utils/digits';
 
 import { SupplierFormSheet } from '../components/SupplierFormSheet';
 import { SupplierPaymentSheet } from '../components/SupplierPaymentSheet';
 import { useSupplierDetailQuery } from '../hooks/useSuppliers';
 
-const DETAIL_TABS = [
-  { id: 'ledger', label: 'পূর্ণ লেজার' },
-  { id: 'payments', label: 'পরিশোধ ইতিহাস' },
-] as const;
-
 const LEDGER_LABELS: Record<LedgerEntryType, string> = {
   SALE_CHARGE: 'বিক্রি বিল',
   SALE_PAYMENT: 'নগদ জমা',
   SALE_RETURN_CREDIT: 'বিক্রি রিটার্ন',
+  KHATA_DUE: 'খাতায় নতুন বাকি',
   PURCHASE_BILL: 'ক্রয় বিল',
   PURCHASE_PAYMENT: 'ক্রয়ের বিপরীতে পরিশোধ',
   PURCHASE_RETURN_DEBIT: 'ক্রয় রিটার্ন',
@@ -58,18 +51,42 @@ export function SupplierDetailScreen() {
   const { colors, radius, spacing } = useAppTheme();
 
   const detailQuery = useSupplierDetailQuery(id ?? '');
-  const [tab, setTab] = useState<'ledger' | 'payments'>('ledger');
   const [editOpen, setEditOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
 
   const supplier = detailQuery.data;
+
+  const timelineEntries = useMemo<readonly LedgerTimelineRowData[]>(() => {
+    if (!supplier) return [];
+    return supplier.ledgerEntries.map((entry) => {
+      const isBill = entry.creditPaisa > 0;
+      const methodLabel = entry.paymentMethod
+        ? PAYMENT_METHOD_LABELS[entry.paymentMethod]
+        : null;
+
+      return {
+        id: entry.id,
+        direction: isBill ? 'increase' : 'decrease',
+        title: LEDGER_LABELS[entry.entryType],
+        badgeLabel: methodLabel,
+        timestamp: entry.entryDate,
+        note: entry.note,
+        amountPaisa: isBill ? entry.creditPaisa : entry.debitPaisa,
+        runningBalancePaisa: entry.runningPayablePaisa,
+        increaseLabel: 'ক্রয়/দেনা',
+        decreaseLabel: 'পরিশোধ',
+        runningLabel: 'দেনা',
+        increaseTone: 'warning',
+      };
+    });
+  }, [supplier]);
 
   return (
     <AppScreen
       header={
         <AppHeader
           title={supplier?.companyName ?? 'সাপ্লায়ার খাতা'}
-          subtitle={supplier?.name ?? 'সাপ্লায়ার লেজার ও দেনা হিসাব'}
+          subtitle={supplier?.name ?? 'একই তালিকায় ক্রয় ও পরিশোধের হিসাব'}
           showBack
           rightAction={
             supplier ? (
@@ -98,7 +115,7 @@ export function SupplierDetailScreen() {
           onRetry={() => void detailQuery.refetch()}
         />
       ) : (
-        <View style={{ gap: spacing.lg }}>
+        <View style={{ gap: spacing.lg, paddingBottom: spacing.xl }}>
           <AppCard padding="md">
             <View style={{ gap: spacing.sm }}>
               <View style={styles.infoRow}>
@@ -113,7 +130,7 @@ export function SupplierDetailScreen() {
               </View>
               <View style={styles.infoRow}>
                 <Phone size={16} strokeWidth={1.5} color={colors.textMuted} />
-                <AppText variant="body" color="secondary">
+                <AppText variant="body" color="secondary" tabular>
                   {toBengaliDigits(supplier.phone)}
                 </AppText>
               </View>
@@ -179,130 +196,22 @@ export function SupplierDetailScreen() {
             fullWidth
           />
 
-          <AppSegmentedTabs
-            options={DETAIL_TABS}
-            selectedId={tab}
-            onSelect={setTab}
-          />
-
-          {tab === 'ledger' ? (
-            supplier.ledgerEntries.length === 0 ? (
-              <EmptyState
-                title="কোনো লেজার এন্ট্রি নেই"
-                description="এই সাপ্লায়ারের কোনো দেনা বা ক্রয়ের হিসাব নেই।"
-              />
-            ) : (
-              <AppCard padding="none">
-                {supplier.ledgerEntries.map((entry, idx) => {
-                  const isBill = entry.creditPaisa > 0;
-                  return (
-                    <React.Fragment key={entry.id}>
-                      <View
-                        style={[
-                          styles.entryRow,
-                          {
-                            paddingHorizontal: spacing.lg,
-                            paddingVertical: spacing.md,
-                            gap: spacing.xs,
-                          },
-                        ]}
-                      >
-                        <View style={styles.entryTop}>
-                          <View style={{ flex: 1, gap: 2 }}>
-                            <AppText variant="body" weight="medium">
-                              {LEDGER_LABELS[entry.entryType]}
-                            </AppText>
-                            <AppText variant="caption" color="muted">
-                              {formatDateTimeBn(entry.entryDate)}
-                            </AppText>
-                          </View>
-                          <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                            <CurrencyText
-                              paisa={
-                                isBill ? entry.creditPaisa : entry.debitPaisa
-                              }
-                              weight="semibold"
-                              color={isBill ? 'warning' : 'positive'}
-                            />
-                            <AppText variant="caption" color="muted">
-                              দেনা:{' '}
-                              <CurrencyText
-                                paisa={entry.runningPayablePaisa}
-                                variant="caption"
-                                color="secondary"
-                              />
-                            </AppText>
-                          </View>
-                        </View>
-                        {entry.note ? (
-                          <AppText variant="caption" color="secondary">
-                            {entry.note}
-                          </AppText>
-                        ) : null}
-                      </View>
-                      {idx < supplier.ledgerEntries.length - 1 ? (
-                        <AppDivider />
-                      ) : null}
-                    </React.Fragment>
-                  );
-                })}
-              </AppCard>
-            )
-          ) : supplier.paymentHistory.length === 0 ? (
-            <EmptyState
-              icon={
-                <Banknote size={20} strokeWidth={1.5} color={colors.textMuted} />
+          <View style={{ gap: spacing.sm }}>
+            <AppSectionHeader
+              title="সম্পূর্ণ লেনদেনের খাতা"
+              rightSlot={
+                <AppText variant="caption" color="muted" tabular>
+                  মোট {toBengaliDigits(timelineEntries.length)} টি এন্ট্রি
+                </AppText>
               }
-              title="কোনো পরিশোধ ইতিহাস নেই"
-              description="পরিশোধিত টাকার বিস্তারিত এখানে দেখা যাবে।"
             />
-          ) : (
-            <AppCard padding="none">
-              {supplier.paymentHistory.map((pay, idx) => (
-                <React.Fragment key={pay.id}>
-                  <View
-                    style={[
-                      styles.entryRow,
-                      {
-                        paddingHorizontal: spacing.lg,
-                        paddingVertical: spacing.md,
-                        gap: spacing.xs,
-                      },
-                    ]}
-                  >
-                    <View style={styles.entryTop}>
-                      <View style={{ flex: 1, gap: 4 }}>
-                        <View style={styles.methodRow}>
-                          <AppBadge
-                            label={
-                              PAYMENT_METHOD_LABELS[pay.method] ?? pay.method
-                            }
-                            tone="neutral"
-                          />
-                        </View>
-                        <AppText variant="caption" color="muted">
-                          {formatDateTimeBn(pay.paidAt)}
-                        </AppText>
-                      </View>
-                      <CurrencyText
-                        paisa={pay.amountPaisa}
-                        weight="semibold"
-                        color="primary"
-                      />
-                    </View>
-                    {pay.note ? (
-                      <AppText variant="caption" color="secondary">
-                        {pay.note}
-                      </AppText>
-                    ) : null}
-                  </View>
-                  {idx < supplier.paymentHistory.length - 1 ? (
-                    <AppDivider />
-                  ) : null}
-                </React.Fragment>
-              ))}
-            </AppCard>
-          )}
+
+            <LedgerTimelineCard
+              entries={timelineEntries}
+              emptyTitle="কোনো লেজার এন্ট্রি নেই"
+              emptyDescription="এই সাপ্লায়ারের কোনো দেনা বা ক্রয়ের হিসাব নেই।"
+            />
+          </View>
         </View>
       )}
 
@@ -338,18 +247,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-  },
-  entryRow: {
-    flexDirection: 'column',
-  },
-  entryTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  methodRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
   },
 });

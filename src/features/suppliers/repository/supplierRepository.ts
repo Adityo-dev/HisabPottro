@@ -36,6 +36,7 @@ interface LedgerSqlRow {
   credit_paisa: number;
   reference_type: string;
   reference_id: string;
+  payment_method: string | null;
   note: string | null;
   entry_date: string;
 }
@@ -147,10 +148,15 @@ export const supplierRepository = {
     if (!row) return null;
 
     const rawLedger = await db.getAllAsync<LedgerSqlRow>(
-      `SELECT id, entry_type, debit_paisa, credit_paisa, reference_type, reference_id, note, entry_date
-       FROM ledger_entries
-       WHERE party_type = 'supplier' AND party_id = ? AND deleted_at IS NULL
-       ORDER BY entry_date ASC, created_at ASC`,
+      `SELECT le.id, le.entry_type, le.debit_paisa, le.credit_paisa,
+              le.reference_type, le.reference_id,
+              p.method AS payment_method,
+              le.note, le.entry_date
+       FROM ledger_entries le
+       LEFT JOIN payments p
+         ON le.reference_type = 'payment' AND p.id = le.reference_id AND p.deleted_at IS NULL
+       WHERE le.party_type = 'supplier' AND le.party_id = ? AND le.deleted_at IS NULL
+       ORDER BY le.entry_date ASC, le.created_at ASC`,
       [supplierId]
     );
 
@@ -165,6 +171,7 @@ export const supplierRepository = {
         runningPayablePaisa: runningPayable,
         referenceType: entry.reference_type,
         referenceId: entry.reference_id,
+        paymentMethod: (entry.payment_method as PaymentMethodCode | null) ?? null,
         note: entry.note,
         entryDate: entry.entry_date,
       };

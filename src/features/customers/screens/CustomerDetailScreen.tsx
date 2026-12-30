@@ -1,43 +1,40 @@
 import { useLocalSearchParams } from 'expo-router';
-import { Banknote, MapPin, Pencil, Phone, Wallet } from 'lucide-react-native';
-import React, { useState } from 'react';
+import { MapPin, Pencil, Phone, Plus, Wallet } from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
   AppBadge,
   AppButton,
   AppCard,
-  AppDivider,
   AppHeader,
   AppIconButton,
   AppScreen,
-  AppSegmentedTabs,
-  AppStatCard,
+  AppSectionHeader,
   AppText,
   CurrencyText,
-  EmptyState,
   ErrorState,
+  LedgerTimelineCard,
   LoadingState,
+  type LedgerTimelineRowData,
 } from '@/components';
 import { PAYMENT_METHOD_LABELS } from '@/lib/constants/app';
 import { useAppTheme } from '@/lib/theme';
 import type { LedgerEntryType } from '@/lib/types/common.types';
-import { formatDateTimeBn } from '@/lib/utils/date';
 import { toBengaliDigits } from '@/lib/utils/digits';
 
 import { CustomerFormSheet } from '../components/CustomerFormSheet';
-import { DueCollectionSheet } from '../components/DueCollectionSheet';
+import {
+  DueCollectionSheet,
+  type CustomerKhataActionMode,
+} from '../components/DueCollectionSheet';
 import { useCustomerDetailQuery } from '../hooks/useCustomers';
-
-const DETAIL_TABS = [
-  { id: 'ledger', label: 'পূর্ণ লেজার' },
-  { id: 'payments', label: 'পেমেন্ট ইতিহাস' },
-] as const;
 
 const LEDGER_LABELS: Record<LedgerEntryType, string> = {
   SALE_CHARGE: 'বিক্রি বিল',
   SALE_PAYMENT: 'নগদ জমা',
   SALE_RETURN_CREDIT: 'বিক্রি রিটার্ন',
+  KHATA_DUE: 'খাতায় নতুন বাকি',
   PURCHASE_BILL: 'ক্রয় বিল',
   PURCHASE_PAYMENT: 'ক্রয় পরিশোধ',
   PURCHASE_RETURN_DEBIT: 'ক্রয় রিটার্ন',
@@ -51,18 +48,51 @@ export function CustomerDetailScreen() {
   const { colors, radius, spacing } = useAppTheme();
 
   const detailQuery = useCustomerDetailQuery(id ?? '');
-  const [tab, setTab] = useState<'ledger' | 'payments'>('ledger');
   const [editOpen, setEditOpen] = useState(false);
-  const [collectOpen, setCollectOpen] = useState(false);
+  const [sheetMode, setSheetMode] = useState<CustomerKhataActionMode | null>(
+    null
+  );
 
   const customer = detailQuery.data;
+
+  const timelineEntries = useMemo<readonly LedgerTimelineRowData[]>(() => {
+    if (!customer) return [];
+    return customer.ledgerEntries.map((entry) => {
+      const isCharge = entry.debitPaisa > 0;
+      const methodLabel = entry.paymentMethod
+        ? PAYMENT_METHOD_LABELS[entry.paymentMethod]
+        : null;
+      const badgeLabel = methodLabel ?? entry.invoiceNo ?? null;
+
+      return {
+        id: entry.id,
+        direction: isCharge ? 'increase' : 'decrease',
+        title: LEDGER_LABELS[entry.entryType],
+        badgeLabel,
+        timestamp: entry.entryDate,
+        note: entry.note,
+        amountPaisa: isCharge ? entry.debitPaisa : entry.creditPaisa,
+        runningBalancePaisa: entry.runningBalancePaisa,
+        increaseLabel: 'বাকি নিল',
+        decreaseLabel: 'জমা দিল',
+        runningLabel: 'জের',
+        increaseTone: 'negative',
+      };
+    });
+  }, [customer]);
+
+  const totalDebitPaisa = useMemo(() => {
+    if (!customer) return 0;
+    if (customer.totalDebitPaisa !== undefined) return customer.totalDebitPaisa;
+    return customer.ledgerEntries.reduce((sum, e) => sum + e.debitPaisa, 0);
+  }, [customer]);
 
   return (
     <AppScreen
       header={
         <AppHeader
           title={customer?.name ?? 'কাস্টমার খাতা'}
-          subtitle="ব্যক্তিগত লেজার ও বাকি হিসাব"
+          subtitle="একই তালিকায় বাকি নেওয়া ও শোধের পূর্ণ হিসাব"
           showBack
           rightAction={
             customer ? (
@@ -91,17 +121,17 @@ export function CustomerDetailScreen() {
           onRetry={() => void detailQuery.refetch()}
         />
       ) : (
-        <View style={{ gap: spacing.lg }}>
+        <View style={{ gap: spacing.lg, paddingBottom: spacing.xl }}>
           <AppCard padding="md">
-            <View style={{ gap: spacing.sm }}>
+            <View style={{ gap: spacing.xs }}>
               <View style={styles.infoRow}>
-                <Phone size={16} strokeWidth={1.5} color={colors.textMuted} />
-                <AppText variant="body" color="secondary">
+                <Phone size={15} strokeWidth={1.5} color={colors.textMuted} />
+                <AppText variant="secondary" color="secondary" tabular>
                   {toBengaliDigits(customer.phone)}
                 </AppText>
               </View>
               <View style={styles.infoRow}>
-                <MapPin size={16} strokeWidth={1.5} color={colors.textMuted} />
+                <MapPin size={15} strokeWidth={1.5} color={colors.textMuted} />
                 <AppText variant="secondary" color="secondary">
                   {customer.address}
                 </AppText>
@@ -114,178 +144,111 @@ export function CustomerDetailScreen() {
             </View>
           </AppCard>
 
-          <View style={[styles.kpiRow, { gap: spacing.sm }]}>
-            <AppStatCard
-              label="মোট ক্রয়"
-              amountPaisa={customer.totalPurchasePaisa}
-              style={styles.kpiHalf}
-            />
-            <AppStatCard
-              label="বর্তমান বাকি"
-              amountPaisa={Math.max(0, customer.currentDuePaisa)}
-              valueColor={customer.currentDuePaisa > 0 ? 'negative' : 'positive'}
-              style={styles.kpiHalf}
-            />
-          </View>
+          <AppCard padding="md">
+            <View style={{ gap: spacing.md }}>
+              <View style={styles.balanceHeader}>
+                <View style={{ gap: 2 }}>
+                  <AppText variant="caption" color="muted">
+                    বর্তমান নিট বাকি
+                  </AppText>
+                  <CurrencyText
+                    paisa={Math.max(0, customer.currentDuePaisa)}
+                    variant="figure"
+                    weight="semibold"
+                    color={customer.currentDuePaisa > 0 ? 'negative' : 'positive'}
+                  />
+                </View>
+                <AppBadge
+                  label={
+                    customer.currentDuePaisa > 0 ? 'বাকি পাওনা' : 'পরিশোধিত'
+                  }
+                  tone={customer.currentDuePaisa > 0 ? 'negative' : 'positive'}
+                />
+              </View>
 
-          <View
-            style={[
-              styles.paidBanner,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                borderRadius: radius.md,
-                padding: spacing.md,
-              },
-            ]}
-          >
-            <AppText variant="secondary" color="secondary">
-              মোট পরিশোধিত (জমা)
-            </AppText>
-            <CurrencyText
-              paisa={customer.totalPaidPaisa}
-              weight="semibold"
-              color="positive"
-            />
-          </View>
+              <View
+                style={[
+                  styles.splitTotals,
+                  {
+                    backgroundColor: colors.surfaceRaised,
+                    borderColor: colors.border,
+                    borderRadius: radius.sm,
+                    padding: spacing.sm,
+                  },
+                ]}
+              >
+                <View style={styles.splitCol}>
+                  <AppText variant="caption" color="muted">
+                    মোট বাকি নিল (+)
+                  </AppText>
+                  <CurrencyText
+                    paisa={totalDebitPaisa}
+                    variant="secondary"
+                    weight="semibold"
+                    color="negative"
+                  />
+                </View>
+                <View
+                  style={[
+                    styles.verticalDivider,
+                    { backgroundColor: colors.border },
+                  ]}
+                />
+                <View style={[styles.splitCol, { alignItems: 'flex-end' }]}>
+                  <AppText variant="caption" color="muted">
+                    মোট জমা দিল (-)
+                  </AppText>
+                  <CurrencyText
+                    paisa={customer.totalPaidPaisa}
+                    variant="secondary"
+                    weight="semibold"
+                    color="positive"
+                  />
+                </View>
+              </View>
+            </View>
+          </AppCard>
 
-          <AppButton
-            label="বাকি আদায় করুন"
-            leftIcon={
-              <Wallet
-                size={17}
-                strokeWidth={1.6}
-                color={colors.primaryActionText}
-              />
-            }
-            onPress={() => setCollectOpen(true)}
-            fullWidth
-          />
-
-          <AppSegmentedTabs
-            options={DETAIL_TABS}
-            selectedId={tab}
-            onSelect={setTab}
-          />
-
-          {tab === 'ledger' ? (
-            customer.ledgerEntries.length === 0 ? (
-              <EmptyState
-                title="কোনো লেজার এন্ট্রি নেই"
-                description="এই কাস্টমারের কোনো বাকি বা লেনদেনের রেকর্ড নেই।"
-              />
-            ) : (
-              <AppCard padding="none">
-                {customer.ledgerEntries.map((entry, idx) => {
-                  const isCharge = entry.debitPaisa > 0;
-                  return (
-                    <React.Fragment key={entry.id}>
-                      <View
-                        style={[
-                          styles.entryRow,
-                          {
-                            paddingHorizontal: spacing.lg,
-                            paddingVertical: spacing.md,
-                            gap: spacing.xs,
-                          },
-                        ]}
-                      >
-                        <View style={styles.entryTop}>
-                          <View style={{ flex: 1, gap: 2 }}>
-                            <AppText variant="body" weight="medium">
-                              {LEDGER_LABELS[entry.entryType]}
-                            </AppText>
-                            <AppText variant="caption" color="muted">
-                              {formatDateTimeBn(entry.entryDate)}
-                            </AppText>
-                          </View>
-                          <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                            <CurrencyText
-                              paisa={
-                                isCharge ? entry.debitPaisa : entry.creditPaisa
-                              }
-                              weight="semibold"
-                              color={isCharge ? 'negative' : 'positive'}
-                            />
-                            <AppText variant="caption" color="muted">
-                              জের:{' '}
-                              <CurrencyText
-                                paisa={entry.runningBalancePaisa}
-                                variant="caption"
-                                color="secondary"
-                              />
-                            </AppText>
-                          </View>
-                        </View>
-                        {entry.note ? (
-                          <AppText variant="caption" color="secondary">
-                            {entry.note}
-                          </AppText>
-                        ) : null}
-                      </View>
-                      {idx < customer.ledgerEntries.length - 1 ? (
-                        <AppDivider />
-                      ) : null}
-                    </React.Fragment>
-                  );
-                })}
-              </AppCard>
-            )
-          ) : customer.paymentHistory.length === 0 ? (
-            <EmptyState
-              icon={
-                <Banknote size={20} strokeWidth={1.5} color={colors.textMuted} />
+          <View style={[styles.actionsRow, { gap: spacing.sm }]}>
+            <AppButton
+              label="বাকি দিলাম (+)"
+              variant="secondary"
+              leftIcon={
+                <Plus size={16} strokeWidth={1.6} color={colors.textPrimary} />
               }
-              title="কোনো পেমেন্ট ইতিহাস নেই"
-              description="আদায়কৃত টাকার বিস্তারিত এখানে দেখা যাবে।"
+              onPress={() => setSheetMode('give_due')}
+              style={styles.halfBtn}
             />
-          ) : (
-            <AppCard padding="none">
-              {customer.paymentHistory.map((pay, idx) => (
-                <React.Fragment key={pay.id}>
-                  <View
-                    style={[
-                      styles.entryRow,
-                      {
-                        paddingHorizontal: spacing.lg,
-                        paddingVertical: spacing.md,
-                        gap: spacing.xs,
-                      },
-                    ]}
-                  >
-                    <View style={styles.entryTop}>
-                      <View style={{ flex: 1, gap: 4 }}>
-                        <View style={styles.methodRow}>
-                          <AppBadge
-                            label={
-                              PAYMENT_METHOD_LABELS[pay.method] ?? pay.method
-                            }
-                            tone="positive"
-                          />
-                        </View>
-                        <AppText variant="caption" color="muted">
-                          {formatDateTimeBn(pay.paidAt)}
-                        </AppText>
-                      </View>
-                      <CurrencyText
-                        paisa={pay.amountPaisa}
-                        weight="semibold"
-                        color="positive"
-                      />
-                    </View>
-                    {pay.note ? (
-                      <AppText variant="caption" color="secondary">
-                        {pay.note}
-                      </AppText>
-                    ) : null}
-                  </View>
-                  {idx < customer.paymentHistory.length - 1 ? (
-                    <AppDivider />
-                  ) : null}
-                </React.Fragment>
-              ))}
-            </AppCard>
-          )}
+            <AppButton
+              label="বাকি আদায় (-)"
+              leftIcon={
+                <Wallet
+                  size={16}
+                  strokeWidth={1.6}
+                  color={colors.primaryActionText}
+                />
+              }
+              onPress={() => setSheetMode('collect')}
+              style={styles.halfBtn}
+            />
+          </View>
+
+          <View style={{ gap: spacing.sm }}>
+            <AppSectionHeader
+              title="সম্পূর্ণ লেনদেনের খাতা"
+              rightSlot={
+                <AppText variant="caption" color="muted" tabular>
+                  মোট {toBengaliDigits(timelineEntries.length)} টি এন্ট্রি
+                </AppText>
+              }
+            />
+
+            <LedgerTimelineCard
+              entries={timelineEntries}
+              emptyTitle="কোনো লেনদেনের রেকর্ড নেই"
+              emptyDescription="নতুন বাকি দিলে বা টাকা জমা নিলে প্রতিটি হিসাব ধারাবাহিকভাবে এখানে দেখা যাবে।"
+            />
+          </View>
         </View>
       )}
 
@@ -296,9 +259,10 @@ export function CustomerDetailScreen() {
       />
 
       <DueCollectionSheet
-        visible={collectOpen}
+        visible={sheetMode !== null}
         customer={customer ?? null}
-        onClose={() => setCollectOpen(false)}
+        initialMode={sheetMode ?? 'collect'}
+        onClose={() => setSheetMode(null)}
       />
     </AppScreen>
   );
@@ -310,29 +274,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  kpiRow: {
-    flexDirection: 'row',
-  },
-  kpiHalf: {
-    flex: 1,
-  },
-  paidBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-  },
-  entryRow: {
-    flexDirection: 'column',
-  },
-  entryTop: {
+  balanceHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: 8,
   },
-  methodRow: {
+  splitTotals: {
     flexDirection: 'row',
     alignItems: 'center',
+    borderWidth: 1,
+    gap: 12,
+  },
+  splitCol: {
+    flex: 1,
+    gap: 2,
+  },
+  verticalDivider: {
+    width: 1,
+    alignSelf: 'stretch',
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  halfBtn: {
+    flex: 1,
   },
 });

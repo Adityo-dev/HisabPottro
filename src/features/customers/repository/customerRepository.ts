@@ -6,6 +6,7 @@ import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
 import { createUuid, nowIso } from '@/lib/utils/ids';
 
 import type {
+  AddCustomerDueInput,
   CollectDueInput,
   CustomerDetail,
   CustomerLedgerItem,
@@ -35,6 +36,8 @@ interface LedgerSqlRow {
   credit_paisa: number;
   reference_type: string;
   reference_id: string;
+  payment_method: string | null;
+  invoice_no: string | null;
   note: string | null;
   entry_date: string;
 }
@@ -58,6 +61,7 @@ function mapCustomerRow(row: CustomerSqlRow): CustomerListItem {
     address: row.address,
     notes: row.notes,
     totalPurchasePaisa: Math.round(row.total_sales ?? 0),
+    totalDebitPaisa: debit,
     totalPaidPaisa: credit,
     currentDuePaisa: debit - credit,
     saleCount: Number(row.sale_count ?? 0),
@@ -145,10 +149,18 @@ export const customerRepository = {
     if (!row) return null;
 
     const rawLedger = await db.getAllAsync<LedgerSqlRow>(
-      `SELECT id, entry_type, debit_paisa, credit_paisa, reference_type, reference_id, note, entry_date
-       FROM ledger_entries
-       WHERE party_type = 'customer' AND party_id = ? AND deleted_at IS NULL
-       ORDER BY entry_date ASC, created_at ASC`,
+      `SELECT le.id, le.entry_type, le.debit_paisa, le.credit_paisa,
+              le.reference_type, le.reference_id,
+              p.method AS payment_method,
+              s.invoice_no AS invoice_no,
+              le.note, le.entry_date
+       FROM ledger_entries le
+       LEFT JOIN payments p
+         ON le.reference_type = 'payment' AND p.id = le.reference_id AND p.deleted_at IS NULL
+       LEFT JOIN sales s
+         ON le.reference_type = 'sale' AND s.id = le.reference_id AND s.deleted_at IS NULL
+       WHERE le.party_type = 'customer' AND le.party_id = ? AND le.deleted_at IS NULL
+       ORDER BY le.entry_date ASC, le.created_at ASC`,
       [customerId]
     );
 
@@ -163,6 +175,8 @@ export const customerRepository = {
         runningBalancePaisa: runningBalance,
         referenceType: entry.reference_type,
         referenceId: entry.reference_id,
+        paymentMethod: (entry.payment_method as PaymentMethodCode | null) ?? null,
+        invoiceNo: entry.invoice_no ?? null,
         note: entry.note,
         entryDate: entry.entry_date,
       };
@@ -339,5 +353,38 @@ export const customerRepository = {
     });
 
     return paymentId;
+  },
+
+  async addCustomerDue(
+    shopId: string,
+    input: AddCustomerDueInput
+  ): Promise<string> {
+    const db = await getDatabase();
+    const amount = Math.round(input.amountPaisa);
+    if (amount <= 0) {
+      throw new Error('বাকির পরিমাণ ০-এর বেশি হতে হবে');
+    }
+
+    const customer = await db.getFirstAsync<{ id: string; name: string }>(
+      `SELECT id, name FROM customers WHERE id = ? AND shop_id = ? AND deleted_at IS NULL`,
+      [input.customerId, shopId]
+    );
+    if (!customer) {
+      throw new Error('কাস্টমার পাওয়া যায়নি');
+    }
+
+    const ts = nowIso();
+    const entryId = createUuid();
+    const noteText = input.note?.trim() || 'নতুন বাকি খাতায় যুক্ত';
+
+    await db.runAsync(
+      `INSERT INTO ledger_entries
+        (id, shop_id, party_type, party_id, entry_type, debit_paisa, credit_paisa,
+         reference_type, reference_id, note, entry_date, created_at, updated_at, deleted_at)
+       VALUES (?, ?, 'customer', ?, 'KHATA_DUE', ?, 0, 'khata_due', ?, ?, ?, ?, ?, NULL)`,
+      [entryId, shopId, customer.id, amount, entryId, noteText, ts, ts, ts]
+    );
+
+    return entryId;
   },
 };
