@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
-import { Eye, EyeOff, Lock, Moon, Phone, Sun } from 'lucide-react-native';
+import { Eye, EyeOff, Lock, Moon, Phone, Store, Sun } from 'lucide-react-native';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
+  AppBottomSheet,
   AppButton,
   AppCard,
   AppIconButton,
@@ -15,8 +16,10 @@ import {
   AppText,
   FormField,
   HisabPottroMark,
+  ListItem,
   LoginHeroIllustration,
 } from '@/components';
+import { getUserRoleLabel } from '@/lib/constants/app';
 import { useTranslation } from '@/lib/i18n';
 import { ROUTES } from '@/lib/constants/routes';
 import { useThemeStore } from '@/lib/stores/theme.store';
@@ -29,13 +32,19 @@ import {
   usePasswordLoginMutation,
   usePinLoginMutation,
 } from '../hooks/useAuth';
+import { ShopSelectionRequiredError } from '../repository/authRepository';
 import {
   loginPasswordSchema,
   loginPinSchema,
   type LoginPasswordFormValues,
 } from '../schemas/auth.schema';
+import type { ShopSelectionOption } from '../types/auth.types';
 
 type LoginMethod = 'password' | 'pin';
+
+type PendingLoginCredentials =
+  | { readonly mode: 'password'; readonly phone: string; readonly password: string }
+  | { readonly mode: 'pin'; readonly phone: string; readonly pin: string };
 
 export function LoginScreen() {
   const router = useRouter();
@@ -56,6 +65,9 @@ export function LoginScreen() {
   const [pinError, setPinError] = useState<string | undefined>(undefined);
   const [forgotVisible, setForgotVisible] = useState(false);
   const [forgotPhone, setForgotPhone] = useState('');
+  const [shopChoices, setShopChoices] = useState<readonly ShopSelectionOption[]>([]);
+  const [pendingCredentials, setPendingCredentials] =
+    useState<PendingLoginCredentials | null>(null);
 
   const passwordLogin = usePasswordLoginMutation();
   const pinLogin = usePinLoginMutation();
@@ -89,6 +101,15 @@ export function LoginScreen() {
       );
       router.replace(ROUTES.tabs.dashboard);
     } catch (error) {
+      if (error instanceof ShopSelectionRequiredError) {
+        setPendingCredentials({
+          mode: 'password',
+          phone: values.phone,
+          password: values.password,
+        });
+        setShopChoices(error.shops);
+        return;
+      }
       const message =
         error instanceof Error
           ? error.message
@@ -120,11 +141,56 @@ export function LoginScreen() {
       );
       router.replace(ROUTES.tabs.dashboard);
     } catch (error) {
+      if (error instanceof ShopSelectionRequiredError) {
+        setPendingCredentials({
+          mode: 'pin',
+          phone: parsed.data.phone,
+          pin: parsed.data.pin,
+        });
+        setShopChoices(error.shops);
+        return;
+      }
       const message =
         error instanceof Error
           ? error.message
           : bi('পিন যাচাই করা যায়নি', 'PIN verification failed');
       setPinError(message);
+      showToast(message, 'error');
+    }
+  };
+
+  const handleSelectShop = async (shopId: string) => {
+    if (!pendingCredentials) {
+      return;
+    }
+    try {
+      const session =
+        pendingCredentials.mode === 'password'
+          ? await passwordLogin.mutateAsync({
+              phone: pendingCredentials.phone,
+              password: pendingCredentials.password,
+              shopId,
+            })
+          : await pinLogin.mutateAsync({
+              phone: pendingCredentials.phone,
+              pin: pendingCredentials.pin,
+              shopId,
+            });
+      setShopChoices([]);
+      setPendingCredentials(null);
+      setPinPhone('');
+      setPinValue('');
+      reset({ phone: '', password: '' });
+      showToast(
+        bi(`${session.shop.name}-এ প্রবেশ সম্পন্ন`, `Signed in to ${session.shop.name}`),
+        'success'
+      );
+      router.replace(ROUTES.tabs.dashboard);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : bi('দোকান নির্বাচন সম্পন্ন হয়নি', 'Failed to sign in to selected shop');
       showToast(message, 'error');
     }
   };
@@ -354,6 +420,35 @@ export function LoginScreen() {
         initialPhone={forgotPhone}
         onClose={() => setForgotVisible(false)}
       />
+
+      <AppBottomSheet
+        visible={shopChoices.length > 0}
+        onClose={() => {
+          setShopChoices([]);
+          setPendingCredentials(null);
+        }}
+        title={bi('দোকান নির্বাচন করুন', 'Select Your Shop')}
+      >
+        <View style={{ gap: spacing.sm, paddingBottom: spacing.lg }}>
+          <AppText variant="secondary" color="secondary">
+            {bi(
+              'এই মোবাইল নম্বরে একাধিক দোকান যুক্ত আছে। যে দোকানে প্রবেশ করতে চান সেটি নির্বাচন করুন।',
+              'Multiple shops are linked to this mobile number. Select a shop to continue.'
+            )}
+          </AppText>
+          {shopChoices.map((choice) => (
+            <ListItem
+              key={choice.shopId}
+              title={choice.shopName}
+              subtitle={getUserRoleLabel(choice.role)}
+              leftIcon={<Store size={18} strokeWidth={1.5} color={colors.accent} />}
+              onPress={() => {
+                void handleSelectShop(choice.shopId);
+              }}
+            />
+          ))}
+        </View>
+      </AppBottomSheet>
     </AppScreen>
   );
 }

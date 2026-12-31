@@ -42,6 +42,12 @@ jest.mock('expo-crypto', () => ({
   randomUUID: jest.fn(() => '00000000-0000-4000-8000-000000000001'),
 }));
 
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(async () => null),
+  setItemAsync: jest.fn(async () => undefined),
+  deleteItemAsync: jest.fn(async () => undefined),
+}));
+
 jest.mock('@expo-google-fonts/noto-sans-bengali', () => ({
   useFonts: jest.fn(() => [true, null]),
   NotoSansBengali_400Regular: 'NotoSansBengali_400Regular',

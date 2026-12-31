@@ -1,4 +1,5 @@
 import type { UserRole } from '@/lib/constants/app';
+import type { PermissionKey } from '@/lib/constants/permissions';
 
 export interface ShopSummary {
   readonly id: string;
@@ -7,6 +8,8 @@ export interface ShopSummary {
   readonly phone: string;
   readonly address: string;
   readonly currencyCode: string;
+  readonly logoUrl?: string | null;
+  readonly logoPublicId?: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly deletedAt: string | null;
@@ -34,15 +37,35 @@ export interface DemoAccountSummary {
 export interface AuthSessionResult {
   readonly user: AuthUser;
   readonly shop: ShopSummary;
+  readonly permissions?: readonly PermissionKey[];
+}
+
+export interface ShopSelectionOption {
+  readonly shopId: string;
+  readonly shopName: string;
+  readonly role: UserRole;
 }
 
 export interface PasswordLoginInput {
   readonly phone: string;
   readonly password: string;
+  readonly shopId?: string;
 }
 
 export interface PinLoginInput {
   readonly phone: string;
+  readonly pin: string;
+  readonly shopId?: string;
+}
+
+export interface RegisterShopInput {
+  readonly shopName: string;
+  readonly businessType: string;
+  readonly shopPhone: string;
+  readonly address: string;
+  readonly ownerName: string;
+  readonly ownerPhone: string;
+  readonly password: string;
   readonly pin: string;
 }
 

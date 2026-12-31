@@ -46,3 +46,7 @@ example
 *.db
 *.db-wal
 *.db-shm
+# @generated expo skills start
+.agents/skills/expo-sqlite
+.claude/skills/expo-sqlite
+# @generated expo skills end

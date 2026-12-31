@@ -1,9 +1,15 @@
-import { SEED_SHOPS, SEED_USERS } from '@/data/authSeed';
+import { getClientDeviceInfo } from '@/lib/api/config';
+import {
+  httpClient,
+  refreshAccessTokenSingleFlight,
+} from '@/lib/api/httpClient';
+import { tokenStorage } from '@/lib/api/tokenStorage';
 import type { UserRole } from '@/lib/constants/app';
-import { getDatabase } from '@/lib/db/sqlite';
+import type { PermissionKey } from '@/lib/constants/permissions';
 import { biText } from '@/lib/i18n';
+import { queryClient } from '@/lib/query/queryClient';
+import { useSessionStore, type AppLocale } from '@/lib/stores/session.store';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
-import { nowIso } from '@/lib/utils/ids';
 
 import { normalizeBangladeshPhone } from '../schemas/auth.schema';
 import type {
@@ -12,297 +18,349 @@ import type {
   DemoAccountSummary,
   PasswordLoginInput,
   PinLoginInput,
+  RegisterShopInput,
   ResetPasswordInput,
+  ShopSelectionOption,
   ShopSummary,
 } from '../types/auth.types';
 
-interface ShopRow {
-  id: string;
-  name: string;
-  business_type: string;
-  phone: string;
-  address: string;
-  currency_code: string;
-  created_at: string;
-  updated_at: string;
-  deleted_at: string | null;
+interface BackendShopDto {
+  readonly id: string;
+  readonly name: string;
+  readonly businessType: string;
+  readonly phone: string;
+  readonly address: string;
+  readonly currencyCode: string;
+  readonly logoUrl?: string | null;
+  readonly logoPublicId?: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly deletedAt?: string | null;
+  readonly settings?: {
+    readonly appLocale?: AppLocale;
+    readonly receiptLocale?: AppLocale;
+  } | null;
 }
 
-interface UserRow {
-  id: string;
-  shop_id: string;
-  full_name: string;
-  phone: string;
-  role: string;
-  password_hash: string;
-  pin_hash: string;
-  is_active: number;
-  created_at: string;
-  updated_at: string;
-  deleted_at: string | null;
+interface BackendUserDto {
+  readonly id: string;
+  readonly shopId: string;
+  readonly fullName: string;
+  readonly phone: string;
+  readonly role: UserRole;
+  readonly isActive: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly deletedAt?: string | null;
 }
 
-function mapShopRow(row: ShopRow): ShopSummary {
-  return {
-    id: row.id,
-    name: row.name,
-    businessType: row.business_type,
-    phone: row.phone,
-    address: row.address,
-    currencyCode: row.currency_code,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    deletedAt: row.deleted_at,
-  };
+interface BackendTokensDto {
+  readonly accessToken: string;
+  readonly refreshToken: string;
+  readonly expiresAt: string;
 }
 
-function mapUserRow(row: UserRow): AuthUser {
-  return {
-    id: row.id,
-    shopId: row.shop_id,
-    fullName: row.full_name,
-    phone: row.phone,
-    role: row.role as UserRole,
-    isActive: row.is_active === 1,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    deletedAt: row.deleted_at,
-  };
+type BackendLoginData =
+  | {
+      readonly requiresShopSelection: true;
+      readonly shops: readonly ShopSelectionOption[];
+    }
+  | {
+      readonly requiresShopSelection: false;
+      readonly user: BackendUserDto;
+      readonly shop: BackendShopDto;
+      readonly permissions: readonly PermissionKey[];
+      readonly tokens: BackendTokensDto;
+    };
+
+interface BackendRegisterData {
+  readonly user: BackendUserDto;
+  readonly shop: BackendShopDto;
+  readonly settings?: {
+    readonly appLocale?: AppLocale;
+    readonly receiptLocale?: AppLocale;
+  } | null;
+  readonly permissions: readonly PermissionKey[];
+  readonly tokens: BackendTokensDto;
 }
 
-let seedInitPromise: Promise<void> | null = null;
+interface BackendMeData {
+  readonly user: BackendUserDto;
+  readonly shop: BackendShopDto;
+  readonly permissions: readonly PermissionKey[];
+}
 
-async function ensureAuthSeeded(): Promise<void> {
-  if (!seedInitPromise) {
-    seedInitPromise = (async () => {
-      const db = await getDatabase();
-      const existing = await db.getFirstAsync<{ count: number }>(
-        'SELECT COUNT(*) as count FROM users'
-      );
-      if ((existing?.count ?? 0) > 0) {
-        return;
-      }
+export class ShopSelectionRequiredError extends Error {
+  readonly shops: readonly ShopSelectionOption[];
 
-      await db.withTransactionAsync(async () => {
-        for (const shop of SEED_SHOPS) {
-          await db.runAsync(
-            `INSERT OR IGNORE INTO shops
-              (id, name, business_type, phone, address, currency_code, created_at, updated_at, deleted_at)
-             VALUES (?, ?, ?, ?, ?, 'BDT', ?, ?, NULL)`,
-            [
-              shop.id,
-              shop.name,
-              shop.businessType,
-              shop.phone,
-              shop.address,
-              shop.createdAt,
-              shop.updatedAt,
-            ]
-          );
-        }
-
-        for (const user of SEED_USERS) {
-          await db.runAsync(
-            `INSERT OR IGNORE INTO users
-              (id, shop_id, full_name, phone, role, password_hash, pin_hash, is_active, created_at, updated_at, deleted_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, NULL)`,
-            [
-              user.id,
-              user.shopId,
-              user.fullName,
-              user.phone,
-              user.role,
-              user.demoPassword,
-              user.demoPin,
-              user.createdAt,
-              user.updatedAt,
-            ]
-          );
-        }
-      });
-    })().catch((err) => {
-      seedInitPromise = null;
-      throw err;
-    });
+  constructor(shops: readonly ShopSelectionOption[]) {
+    super(
+      biText(
+        'একাধিক দোকান পাওয়া গেছে — লগইন করতে একটি দোকান নির্বাচন করুন',
+        'Multiple shops found — select a shop to continue'
+      )
+    );
+    this.name = 'ShopSelectionRequiredError';
+    this.shops = shops;
   }
-  return seedInitPromise;
+}
+
+function mapUser(dto: BackendUserDto): AuthUser {
+  return {
+    id: dto.id,
+    shopId: dto.shopId,
+    fullName: dto.fullName,
+    phone: dto.phone,
+    role: dto.role,
+    isActive: dto.isActive,
+    createdAt: dto.createdAt,
+    updatedAt: dto.updatedAt,
+    deletedAt: dto.deletedAt ?? null,
+  };
+}
+
+function mapShop(dto: BackendShopDto): ShopSummary {
+  return {
+    id: dto.id,
+    name: dto.name,
+    businessType: dto.businessType,
+    phone: dto.phone,
+    address: dto.address,
+    currencyCode: dto.currencyCode,
+    logoUrl: dto.logoUrl ?? null,
+    logoPublicId: dto.logoPublicId ?? null,
+    createdAt: dto.createdAt,
+    updatedAt: dto.updatedAt,
+    deletedAt: dto.deletedAt ?? null,
+  };
+}
+
+function syncShopLocales(
+  settings?: {
+    readonly appLocale?: AppLocale;
+    readonly receiptLocale?: AppLocale;
+  } | null
+): void {
+  if (!settings) {
+    return;
+  }
+  const store = useSessionStore.getState();
+  if (settings.appLocale === 'bn' || settings.appLocale === 'en') {
+    store.setLocale(settings.appLocale);
+  }
+  if (settings.receiptLocale === 'bn' || settings.receiptLocale === 'en') {
+    store.setReceiptLocale(settings.receiptLocale);
+  }
+}
+
+async function authenticateWithCredentials(
+  endpoint: '/api/v1/auth/login' | '/api/v1/auth/login-pin',
+  payload: Record<string, unknown>
+): Promise<AuthSessionResult> {
+  const data = await httpClient.post<BackendLoginData>(
+    endpoint,
+    {
+      ...payload,
+      deviceInfo: getClientDeviceInfo(),
+    },
+    { requiresAuth: false }
+  );
+
+  if (data.requiresShopSelection) {
+    throw new ShopSelectionRequiredError(data.shops);
+  }
+
+  await tokenStorage.setTokens({
+    accessToken: data.tokens.accessToken,
+    refreshToken: data.tokens.refreshToken,
+  });
+
+  const result: AuthSessionResult = {
+    user: mapUser(data.user),
+    shop: mapShop(data.shop),
+    permissions: data.permissions,
+  };
+
+  useSessionStore.getState().setAuthSession(result);
+  return result;
 }
 
 export interface AuthRepository {
   getDemoAccounts(): Promise<readonly DemoAccountSummary[]>;
-  getSessionDetails(userId: string, shopId: string): Promise<AuthSessionResult | null>;
+  getSessionDetails(
+    userId: string,
+    shopId: string
+  ): Promise<AuthSessionResult | null>;
   loginWithPassword(input: PasswordLoginInput): Promise<AuthSessionResult>;
   loginWithPin(input: PinLoginInput): Promise<AuthSessionResult>;
+  registerShop(input: RegisterShopInput): Promise<AuthSessionResult>;
+  restoreSession(): Promise<AuthSessionResult | null>;
+  logout(allDevices?: boolean): Promise<void>;
   resetDemoPassword(input: ResetPasswordInput): Promise<void>;
 }
 
 export const authRepository: AuthRepository = {
   async getDemoAccounts() {
-    await ensureAuthSeeded();
-    const db = await getDatabase();
-    const users = await db.getAllAsync<UserRow>(
-      'SELECT * FROM users WHERE deleted_at IS NULL AND is_active = 1 ORDER BY created_at ASC'
-    );
-    const shops = await db.getAllAsync<ShopRow>(
-      'SELECT * FROM shops WHERE deleted_at IS NULL'
-    );
-
-    const shopMap = new Map(shops.map((s) => [s.id, mapShopRow(s)]));
-    const seedLookup = new Map(SEED_USERS.map((u) => [u.id, u]));
-
-    const accounts: DemoAccountSummary[] = [];
-    for (const row of users) {
-      const shop = shopMap.get(row.shop_id);
-      if (!shop) continue;
-      const seedMeta = seedLookup.get(row.id);
-      accounts.push({
-        user: mapUserRow(row),
-        shop,
-        demoPassword: row.password_hash || seedMeta?.demoPassword || '',
-        demoPin: row.pin_hash || seedMeta?.demoPin || '',
-      });
-    }
-    return accounts;
+    return [];
   },
 
   async getSessionDetails(userId, shopId) {
-    await ensureAuthSeeded();
-    const db = await getDatabase();
-    const userRow = await db.getFirstAsync<UserRow>(
-      'SELECT * FROM users WHERE id = ? AND deleted_at IS NULL AND is_active = 1',
-      [userId]
-    );
-    const shopRow = await db.getFirstAsync<ShopRow>(
-      'SELECT * FROM shops WHERE id = ? AND deleted_at IS NULL',
-      [shopId]
-    );
-    if (!userRow || !shopRow) {
+    const storeState = useSessionStore.getState();
+    const hasToken = Boolean(tokenStorage.getAccessToken());
+
+    if (!hasToken) {
+      if (
+        storeState.user &&
+        storeState.shop &&
+        storeState.user.id === userId &&
+        storeState.shop.id === shopId
+      ) {
+        return {
+          user: storeState.user,
+          shop: storeState.shop,
+          permissions: storeState.permissions ?? undefined,
+        };
+      }
       return null;
     }
-    return {
-      user: mapUserRow(userRow),
-      shop: mapShopRow(shopRow),
-    };
+
+    try {
+      const me = await httpClient.get<BackendMeData>('/api/v1/auth/me');
+      const result: AuthSessionResult = {
+        user: mapUser(me.user),
+        shop: mapShop(me.shop),
+        permissions: me.permissions,
+      };
+      useSessionStore.getState().setAuthSession(result);
+      syncShopLocales(me.shop.settings);
+      return result;
+    } catch {
+      if (
+        storeState.user &&
+        storeState.shop &&
+        storeState.user.id === userId &&
+        storeState.shop.id === shopId
+      ) {
+        return {
+          user: storeState.user,
+          shop: storeState.shop,
+          permissions: storeState.permissions ?? undefined,
+        };
+      }
+      return null;
+    }
   },
 
   async loginWithPassword(input) {
-    await ensureAuthSeeded();
-    const db = await getDatabase();
     const phone = normalizeBangladeshPhone(input.phone);
-    const userRow = await db.getFirstAsync<UserRow>(
-      'SELECT * FROM users WHERE phone = ? AND deleted_at IS NULL',
-      [phone]
-    );
-
-    if (!userRow) {
-      throw new Error(
-        biText(
-          'এই মোবাইল নম্বরে কোনো অ্যাকাউন্ট পাওয়া যায়নি',
-          'No account found with this mobile number'
-        )
-      );
-    }
-    if (userRow.is_active !== 1) {
-      throw new Error(
-        biText(
-          'এই অ্যাকাউন্টটি বর্তমানে নিষ্ক্রিয় আছে',
-          'This account is currently inactive'
-        )
-      );
-    }
-    if (userRow.password_hash !== input.password.trim()) {
-      throw new Error(biText('পাসওয়ার্ড সঠিক নয়', 'Incorrect password'));
-    }
-
-    const shopRow = await db.getFirstAsync<ShopRow>(
-      'SELECT * FROM shops WHERE id = ? AND deleted_at IS NULL',
-      [userRow.shop_id]
-    );
-    if (!shopRow) {
-      throw new Error(biText('দোকানের তথ্য পাওয়া যায়নি', 'Shop record not found'));
-    }
-
-    return {
-      user: mapUserRow(userRow),
-      shop: mapShopRow(shopRow),
-    };
+    return authenticateWithCredentials('/api/v1/auth/login', {
+      phone,
+      password: input.password.trim(),
+      ...(input.shopId ? { shopId: input.shopId } : {}),
+    });
   },
 
   async loginWithPin(input) {
-    await ensureAuthSeeded();
-    const db = await getDatabase();
     const phone = normalizeBangladeshPhone(input.phone);
     const pin = normalizeDigitsToEnglish(input.pin).trim();
-    const userRow = await db.getFirstAsync<UserRow>(
-      'SELECT * FROM users WHERE phone = ? AND deleted_at IS NULL',
-      [phone]
-    );
-
-    if (!userRow) {
-      throw new Error(
-        biText(
-          'এই মোবাইল নম্বরে কোনো অ্যাকাউন্ট পাওয়া যায়নি',
-          'No account found with this mobile number'
-        )
-      );
-    }
-    if (userRow.is_active !== 1) {
-      throw new Error(
-        biText(
-          'এই অ্যাকাউন্টটি বর্তমানে নিষ্ক্রিয় আছে',
-          'This account is currently inactive'
-        )
-      );
-    }
-    if (userRow.pin_hash !== pin) {
-      throw new Error(biText('৪ সংখ্যার পিন সঠিক নয়', 'Incorrect 4-digit PIN'));
-    }
-
-    const shopRow = await db.getFirstAsync<ShopRow>(
-      'SELECT * FROM shops WHERE id = ? AND deleted_at IS NULL',
-      [userRow.shop_id]
-    );
-    if (!shopRow) {
-      throw new Error(biText('দোকানের তথ্য পাওয়া যায়নি', 'Shop record not found'));
-    }
-
-    return {
-      user: mapUserRow(userRow),
-      shop: mapShopRow(shopRow),
-    };
+    return authenticateWithCredentials('/api/v1/auth/login-pin', {
+      phone,
+      pin,
+      ...(input.shopId ? { shopId: input.shopId } : {}),
+    });
   },
 
-  async resetDemoPassword(input) {
-    await ensureAuthSeeded();
-    const db = await getDatabase();
-    const phone = normalizeBangladeshPhone(input.phone);
-    const otp = normalizeDigitsToEnglish(input.otp).trim();
-
-    if (otp !== '1234') {
-      throw new Error(
-        biText(
-          'ডেমো যাচাই কোড সঠিক নয় (সঠিক কোড: ১২৩৪)',
-          'Invalid demo verification code (valid code: 1234)'
-        )
-      );
-    }
-
-    const userRow = await db.getFirstAsync<UserRow>(
-      'SELECT * FROM users WHERE phone = ? AND deleted_at IS NULL',
-      [phone]
+  async registerShop(input) {
+    const data = await httpClient.post<BackendRegisterData>(
+      '/api/v1/auth/register-shop',
+      {
+        shopName: input.shopName.trim(),
+        businessType: input.businessType.trim(),
+        shopPhone: normalizeBangladeshPhone(input.shopPhone),
+        address: input.address.trim(),
+        ownerName: input.ownerName.trim(),
+        ownerPhone: normalizeBangladeshPhone(input.ownerPhone),
+        password: input.password.trim(),
+        pin: normalizeDigitsToEnglish(input.pin).trim(),
+        deviceInfo: getClientDeviceInfo(),
+      },
+      { requiresAuth: false }
     );
-    if (!userRow) {
-      throw new Error(
-        biText(
-          'এই মোবাইল নম্বরে কোনো অ্যাকাউন্ট পাওয়া যায়নি',
-          'No account found with this mobile number'
-        )
-      );
-    }
 
-    await db.runAsync(
-      'UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?',
-      [input.newPassword.trim(), nowIso(), userRow.id]
+    await tokenStorage.setTokens({
+      accessToken: data.tokens.accessToken,
+      refreshToken: data.tokens.refreshToken,
+    });
+
+    const result: AuthSessionResult = {
+      user: mapUser(data.user),
+      shop: mapShop(data.shop),
+      permissions: data.permissions,
+    };
+
+    useSessionStore.getState().setAuthSession(result);
+    syncShopLocales(data.settings);
+    return result;
+  },
+
+  async restoreSession() {
+    const store = useSessionStore.getState();
+    try {
+      const existingRefresh = await tokenStorage.getRefreshToken();
+      if (!existingRefresh) {
+        store.setAuthBootstrapped(true);
+        return null;
+      }
+
+      const freshAccessToken = await refreshAccessTokenSingleFlight();
+      if (!freshAccessToken) {
+        store.setAuthBootstrapped(true);
+        return null;
+      }
+
+      const me = await httpClient.get<BackendMeData>('/api/v1/auth/me');
+      const result: AuthSessionResult = {
+        user: mapUser(me.user),
+        shop: mapShop(me.shop),
+        permissions: me.permissions,
+      };
+      store.setAuthSession(result);
+      syncShopLocales(me.shop.settings);
+      return result;
+    } catch {
+      store.setAuthBootstrapped(true);
+      return null;
+    }
+  },
+
+  async logout(allDevices = false) {
+    try {
+      const refreshToken = await tokenStorage.getRefreshToken();
+      if (tokenStorage.getAccessToken()) {
+        await httpClient.post(
+          '/api/v1/auth/logout',
+          {
+            ...(refreshToken ? { refreshToken } : {}),
+            allDevices,
+          },
+          { timeoutMs: 5_000 }
+        );
+      }
+    } catch {
+      // Always clear local session even if server logout fails or network is down
+    } finally {
+      await tokenStorage.clearAll();
+      useSessionStore.getState().clearSession();
+      queryClient.clear();
+    }
+  },
+
+  async resetDemoPassword(_input) {
+    throw new Error(
+      biText(
+        'নিরাপত্তার স্বার্থে পাসওয়ার্ড রিসেট করতে আপনার দোকানের মালিক বা অ্যাডমিনের সহায়তা নিন',
+        'For security, ask your shop owner or admin to update your credentials'
+      )
     );
   },
 };

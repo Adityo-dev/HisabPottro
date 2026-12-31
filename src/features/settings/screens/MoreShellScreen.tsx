@@ -29,11 +29,13 @@ import {
   ConfirmDialog,
   ListItem,
 } from '@/components';
-import { useActiveSessionQuery } from '@/features/auth/hooks/useAuth';
+import {
+  useActiveSessionQuery,
+  useLogoutMutation,
+} from '@/features/auth/hooks/useAuth';
 import { getUserRoleLabel } from '@/lib/constants/app';
 import { ROUTES } from '@/lib/constants/routes';
 import { useTranslation } from '@/lib/i18n';
-import { useSessionStore } from '@/lib/stores/session.store';
 import { useThemeStore, type ThemeMode } from '@/lib/stores/theme.store';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
@@ -44,9 +46,9 @@ export function MoreShellScreen() {
   const { locale, t, bi } = useTranslation();
   const mode = useThemeStore((state) => state.mode);
   const setMode = useThemeStore((state) => state.setMode);
-  const clearSession = useSessionStore((state) => state.clearSession);
   const showToast = useUiStore((state) => state.showToast);
   const sessionQuery = useActiveSessionQuery();
+  const logoutMutation = useLogoutMutation();
 
   const [logoutVisible, setLogoutVisible] = useState(false);
 
@@ -68,9 +70,9 @@ export function MoreShellScreen() {
     [bi]
   );
 
-  const handleConfirmLogout = () => {
+  const handleConfirmLogout = async () => {
     setLogoutVisible(false);
-    clearSession();
+    await logoutMutation.mutateAsync(false);
     showToast(
       bi('অ্যাকাউন্ট থেকে লগআউট করা হয়েছে', 'Signed out of account'),
       'info'

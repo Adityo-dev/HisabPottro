@@ -14,7 +14,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppToastHost } from '@/components';
+import { authRepository } from '@/features/auth/repository/authRepository';
 import { settingsRepository } from '@/features/settings/repository/settingsRepository';
+import { registerSessionExpiredHandler } from '@/lib/api/httpClient';
 import { ensureShopDataSeeded } from '@/lib/db/seedShopData';
 import { getDatabase } from '@/lib/db/sqlite';
 import { queryClient } from '@/lib/query/queryClient';
@@ -88,6 +90,11 @@ export default function RootLayout() {
 
   useEffect(() => {
     let active = true;
+    registerSessionExpiredHandler(() => {
+      useSessionStore.getState().clearSession();
+      queryClient.clear();
+    });
+
     getDatabase()
       .then(() => ensureShopDataSeeded())
       .then(() => settingsRepository.loadPersistedLocales())
@@ -97,8 +104,9 @@ export default function RootLayout() {
           useSessionStore.getState().setReceiptLocale(locales.receiptLocale);
         }
       })
+      .then(() => authRepository.restoreSession())
       .catch((error) => {
-        console.error('SQLite bootstrap failed:', error);
+        console.error('App bootstrap failed:', error);
       })
       .finally(() => {
         if (active) {
@@ -107,6 +115,7 @@ export default function RootLayout() {
       });
     return () => {
       active = false;
+      registerSessionExpiredHandler(null);
     };
   }, []);
 

@@ -93,6 +93,10 @@ export function hasPermission(
   role: UserRole | null | undefined,
   permission: PermissionKey
 ): boolean {
+  const serverPermissions = useSessionStore.getState().permissions;
+  if (serverPermissions && serverPermissions.length > 0) {
+    return serverPermissions.includes(permission);
+  }
   if (!role) return false;
   return ROLE_PERMISSIONS[role].includes(permission);
 }

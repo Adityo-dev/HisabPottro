@@ -6,6 +6,7 @@ import { authRepository } from '../repository/authRepository';
 import type {
   PasswordLoginInput,
   PinLoginInput,
+  RegisterShopInput,
   ResetPasswordInput,
 } from '../types/auth.types';
 
@@ -39,25 +40,42 @@ export function useActiveSessionQuery() {
 }
 
 export function usePasswordLoginMutation() {
-  const setSession = useSessionStore((state) => state.setSession);
+  const setAuthSession = useSessionStore((state) => state.setAuthSession);
 
   return useMutation({
     mutationFn: (input: PasswordLoginInput) =>
       authRepository.loginWithPassword(input),
     onSuccess: (result) => {
-      setSession(result.user.id, result.shop.id);
+      setAuthSession(result);
     },
   });
 }
 
 export function usePinLoginMutation() {
-  const setSession = useSessionStore((state) => state.setSession);
+  const setAuthSession = useSessionStore((state) => state.setAuthSession);
 
   return useMutation({
     mutationFn: (input: PinLoginInput) => authRepository.loginWithPin(input),
     onSuccess: (result) => {
-      setSession(result.user.id, result.shop.id);
+      setAuthSession(result);
     },
+  });
+}
+
+export function useRegisterShopMutation() {
+  const setAuthSession = useSessionStore((state) => state.setAuthSession);
+
+  return useMutation({
+    mutationFn: (input: RegisterShopInput) => authRepository.registerShop(input),
+    onSuccess: (result) => {
+      setAuthSession(result);
+    },
+  });
+}
+
+export function useLogoutMutation() {
+  return useMutation({
+    mutationFn: (allDevices?: boolean) => authRepository.logout(allDevices),
   });
 }
 
