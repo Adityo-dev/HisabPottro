@@ -46,4 +46,3 @@ example
 *.db
 *.db-wal
 *.db-shm
-config.bat
