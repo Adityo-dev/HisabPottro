@@ -1,5 +1,6 @@
+import { Image } from 'expo-image';
 import { Package } from 'lucide-react-native';
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -32,6 +33,8 @@ export function ProductListCard({
 }: ProductListCardProps) {
   const { colors, radius, spacing } = useAppTheme();
   const { bi, digits } = useTranslation();
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const showImage = Boolean(item.imageUrl && failedImageUrl !== item.imageUrl);
 
   const isOut = item.currentStock <= 0;
   const isLow = item.currentStock > 0 && item.currentStock <= item.minStock;
@@ -64,7 +67,18 @@ export function ProductListCard({
               },
             ]}
           >
-            <Package size={20} strokeWidth={1.5} color={colors.accentText} />
+            {showImage && item.imageUrl ? (
+              <Image
+                source={{ uri: item.imageUrl }}
+                style={styles.thumbImage}
+                contentFit="cover"
+                transition={150}
+                accessibilityLabel={item.name}
+                onError={() => setFailedImageUrl(item.imageUrl ?? null)}
+              />
+            ) : (
+              <Package size={20} strokeWidth={1.5} color={colors.accentText} />
+            )}
           </View>
         )}
 
@@ -134,6 +148,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  thumbImage: {
+    width: '100%',
+    height: '100%',
   },
   mainCol: {
     flex: 1,

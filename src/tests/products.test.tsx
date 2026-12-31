@@ -53,6 +53,8 @@ const MOCK_PAGE: PaginatedProductsResult = {
       status: 'active',
       currentStock: 33,
       variantCount: 0,
+      imageUrl: 'https://res.cloudinary.com/demo/image/upload/miniket.webp',
+      imagePublicId: 'miniket',
       createdAt: '2026-12-25T08:00:00.000Z',
       updatedAt: '2026-12-25T08:00:00.000Z',
     },
@@ -156,7 +158,7 @@ describe('ProductListScreen', () => {
       defaultOptions: { queries: { retry: false, gcTime: 0 } },
     });
 
-    const { findByText, getByText, getByRole } = await render(
+    const { findByText, getByLabelText, getByText, getByRole, queryByLabelText } = await render(
       <SafeAreaProvider
         initialMetrics={{
           frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -173,6 +175,8 @@ describe('ProductListScreen', () => {
 
     expect(await findByText('মিনিকেট চাল (৫ কেজি)')).toBeTruthy();
     expect(getByText('ডাভ ময়েশ্চারাইজিং সাবান')).toBeTruthy();
+    expect(getByLabelText('মিনিকেট চাল (৫ কেজি)')).toBeTruthy();
+    expect(queryByLabelText('ডাভ ময়েশ্চারাইজিং সাবান')).toBeNull();
     expect(getByText('মোট ২টি পণ্য')).toBeTruthy();
 
     await fireEvent.press(getByText('মিনিকেট চাল (৫ কেজি)'));

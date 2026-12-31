@@ -1,10 +1,8 @@
-import { ensureShopDataSeeded } from '@/lib/db/seedShopData';
-import { getDatabase } from '@/lib/db/sqlite';
-import { biText } from '@/lib/i18n';
+import { ApiClientError, httpClient } from '@/lib/api/httpClient';
 import type { PaymentMethodCode } from '@/lib/constants/app';
+import { biText } from '@/lib/i18n';
 import type { LedgerEntryType } from '@/lib/types/common.types';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
-import { createUuid, nowIso } from '@/lib/utils/ids';
 
 import type {
   AddCustomerDueInput,
@@ -16,267 +14,197 @@ import type {
   SaveCustomerInput,
 } from '../types/customer.types';
 
-interface CustomerSqlRow {
-  id: string;
-  shop_id: string;
-  name: string;
-  phone: string;
-  address: string;
-  notes: string | null;
-  created_at: string;
-  total_debit: number | null;
-  total_credit: number | null;
-  total_sales: number | null;
-  sale_count: number | null;
+interface BackendCustomerDto {
+  readonly id: string;
+  readonly shopId: string;
+  readonly name: string;
+  readonly phone: string;
+  readonly address: string;
+  readonly notes: string | null;
+  readonly createdAt: string;
+  readonly totalPurchasePaisa?: number;
+  readonly totalDebitPaisa?: number;
+  readonly totalPaidPaisa?: number;
+  readonly currentDuePaisa?: number;
+  readonly saleCount?: number;
 }
 
-interface LedgerSqlRow {
-  id: string;
-  entry_type: string;
-  debit_paisa: number;
-  credit_paisa: number;
-  reference_type: string;
-  reference_id: string;
-  payment_method: string | null;
-  invoice_no: string | null;
-  note: string | null;
-  entry_date: string;
+interface BackendCustomerLedgerEntryDto {
+  readonly id: string;
+  readonly entryType: LedgerEntryType;
+  readonly debitPaisa: number;
+  readonly creditPaisa: number;
+  readonly runningBalancePaisa?: number;
+  readonly referenceType: string;
+  readonly referenceId: string;
+  readonly paymentMethod?: PaymentMethodCode | null;
+  readonly invoiceNo?: string | null;
+  readonly note: string | null;
+  readonly entryDate: string;
 }
 
-interface PaymentSqlRow {
-  id: string;
-  method: string;
-  amount_paisa: number;
-  note: string | null;
-  paid_at: string;
+interface BackendCustomerPaymentDto {
+  readonly id: string;
+  readonly method: PaymentMethodCode;
+  readonly amountPaisa: number;
+  readonly note: string | null;
+  readonly paidAt: string;
 }
 
-function mapCustomerRow(row: CustomerSqlRow): CustomerListItem {
-  const debit = Math.round(row.total_debit ?? 0);
-  const credit = Math.round(row.total_credit ?? 0);
+interface BackendCustomerDetailResponse {
+  readonly customer: BackendCustomerDto;
+  readonly totalDebitPaisa: number;
+  readonly totalCreditPaisa: number;
+  readonly totalPaidPaisa?: number;
+  readonly totalPurchasePaisa?: number;
+  readonly saleCount?: number;
+  readonly currentDuePaisa: number;
+  readonly entries: readonly BackendCustomerLedgerEntryDto[];
+  readonly paymentHistory?: readonly BackendCustomerPaymentDto[];
+}
+
+function mapCustomer(dto: BackendCustomerDto): CustomerListItem {
   return {
-    id: row.id,
-    shopId: row.shop_id,
-    name: row.name,
-    phone: row.phone,
-    address: row.address,
-    notes: row.notes,
-    totalPurchasePaisa: Math.round(row.total_sales ?? 0),
-    totalDebitPaisa: debit,
-    totalPaidPaisa: credit,
-    currentDuePaisa: debit - credit,
-    saleCount: Number(row.sale_count ?? 0),
-    createdAt: row.created_at,
+    id: dto.id,
+    shopId: dto.shopId,
+    name: dto.name,
+    phone: dto.phone,
+    address: dto.address,
+    notes: dto.notes ?? null,
+    totalPurchasePaisa: Math.round(dto.totalPurchasePaisa ?? 0),
+    totalDebitPaisa: Math.round(dto.totalDebitPaisa ?? 0),
+    totalPaidPaisa: Math.round(dto.totalPaidPaisa ?? 0),
+    currentDuePaisa: Math.round(dto.currentDuePaisa ?? 0),
+    saleCount: Number(dto.saleCount ?? 0),
+    createdAt: dto.createdAt,
   };
 }
 
 export const customerRepository = {
   async getCustomers(
-    shopId: string,
+    _shopId: string,
     params?: { search?: string; dueOnly?: boolean }
   ): Promise<readonly CustomerListItem[]> {
-    await ensureShopDataSeeded();
-    const db = await getDatabase();
-
-    const rows = await db.getAllAsync<CustomerSqlRow>(
-      `SELECT
-        c.id, c.shop_id, c.name, c.phone, c.address, c.notes, c.created_at,
-        COALESCE((
-          SELECT SUM(le.debit_paisa) FROM ledger_entries le
-          WHERE le.party_type = 'customer' AND le.party_id = c.id AND le.deleted_at IS NULL
-        ), 0) AS total_debit,
-        COALESCE((
-          SELECT SUM(le.credit_paisa) FROM ledger_entries le
-          WHERE le.party_type = 'customer' AND le.party_id = c.id AND le.deleted_at IS NULL
-        ), 0) AS total_credit,
-        COALESCE((
-          SELECT SUM(s.grand_total_paisa) FROM sales s
-          WHERE s.customer_id = c.id AND s.deleted_at IS NULL AND s.status != 'void'
-        ), 0) AS total_sales,
-        COALESCE((
-          SELECT COUNT(*) FROM sales s
-          WHERE s.customer_id = c.id AND s.deleted_at IS NULL AND s.status != 'void'
-        ), 0) AS sale_count
-      FROM customers c
-      WHERE c.shop_id = ? AND c.deleted_at IS NULL
-      ORDER BY (total_debit - total_credit) DESC, c.name ASC`,
-      [shopId]
+    const search = params?.search?.trim();
+    const items = await httpClient.getAllPages<BackendCustomerDto>(
+      '/api/v1/customers',
+      {
+        query: {
+          search: search || undefined,
+          dueOnly: params?.dueOnly ? 'true' : undefined,
+        },
+      }
     );
 
-    const mapped = rows.map(mapCustomerRow);
-    const query = normalizeDigitsToEnglish(params?.search?.trim() ?? '').toLowerCase();
-
-    return mapped.filter((item) => {
-      if (params?.dueOnly && item.currentDuePaisa <= 0) {
-        return false;
-      }
-      if (!query) return true;
-      return (
-        item.name.toLowerCase().includes(query) ||
-        normalizeDigitsToEnglish(item.phone).includes(query) ||
-        item.address.toLowerCase().includes(query)
+    return items
+      .map(mapCustomer)
+      .sort(
+        (a, b) =>
+          b.currentDuePaisa - a.currentDuePaisa ||
+          a.name.localeCompare(b.name)
       );
-    });
   },
 
   async getCustomerById(customerId: string): Promise<CustomerDetail | null> {
-    await ensureShopDataSeeded();
-    const db = await getDatabase();
+    try {
+      const detail = await httpClient.get<BackendCustomerDetailResponse>(
+        `/api/v1/customers/${customerId}`
+      );
 
-    const row = await db.getFirstAsync<CustomerSqlRow>(
-      `SELECT
-        c.id, c.shop_id, c.name, c.phone, c.address, c.notes, c.created_at,
-        COALESCE((
-          SELECT SUM(le.debit_paisa) FROM ledger_entries le
-          WHERE le.party_type = 'customer' AND le.party_id = c.id AND le.deleted_at IS NULL
-        ), 0) AS total_debit,
-        COALESCE((
-          SELECT SUM(le.credit_paisa) FROM ledger_entries le
-          WHERE le.party_type = 'customer' AND le.party_id = c.id AND le.deleted_at IS NULL
-        ), 0) AS total_credit,
-        COALESCE((
-          SELECT SUM(s.grand_total_paisa) FROM sales s
-          WHERE s.customer_id = c.id AND s.deleted_at IS NULL AND s.status != 'void'
-        ), 0) AS total_sales,
-        COALESCE((
-          SELECT COUNT(*) FROM sales s
-          WHERE s.customer_id = c.id AND s.deleted_at IS NULL AND s.status != 'void'
-        ), 0) AS sale_count
-      FROM customers c
-      WHERE c.id = ? AND c.deleted_at IS NULL`,
-      [customerId]
-    );
+      const base = mapCustomer({
+        ...detail.customer,
+        totalPurchasePaisa:
+          detail.totalPurchasePaisa ?? detail.customer.totalPurchasePaisa,
+        totalDebitPaisa:
+          detail.totalDebitPaisa ?? detail.customer.totalDebitPaisa,
+        totalPaidPaisa:
+          detail.totalPaidPaisa ??
+          detail.totalCreditPaisa ??
+          detail.customer.totalPaidPaisa,
+        currentDuePaisa:
+          detail.currentDuePaisa ?? detail.customer.currentDuePaisa,
+        saleCount: detail.saleCount ?? detail.customer.saleCount,
+      });
 
-    if (!row) return null;
+      const ledgerEntries: CustomerLedgerItem[] = detail.entries.map(
+        (entry) => ({
+          id: entry.id,
+          entryType: entry.entryType,
+          debitPaisa: Math.round(entry.debitPaisa),
+          creditPaisa: Math.round(entry.creditPaisa),
+          runningBalancePaisa: Math.round(entry.runningBalancePaisa ?? 0),
+          referenceType: entry.referenceType,
+          referenceId: entry.referenceId,
+          paymentMethod: entry.paymentMethod ?? null,
+          invoiceNo: entry.invoiceNo ?? null,
+          note: entry.note ?? null,
+          entryDate: entry.entryDate,
+        })
+      );
 
-    const rawLedger = await db.getAllAsync<LedgerSqlRow>(
-      `SELECT le.id, le.entry_type, le.debit_paisa, le.credit_paisa,
-              le.reference_type, le.reference_id,
-              p.method AS payment_method,
-              s.invoice_no AS invoice_no,
-              le.note, le.entry_date
-       FROM ledger_entries le
-       LEFT JOIN payments p
-         ON le.reference_type = 'payment' AND p.id = le.reference_id AND p.deleted_at IS NULL
-       LEFT JOIN sales s
-         ON le.reference_type = 'sale' AND s.id = le.reference_id AND s.deleted_at IS NULL
-       WHERE le.party_type = 'customer' AND le.party_id = ? AND le.deleted_at IS NULL
-       ORDER BY le.entry_date ASC, le.created_at ASC`,
-      [customerId]
-    );
+      const paymentHistory: CustomerPaymentItem[] = (
+        detail.paymentHistory ?? []
+      ).map((p) => ({
+        id: p.id,
+        method: p.method,
+        amountPaisa: Math.round(p.amountPaisa),
+        note: p.note ?? null,
+        paidAt: p.paidAt,
+      }));
 
-    let runningBalance = 0;
-    const chronologicalLedger: CustomerLedgerItem[] = rawLedger.map((entry) => {
-      runningBalance += Math.round(entry.debit_paisa) - Math.round(entry.credit_paisa);
       return {
-        id: entry.id,
-        entryType: entry.entry_type as LedgerEntryType,
-        debitPaisa: Math.round(entry.debit_paisa),
-        creditPaisa: Math.round(entry.credit_paisa),
-        runningBalancePaisa: runningBalance,
-        referenceType: entry.reference_type,
-        referenceId: entry.reference_id,
-        paymentMethod: (entry.payment_method as PaymentMethodCode | null) ?? null,
-        invoiceNo: entry.invoice_no ?? null,
-        note: entry.note,
-        entryDate: entry.entry_date,
+        ...base,
+        ledgerEntries,
+        paymentHistory,
       };
-    });
-
-    const paymentRows = await db.getAllAsync<PaymentSqlRow>(
-      `SELECT id, method, amount_paisa, note, paid_at
-       FROM payments
-       WHERE party_type = 'customer' AND party_id = ? AND deleted_at IS NULL
-       ORDER BY paid_at DESC
-       LIMIT 60`,
-      [customerId]
-    );
-
-    const paymentHistory: CustomerPaymentItem[] = paymentRows.map((p) => ({
-      id: p.id,
-      method: p.method as PaymentMethodCode,
-      amountPaisa: Math.round(p.amount_paisa),
-      note: p.note,
-      paidAt: p.paid_at,
-    }));
-
-    return {
-      ...mapCustomerRow(row),
-      ledgerEntries: chronologicalLedger.reverse(),
-      paymentHistory,
-    };
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status === 404) {
+        return null;
+      }
+      throw error;
+    }
   },
 
   async createCustomer(
-    shopId: string,
+    _shopId: string,
     input: SaveCustomerInput
   ): Promise<string> {
-    const db = await getDatabase();
-    const id = createUuid();
-    const ts = nowIso();
     const cleanPhone = normalizeDigitsToEnglish(input.phone.trim());
-    const openingDue = Math.max(0, Math.round(input.openingDuePaisa ?? 0));
-
-    await db.withTransactionAsync(async () => {
-      await db.runAsync(
-        `INSERT INTO customers
-          (id, shop_id, name, phone, address, notes, created_at, updated_at, deleted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
-        [
-          id,
-          shopId,
-          input.name.trim(),
-          cleanPhone,
-          input.address.trim(),
-          input.notes?.trim() || null,
-          ts,
-          ts,
-        ]
-      );
-
-      if (openingDue > 0) {
-        await db.runAsync(
-          `INSERT INTO ledger_entries
-            (id, shop_id, party_type, party_id, entry_type, debit_paisa, credit_paisa,
-             reference_type, reference_id, note, entry_date, created_at, updated_at, deleted_at)
-           VALUES (?, ?, 'customer', ?, 'OPENING_BALANCE', ?, 0, 'opening', ?, 'পূর্বের বাকি হিসাব', ?, ?, ?, NULL)`,
-          [createUuid(), shopId, id, openingDue, id, ts, ts, ts]
-        );
+    const openingDuePaisa = Math.max(
+      0,
+      Math.round(input.openingDuePaisa ?? 0)
+    );
+    const created = await httpClient.post<BackendCustomerDto>(
+      '/api/v1/customers',
+      {
+        name: input.name.trim(),
+        phone: cleanPhone,
+        address: input.address.trim(),
+        notes: input.notes?.trim() || null,
+        openingDuePaisa,
       }
-    });
-
-    return id;
+    );
+    return created.id;
   },
 
   async updateCustomer(
     customerId: string,
     input: SaveCustomerInput
   ): Promise<void> {
-    const db = await getDatabase();
-    const ts = nowIso();
     const cleanPhone = normalizeDigitsToEnglish(input.phone.trim());
-
-    await db.runAsync(
-      `UPDATE customers
-       SET name = ?, phone = ?, address = ?, notes = ?, updated_at = ?
-       WHERE id = ? AND deleted_at IS NULL`,
-      [
-        input.name.trim(),
-        cleanPhone,
-        input.address.trim(),
-        input.notes?.trim() || null,
-        ts,
-        customerId,
-      ]
-    );
+    await httpClient.patch(`/api/v1/customers/${customerId}`, {
+      name: input.name.trim(),
+      phone: cleanPhone,
+      address: input.address.trim(),
+      notes: input.notes?.trim() || null,
+    });
   },
 
   async collectDue(
-    shopId: string,
-    userId: string,
+    _shopId: string,
+    _userId: string,
     input: CollectDueInput
   ): Promise<string> {
-    const db = await getDatabase();
     const amount = Math.round(input.amountPaisa);
     if (amount <= 0) {
       throw new Error(
@@ -287,114 +215,41 @@ export const customerRepository = {
       );
     }
 
-    const customer = await db.getFirstAsync<{ id: string; name: string }>(
-      `SELECT id, name FROM customers WHERE id = ? AND shop_id = ? AND deleted_at IS NULL`,
-      [input.customerId, shopId]
-    );
-    if (!customer) {
-      throw new Error(biText('কাস্টমার পাওয়া যায়নি', 'Customer not found'));
-    }
-
-    const ts = nowIso();
-    const paymentId = createUuid();
-    const noteText =
-      input.note?.trim() || biText('বাকি আদায়', 'Due Collection');
-
-    await db.withTransactionAsync(async () => {
-      await db.runAsync(
-        `INSERT INTO payments
-          (id, shop_id, party_type, party_id, reference_type, reference_id,
-           direction, method, amount_paisa, note, paid_at, recorded_by, created_at, updated_at, deleted_at)
-         VALUES (?, ?, 'customer', ?, 'due_collection', ?, 'in', ?, ?, ?, ?, ?, ?, ?, NULL)`,
-        [
-          paymentId,
-          shopId,
-          customer.id,
-          paymentId,
-          input.method,
-          amount,
-          noteText,
-          ts,
-          userId,
-          ts,
-          ts,
-        ]
-      );
-
-      await db.runAsync(
-        `INSERT INTO ledger_entries
-          (id, shop_id, party_type, party_id, entry_type, debit_paisa, credit_paisa,
-           reference_type, reference_id, note, entry_date, created_at, updated_at, deleted_at)
-         VALUES (?, ?, 'customer', ?, 'DUE_COLLECTION', 0, ?, 'payment', ?, ?, ?, ?, ?, NULL)`,
-        [
-          createUuid(),
-          shopId,
-          customer.id,
-          amount,
-          paymentId,
-          noteText,
-          ts,
-          ts,
-          ts,
-        ]
-      );
-
-      await db.runAsync(
-        `INSERT INTO cashbook_entries
-          (id, shop_id, entry_type, payment_method, amount_paisa, category_label,
-           reference_type, reference_id, note, entry_at, recorded_by, created_at, updated_at, deleted_at)
-         VALUES (?, ?, 'CASH_IN', ?, ?, 'বাকি আদায়', 'payment', ?, ?, ?, ?, ?, ?, NULL)`,
-        [
-          createUuid(),
-          shopId,
-          input.method,
-          amount,
-          paymentId,
-          `${customer.name} · ${noteText}`,
-          ts,
-          userId,
-          ts,
-          ts,
-        ]
-      );
+    const result = await httpClient.post<{
+      readonly payment: { readonly id: string };
+    }>(`/api/v1/customers/${input.customerId}/khata`, {
+      mode: 'collection',
+      amountPaisa: amount,
+      method: input.method,
+      note: input.note?.trim() || null,
     });
 
-    return paymentId;
+    return result.payment.id;
   },
 
   async addCustomerDue(
-    shopId: string,
+    _shopId: string,
     input: AddCustomerDueInput
   ): Promise<string> {
-    const db = await getDatabase();
     const amount = Math.round(input.amountPaisa);
     if (amount <= 0) {
       throw new Error(
-        biText('বাকির পরিমাণ ০-এর বেশি হতে হবে', 'Due amount must be greater than 0')
+        biText(
+          'বাকির পরিমাণ ০-এর বেশি হতে হবে',
+          'Due amount must be greater than 0'
+        )
       );
     }
 
-    const customer = await db.getFirstAsync<{ id: string; name: string }>(
-      `SELECT id, name FROM customers WHERE id = ? AND shop_id = ? AND deleted_at IS NULL`,
-      [input.customerId, shopId]
-    );
-    if (!customer) {
-      throw new Error(biText('কাস্টমার পাওয়া যায়নি', 'Customer not found'));
-    }
-
-    const ts = nowIso();
-    const entryId = createUuid();
-    const noteText =
-      input.note?.trim() || biText('নতুন বাকি খাতায় যুক্ত', 'Added new khata due');
-
-    await db.runAsync(
-      `INSERT INTO ledger_entries
-        (id, shop_id, party_type, party_id, entry_type, debit_paisa, credit_paisa,
-         reference_type, reference_id, note, entry_date, created_at, updated_at, deleted_at)
-       VALUES (?, ?, 'customer', ?, 'KHATA_DUE', ?, 0, 'khata_due', ?, ?, ?, ?, ?, NULL)`,
-      [entryId, shopId, customer.id, amount, entryId, noteText, ts, ts, ts]
+    const entry = await httpClient.post<{ readonly id: string }>(
+      `/api/v1/customers/${input.customerId}/khata`,
+      {
+        mode: 'due',
+        amountPaisa: amount,
+        note: input.note?.trim() || null,
+      }
     );
 
-    return entryId;
+    return entry.id;
   },
 };

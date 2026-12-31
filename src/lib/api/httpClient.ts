@@ -344,4 +344,29 @@ export const httpClient = {
     });
     return res.data;
   },
+
+  async getAllPages<T>(
+    path: string,
+    options: Omit<ApiRequestOptions, 'method' | 'body'> & {
+      readonly pageSize?: number;
+    } = {}
+  ): Promise<T[]> {
+    const { pageSize = 100, query, ...rest } = options;
+    const first = await executeRequest<T[]>(path, {
+      ...rest,
+      method: 'GET',
+      query: { ...query, page: 1, limit: pageSize },
+    });
+    const items = [...first.data];
+    const totalPages = first.meta?.totalPages ?? 1;
+    for (let page = 2; page <= totalPages; page += 1) {
+      const next = await executeRequest<T[]>(path, {
+        ...rest,
+        method: 'GET',
+        query: { ...query, page, limit: pageSize },
+      });
+      items.push(...next.data);
+    }
+    return items;
+  },
 };

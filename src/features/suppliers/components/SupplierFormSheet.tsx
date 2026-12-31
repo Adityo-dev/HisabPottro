@@ -96,9 +96,11 @@ export function SupplierFormSheet({
         onSaved?.(createdId);
       }
       onClose();
-    } catch {
+    } catch (error) {
       showToast(
-        bi('সাপ্লায়ারের তথ্য সংরক্ষণ করা যায়নি', 'Failed to save supplier'),
+        error instanceof Error
+          ? error.message
+          : bi('সাপ্লায়ারের তথ্য সংরক্ষণ করা যায়নি', 'Failed to save supplier'),
         'error'
       );
     }

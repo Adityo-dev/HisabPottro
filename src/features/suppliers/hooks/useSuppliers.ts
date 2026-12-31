@@ -39,6 +39,7 @@ function useSupplierInvalidate() {
     void qc.invalidateQueries({ queryKey: ['suppliers', shopId] });
     void qc.invalidateQueries({ queryKey: ['dashboard', shopId] });
     void qc.invalidateQueries({ queryKey: ['cashbook', shopId] });
+    void qc.invalidateQueries({ queryKey: ['payments', shopId] });
     if (supplierId) {
       void qc.invalidateQueries({
         queryKey: queryKeys.supplierDetail(supplierId),

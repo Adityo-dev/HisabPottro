@@ -99,9 +99,11 @@ export function CustomerFormSheet({
         onSaved?.(createdId);
       }
       onClose();
-    } catch {
+    } catch (error) {
       showToast(
-        bi('কাস্টমারের তথ্য সংরক্ষণ করা যায়নি', 'Failed to save customer'),
+        error instanceof Error
+          ? error.message
+          : bi('কাস্টমারের তথ্য সংরক্ষণ করা যায়নি', 'Failed to save customer'),
         'error'
       );
     }
