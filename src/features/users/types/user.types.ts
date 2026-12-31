@@ -9,8 +9,9 @@ export interface TeamMemberItem {
   readonly phone: string;
   readonly role: UserRole;
   readonly isActive: boolean;
-  readonly demoPassword: string;
-  readonly demoPin: string;
+  readonly lastLoginAt?: string | null;
+  readonly demoPassword?: string;
+  readonly demoPin?: string;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -53,7 +54,7 @@ export interface UpdateMemberInput {
   readonly fullName: string;
   readonly phone: string;
   readonly role: UserRole;
-  readonly password: string;
-  readonly pin: string;
+  readonly password?: string;
+  readonly pin?: string;
   readonly isActive: boolean;
 }

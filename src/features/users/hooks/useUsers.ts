@@ -43,7 +43,7 @@ export function useCreateMemberMutation() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.users(shopId ?? 'none') });
-      void queryClient.invalidateQueries({ queryKey: authQueryKeys.demoAccounts });
+      void queryClient.invalidateQueries({ queryKey: ['audit-logs', shopId ?? 'none'] });
     },
   });
 }
@@ -61,7 +61,7 @@ export function useUpdateMemberMutation() {
       void queryClient.invalidateQueries({
         queryKey: ['users', 'detail', variables.id],
       });
-      void queryClient.invalidateQueries({ queryKey: authQueryKeys.demoAccounts });
+      void queryClient.invalidateQueries({ queryKey: ['audit-logs', shopId ?? 'none'] });
       void queryClient.invalidateQueries({
         queryKey: authQueryKeys.sessionDetails(currentUserId, shopId),
       });
@@ -79,7 +79,7 @@ export function useSoftDeleteMemberMutation() {
       userRepository.softDeleteMember(memberId, currentUserId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.users(shopId ?? 'none') });
-      void queryClient.invalidateQueries({ queryKey: authQueryKeys.demoAccounts });
+      void queryClient.invalidateQueries({ queryKey: ['audit-logs', shopId ?? 'none'] });
     },
   });
 }

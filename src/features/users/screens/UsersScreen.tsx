@@ -29,6 +29,7 @@ import { useTranslation } from '@/lib/i18n';
 import { useSessionStore } from '@/lib/stores/session.store';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
+import { formatDateTimeBn } from '@/lib/utils/date';
 import { normalizeSearchText } from '@/lib/utils/search';
 
 import { MemberFormSheet } from '../components/MemberFormSheet';
@@ -161,69 +162,71 @@ export function UsersScreen() {
             </AppCard>
           ) : null}
 
-          <View style={{ gap: spacing.sm }}>
-            <AppSectionHeader
-              title={bi('সক্রিয় দোকান নির্বাচন', 'Select Active Shop')}
-              rightSlot={
-                <AppText variant="caption" color="muted" tabular>
-                  {bi(
-                    `${digits(shops.length)} টি দোকান`,
-                    `${digits(shops.length)} shops`
-                  )}
-                </AppText>
-              }
-            />
-            <AppCard padding="none">
-              {shops.map((shop, idx) => {
-                const isSelected = shop.id === currentShopId;
-                return (
-                  <React.Fragment key={shop.id}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={shop.name}
-                      accessibilityState={{ selected: isSelected }}
-                      onPress={() => handleSwitchShop(shop.id, shop.name)}
-                      style={({ pressed }) => [
-                        {
-                          backgroundColor: isSelected
-                            ? colors.accentMuted
-                            : 'transparent',
-                          opacity: pressed ? 0.85 : 1,
-                        },
-                      ]}
-                    >
-                      <ListItem
-                        title={shop.name}
-                        subtitle={`${shop.businessType} · ${shop.address}`}
-                        leftIcon={
-                          <Store
-                            size={18}
-                            strokeWidth={1.5}
-                            color={
-                              isSelected ? colors.accentText : colors.textSecondary
-                            }
-                          />
-                        }
-                        rightContent={
-                          isSelected ? (
-                            <AppBadge
-                              label={bi('চলমান', 'Active')}
-                              tone="positive"
+          {shops.length > 1 ? (
+            <View style={{ gap: spacing.sm }}>
+              <AppSectionHeader
+                title={bi('সক্রিয় দোকান নির্বাচন', 'Select Active Shop')}
+                rightSlot={
+                  <AppText variant="caption" color="muted" tabular>
+                    {bi(
+                      `${digits(shops.length)} টি দোকান`,
+                      `${digits(shops.length)} shops`
+                    )}
+                  </AppText>
+                }
+              />
+              <AppCard padding="none">
+                {shops.map((shop, idx) => {
+                  const isSelected = shop.id === currentShopId;
+                  return (
+                    <React.Fragment key={shop.id}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={shop.name}
+                        accessibilityState={{ selected: isSelected }}
+                        onPress={() => handleSwitchShop(shop.id, shop.name)}
+                        style={({ pressed }) => [
+                          {
+                            backgroundColor: isSelected
+                              ? colors.accentMuted
+                              : 'transparent',
+                            opacity: pressed ? 0.85 : 1,
+                          },
+                        ]}
+                      >
+                        <ListItem
+                          title={shop.name}
+                          subtitle={`${shop.businessType} · ${shop.address}`}
+                          leftIcon={
+                            <Store
+                              size={18}
+                              strokeWidth={1.5}
+                              color={
+                                isSelected ? colors.accentText : colors.textSecondary
+                              }
                             />
-                          ) : (
-                            <AppText variant="caption" color="muted">
-                              {bi('নির্বাচন করুন', 'Select')}
-                            </AppText>
-                          )
-                        }
-                      />
-                    </Pressable>
-                    {idx < shops.length - 1 ? <AppDivider /> : null}
-                  </React.Fragment>
-                );
-              })}
-            </AppCard>
-          </View>
+                          }
+                          rightContent={
+                            isSelected ? (
+                              <AppBadge
+                                label={bi('চলমান', 'Active')}
+                                tone="positive"
+                              />
+                            ) : (
+                              <AppText variant="caption" color="muted">
+                                {bi('নির্বাচন করুন', 'Select')}
+                              </AppText>
+                            )
+                          }
+                        />
+                      </Pressable>
+                      {idx < shops.length - 1 ? <AppDivider /> : null}
+                    </React.Fragment>
+                  );
+                })}
+              </AppCard>
+            </View>
+          ) : null}
 
           <View style={{ gap: spacing.sm }}>
             <AppSectionHeader
@@ -277,10 +280,18 @@ export function UsersScreen() {
                             ? bi(`${member.fullName} (আপনি)`, `${member.fullName} (You)`)
                             : member.fullName
                         }
-                        subtitle={`${digits(member.phone)} · ${bi(
-                          'পিন:',
-                          'PIN:'
-                        )} ${digits(member.demoPin)}`}
+                        subtitle={
+                          member.lastLoginAt
+                            ? `${digits(member.phone)} · ${bi(
+                                'সর্বশেষ:',
+                                'Last:'
+                              )} ${formatDateTimeBn(member.lastLoginAt, locale)}`
+                            : `${digits(member.phone)} · ${
+                                member.isActive
+                                  ? bi('সক্রিয়', 'Active')
+                                  : bi('নিষ্ক্রিয়', 'Inactive')
+                              }`
+                        }
                         leftIcon={
                           <View
                             style={[

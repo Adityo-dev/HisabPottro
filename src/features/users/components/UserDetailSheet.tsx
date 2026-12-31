@@ -1,4 +1,4 @@
-import { Edit3, KeyRound, Phone, Store, Trash2 } from 'lucide-react-native';
+import { Clock, Edit3, Phone, Store, Trash2 } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -130,11 +130,14 @@ export function UserDetailSheet({
                 </View>
 
                 <View style={[styles.metaRow, { gap: spacing.xs }]}>
-                  <KeyRound size={14} strokeWidth={1.5} color={colors.textMuted} />
+                  <Clock size={14} strokeWidth={1.5} color={colors.textMuted} />
                   <AppText variant="caption" color="muted" tabular>
-                    {bi('ডেমো পিন:', 'Demo PIN:')}{' '}
-                    {digits(detail.member.demoPin)} ·{' '}
-                    {bi('পাসওয়ার্ড:', 'Password:')} {detail.member.demoPassword}
+                    {detail.member.lastLoginAt
+                      ? `${bi('সর্বশেষ লগইন:', 'Last sign-in:')} ${formatDateTimeBn(
+                          detail.member.lastLoginAt,
+                          locale
+                        )}`
+                      : bi('এখনো লগইন করেননি', 'Never signed in yet')}
                   </AppText>
                 </View>
 

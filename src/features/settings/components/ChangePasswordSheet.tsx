@@ -1,7 +1,10 @@
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppBottomSheet, AppButton, AppInput } from '@/components';
+import { AppBottomSheet, AppButton, AppInput, AppText } from '@/components';
+import { useLogoutMutation } from '@/features/auth/hooks/useAuth';
+import { ROUTES } from '@/lib/constants/routes';
 import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
@@ -25,10 +28,12 @@ function ChangePasswordBody({
   userId,
   onClose,
 }: Omit<ChangePasswordSheetProps, 'visible'>) {
+  const router = useRouter();
   const { spacing } = useAppTheme();
   const { t, bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
   const mutation = useChangeCredentialsMutation();
+  const logoutMutation = useLogoutMutation();
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -59,11 +64,16 @@ function ChangePasswordBody({
         newPassword: parsed.data.newPassword,
         newPin: parsed.data.newPin,
       });
+      await logoutMutation.mutateAsync(true);
+      onClose();
       showToast(
-        bi('পাসওয়ার্ড ও পিন হালনাগাদ হয়েছে', 'Password & PIN updated'),
+        bi(
+          'পাসওয়ার্ড ও পিন পরিবর্তন হয়েছে — নিরাপত্তার জন্য নতুন তথ্য দিয়ে পুনরায় লগইন করুন',
+          'Password & PIN updated — sign in again with your new credentials'
+        ),
         'success'
       );
-      onClose();
+      router.replace(ROUTES.auth.login);
     } catch (err) {
       showToast(
         err instanceof Error
@@ -76,9 +86,16 @@ function ChangePasswordBody({
 
   return (
     <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+      <AppText variant="caption" color="secondary">
+        {bi(
+          'নিরাপত্তার স্বার্থে পাসওয়ার্ড বা পিন পরিবর্তন করলে সব ডিভাইসের বর্তমান সেশন বাতিল হবে এবং নতুন তথ্য দিয়ে লগইন করতে হবে।',
+          'For security, updating credentials signs out all active sessions so you can sign back in cleanly.'
+        )}
+      </AppText>
+
       <AppInput
         label={bi('বর্তমান পাসওয়ার্ড', 'Current Password')}
-        placeholder="demo1234"
+        placeholder={bi('বর্তমান পাসওয়ার্ড লিখুন', 'Enter current password')}
         secureTextEntry
         value={currentPassword}
         onChangeText={setCurrentPassword}
@@ -87,7 +104,7 @@ function ChangePasswordBody({
 
       <AppInput
         label={bi('নতুন পাসওয়ার্ড', 'New Password')}
-        placeholder={bi('কমপক্ষে ৪ অক্ষর', 'At least 4 characters')}
+        placeholder={bi('কমপক্ষে ৮ অক্ষর', 'At least 8 characters')}
         secureTextEntry
         value={newPassword}
         onChangeText={setNewPassword}
@@ -113,7 +130,7 @@ function ChangePasswordBody({
         />
         <AppButton
           label={bi('পরিবর্তন সংরক্ষণ', 'Save Changes')}
-          loading={mutation.isPending}
+          loading={mutation.isPending || logoutMutation.isPending}
           onPress={() => void handleSubmit()}
           style={{ flex: 1 }}
         />

@@ -18,7 +18,11 @@ import {
   useCreateMemberMutation,
   useUpdateMemberMutation,
 } from '../hooks/useUsers';
-import { memberFormSchema, USER_ROLE_VALUES } from '../schemas/user.schema';
+import {
+  memberEditFormSchema,
+  memberFormSchema,
+  USER_ROLE_VALUES,
+} from '../schemas/user.schema';
 import type { TeamMemberItem } from '../types/user.types';
 
 export interface MemberFormSheetProps {
@@ -26,6 +30,13 @@ export interface MemberFormSheetProps {
   readonly member: TeamMemberItem | null;
   readonly isCurrentUser: boolean;
   readonly onClose: () => void;
+}
+
+interface FormErrors {
+  fullName?: string;
+  phone?: string;
+  password?: string;
+  pin?: string;
 }
 
 function MemberFormBody({
@@ -48,26 +59,20 @@ function MemberFormBody({
     [locale]
   );
 
-interface FormErrors {
-  fullName?: string;
-  phone?: string;
-  password?: string;
-  pin?: string;
-}
-
   const isEdit = Boolean(member);
   const [fullName, setFullName] = useState(member?.fullName ?? '');
   const [phone, setPhone] = useState(member?.phone ?? '');
   const [role, setRole] = useState<UserRole>(member?.role ?? 'cashier');
-  const [password, setPassword] = useState(member?.demoPassword ?? 'demo1234');
-  const [pin, setPin] = useState(member?.demoPin ?? '1234');
+  const [password, setPassword] = useState('');
+  const [pin, setPin] = useState('');
   const [isActive, setIsActive] = useState(member?.isActive ?? true);
   const [errors, setErrors] = useState<FormErrors>({});
 
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
   const handleSubmit = async () => {
-    const parsed = memberFormSchema.safeParse({
+    const schema = isEdit ? memberEditFormSchema : memberFormSchema;
+    const parsed = schema.safeParse({
       fullName,
       phone,
       role,
@@ -96,8 +101,8 @@ interface FormErrors {
           fullName: parsed.data.fullName,
           phone: parsed.data.phone,
           role: parsed.data.role,
-          password: parsed.data.password,
-          pin: parsed.data.pin,
+          ...(parsed.data.password ? { password: parsed.data.password } : {}),
+          ...(parsed.data.pin ? { pin: parsed.data.pin } : {}),
           isActive: parsed.data.isActive,
         });
         showToast(bi('সদস্যের তথ্য আপডেট হয়েছে', 'Member updated'), 'success');
@@ -152,8 +157,17 @@ interface FormErrors {
       <View style={[styles.row, { gap: spacing.sm }]}>
         <View style={styles.half}>
           <AppInput
-            label={bi('লগইন পাসওয়ার্ড', 'Login Password')}
-            placeholder="demo1234"
+            label={
+              isEdit
+                ? bi('নতুন পাসওয়ার্ড (ঐচ্ছিক)', 'New Password (Optional)')
+                : bi('লগইন পাসওয়ার্ড', 'Login Password')
+            }
+            placeholder={
+              isEdit
+                ? bi('না বদলালে খালি রাখুন', 'Leave blank to keep')
+                : bi('কমপক্ষে ৮ অক্ষর', 'Min 8 characters')
+            }
+            secureTextEntry
             value={password}
             onChangeText={setPassword}
             errorText={errors.password}
@@ -161,8 +175,12 @@ interface FormErrors {
         </View>
         <View style={styles.half}>
           <AppInput
-            label={bi('৪ সংখ্যার পিন', '4-Digit PIN')}
-            placeholder={digits('1234')}
+            label={
+              isEdit
+                ? bi('নতুন পিন (ঐচ্ছিক)', 'New PIN (Optional)')
+                : bi('৪ সংখ্যার পিন', '4-Digit PIN')
+            }
+            placeholder={isEdit ? bi('খালি রাখুন', 'Keep current') : digits('1234')}
             value={pin}
             onChangeText={setPin}
             numericMode={{ allowDecimal: false }}
@@ -193,8 +211,8 @@ interface FormErrors {
       ) : (
         <AppText variant="caption" color="muted">
           {bi(
-            'নোট: ফ্রন্টএন্ড ডেমো মোডে এই পাসওয়ার্ড ও পিন ব্যবহার করে সরাসরি লগইন করা যাবে।',
-            'Note: In frontend demo mode, this password and PIN can be used directly to sign in.'
+            'নিরাপত্তার জন্য পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের এবং ৪ সংখ্যার পিন দিতে হবে।',
+            'For security, set an 8+ character password and a 4-digit PIN.'
           )}
         </AppText>
       )}

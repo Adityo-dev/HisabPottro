@@ -24,11 +24,11 @@ export const changeCredentialsSchema = z.object({
   currentPassword: z.string().trim().min(4, {
     error: () => biText('বর্তমান পাসওয়ার্ড লিখুন', 'Enter current password'),
   }),
-  newPassword: z.string().trim().min(4, {
+  newPassword: z.string().trim().min(8, {
     error: () =>
       biText(
-        'নতুন পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে',
-        'New password must be at least 4 characters'
+        'নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে',
+        'New password must be at least 8 characters'
       ),
   }),
   newPin: pinSchema,

@@ -1,4 +1,5 @@
 import type { ShopSummary } from '@/features/auth/types/auth.types';
+import type { UserRole } from '@/lib/constants/app';
 import type { AppLocale } from '@/lib/stores/session.store';
 
 export interface ShopSettingsConfig {
@@ -27,6 +28,22 @@ export interface SettingsOverviewData {
   readonly allShops: readonly ShopSummary[];
   readonly config: ShopSettingsConfig;
   readonly stats: ShopSettingsStats;
+}
+
+export interface AuditLogItem {
+  readonly id: string;
+  readonly shopId: string;
+  readonly actorUserId: string | null;
+  readonly action: string;
+  readonly entityType: string;
+  readonly entityId: string | null;
+  readonly ipAddress: string | null;
+  readonly createdAt: string;
+  readonly actor: {
+    readonly id: string;
+    readonly fullName: string;
+    readonly role: UserRole;
+  } | null;
 }
 
 export interface UpdateShopProfileInput {

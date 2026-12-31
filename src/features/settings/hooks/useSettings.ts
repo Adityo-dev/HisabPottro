@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { SEED_SHOPS } from '@/data/authSeed';
 import { authQueryKeys } from '@/features/auth/hooks/useAuth';
 import { queryKeys } from '@/lib/query/queryClient';
 import { type AppLocale, useSessionStore } from '@/lib/stores/session.store';
@@ -14,16 +13,31 @@ import type {
 } from '../types/settings.types';
 
 export function useSettingsOverviewQuery() {
-  const shopId = useSessionStore((s) => s.currentShopId) ?? SEED_SHOPS[0]!.id;
+  const shopId = useSessionStore((s) => s.currentShopId);
   return useQuery({
-    queryKey: queryKeys.settings(shopId),
-    queryFn: () => settingsRepository.getSettingsOverview(shopId),
+    queryKey: queryKeys.settings(shopId ?? 'none'),
+    queryFn: () => {
+      if (!shopId) {
+        throw new Error('No active shop');
+      }
+      return settingsRepository.getSettingsOverview(shopId);
+    },
+    enabled: Boolean(shopId),
+  });
+}
+
+export function useAuditLogsQuery(enabled: boolean) {
+  const shopId = useSessionStore((s) => s.currentShopId);
+  return useQuery({
+    queryKey: ['audit-logs', shopId ?? 'none'] as const,
+    queryFn: () => settingsRepository.getAuditLogs(1, 30),
+    enabled: Boolean(shopId && enabled),
   });
 }
 
 export function useUpdateShopProfileMutation() {
   const queryClient = useQueryClient();
-  const shopId = useSessionStore((s) => s.currentShopId) ?? SEED_SHOPS[0]!.id;
+  const shopId = useSessionStore((s) => s.currentShopId) ?? 'none';
   const userId = useSessionStore((s) => s.currentUserId);
 
   return useMutation({
@@ -32,7 +46,7 @@ export function useUpdateShopProfileMutation() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings(shopId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.users(shopId) });
-      void queryClient.invalidateQueries({ queryKey: authQueryKeys.demoAccounts });
+      void queryClient.invalidateQueries({ queryKey: ['audit-logs', shopId] });
       void queryClient.invalidateQueries({
         queryKey: authQueryKeys.sessionDetails(userId, shopId),
       });
@@ -55,7 +69,7 @@ export function useCreateShopMutation() {
 
 export function useUpdateShopConfigMutation() {
   const queryClient = useQueryClient();
-  const shopId = useSessionStore((s) => s.currentShopId) ?? SEED_SHOPS[0]!.id;
+  const shopId = useSessionStore((s) => s.currentShopId) ?? 'none';
 
   return useMutation({
     mutationFn: (input: UpdateShopConfigInput) =>
@@ -66,24 +80,26 @@ export function useUpdateShopConfigMutation() {
         queryKey: ['shop-checkout-settings', shopId],
       });
       void queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      void queryClient.invalidateQueries({ queryKey: ['audit-logs', shopId] });
     },
   });
 }
 
 export function useChangeCredentialsMutation() {
   const queryClient = useQueryClient();
+  const shopId = useSessionStore((s) => s.currentShopId) ?? 'none';
   return useMutation({
     mutationFn: (input: ChangeCredentialsInput) =>
       settingsRepository.changeAccountCredentials(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: authQueryKeys.demoAccounts });
+      void queryClient.invalidateQueries({ queryKey: ['audit-logs', shopId] });
     },
   });
 }
 
 export function useUpdateShopLocaleMutation() {
   const queryClient = useQueryClient();
-  const shopId = useSessionStore((s) => s.currentShopId) ?? SEED_SHOPS[0]!.id;
+  const shopId = useSessionStore((s) => s.currentShopId) ?? 'none';
 
   return useMutation({
     mutationFn: (patch: {
@@ -98,12 +114,10 @@ export function useUpdateShopLocaleMutation() {
 
 export function useResetDemoDatabaseMutation() {
   const queryClient = useQueryClient();
-  const setShop = useSessionStore((s) => s.setShop);
 
   return useMutation({
     mutationFn: () => settingsRepository.resetDemoDatabase(),
     onSuccess: () => {
-      setShop(SEED_SHOPS[0]!.id);
       void queryClient.invalidateQueries();
     },
   });

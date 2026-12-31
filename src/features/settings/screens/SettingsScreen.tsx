@@ -4,12 +4,10 @@ import {
   Edit3,
   Globe,
   KeyRound,
-  Plus,
-  RefreshCw,
   Share2,
   ShieldAlert,
+  ShieldCheck,
   Store,
-  Upload,
 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
@@ -27,7 +25,6 @@ import {
   AppSelect,
   AppSwitch,
   AppText,
-  ConfirmDialog,
   ErrorState,
   LoadingState,
 } from '@/components';
@@ -42,10 +39,10 @@ import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
 import { parseBilingualNumber } from '@/lib/utils/digits';
 
+import { AuditLogsSheet } from '../components/AuditLogsSheet';
 import { ChangePasswordSheet } from '../components/ChangePasswordSheet';
 import { ShopSetupSheet } from '../components/ShopSetupSheet';
 import {
-  useResetDemoDatabaseMutation,
   useSettingsOverviewQuery,
   useUpdateShopConfigMutation,
   useUpdateShopLocaleMutation,
@@ -54,7 +51,7 @@ import { settingsRepository } from '../repository/settingsRepository';
 
 export function SettingsScreen() {
   const { colors, radius, spacing } = useAppTheme();
-  const { locale, t, bi, digits } = useTranslation();
+  const { locale, bi, digits } = useTranslation();
   const queryClient = useQueryClient();
   const showToast = useUiStore((s) => s.showToast);
 
@@ -74,7 +71,6 @@ export function SettingsScreen() {
   const overviewQuery = useSettingsOverviewQuery();
   const updateConfigMutation = useUpdateShopConfigMutation();
   const updateLocaleMutation = useUpdateShopLocaleMutation();
-  const resetDbMutation = useResetDemoDatabaseMutation();
   const permission = usePermission();
 
   const themeOptions = useMemo(
@@ -123,7 +119,7 @@ export function SettingsScreen() {
     null
   );
   const [passwordSheetOpen, setPasswordSheetOpen] = useState(false);
-  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [auditLogsOpen, setAuditLogsOpen] = useState(false);
   const [taxDraft, setTaxDraft] = useState<string | null>(null);
 
   const canManage = permission.can('settings.manage');
@@ -218,25 +214,6 @@ export function SettingsScreen() {
     } catch {
       showToast(
         bi('ব্যাকআপ শেয়ার করা যায়নি', 'Could not share backup'),
-        'error'
-      );
-    }
-  };
-
-  const handleConfirmReset = async () => {
-    setResetConfirmOpen(false);
-    try {
-      await resetDbMutation.mutateAsync();
-      showToast(
-        bi(
-          'ডেমো তথ্য নতুনের মতো রিসেট করা হয়েছে',
-          'Demo data reset to defaults'
-        ),
-        'success'
-      );
-    } catch {
-      showToast(
-        bi('ডেমো ডেটা রিসেট করা যায়নি', 'Could not reset demo data'),
         'error'
       );
     }
@@ -363,55 +340,28 @@ export function SettingsScreen() {
                   />
                 ) : null}
 
-                <View style={[styles.rowBtns, { gap: spacing.sm }]}>
-                  <AppButton
-                    label={bi('তথ্য সম্পাদনা', 'Edit Profile')}
-                    variant="secondary"
-                    size="sm"
-                    leftIcon={
-                      <Edit3 size={15} strokeWidth={1.5} color={colors.textPrimary} />
+                <AppButton
+                  label={bi('তথ্য সম্পাদনা', 'Edit Profile')}
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={
+                    <Edit3 size={15} strokeWidth={1.5} color={colors.textPrimary} />
+                  }
+                  onPress={() => {
+                    if (!canManage) {
+                      showToast(
+                        bi(
+                          'সম্পাদনার অনুমতি নেই',
+                          'No permission to edit shop profile'
+                        ),
+                        'warning'
+                      );
+                      return;
                     }
-                    onPress={() => {
-                      if (!canManage) {
-                        showToast(
-                          bi(
-                            'সম্পাদনার অনুমতি নেই',
-                            'No permission to edit shop profile'
-                          ),
-                          'warning'
-                        );
-                        return;
-                      }
-                      setShopSheetMode('edit');
-                    }}
-                    style={{ flex: 1 }}
-                  />
-                  <AppButton
-                    label={bi('নতুন দোকান', 'New Shop')}
-                    size="sm"
-                    leftIcon={
-                      <Plus
-                        size={15}
-                        strokeWidth={1.5}
-                        color={colors.primaryActionText}
-                      />
-                    }
-                    onPress={() => {
-                      if (!canManage) {
-                        showToast(
-                          bi(
-                            'নতুন দোকান খোলার অনুমতি নেই',
-                            'No permission to create a shop'
-                          ),
-                          'warning'
-                        );
-                        return;
-                      }
-                      setShopSheetMode('create');
-                    }}
-                    style={{ flex: 1 }}
-                  />
-                </View>
+                    setShopSheetMode('edit');
+                  }}
+                  fullWidth
+                />
               </View>
             </AppCard>
           </View>
@@ -632,7 +582,7 @@ export function SettingsScreen() {
               title={bi('ব্যাকআপ ও অ্যাকাউন্ট নিরাপত্তা', 'Backup & Account Security')}
               rightSlot={
                 <AppText variant="caption" color="muted">
-                  {bi('ডেমো সংরক্ষণ', 'Local Demo Storage')}
+                  {bi('ক্লাউড সিঙ্ক', 'Cloud Sync')}
                 </AppText>
               }
             />
@@ -665,44 +615,40 @@ export function SettingsScreen() {
                   </AppText>
                 </View>
 
-                <View style={[styles.rowBtns, { gap: spacing.sm }]}>
+                <AppButton
+                  label={bi('ব্যাকআপ সারাংশ শেয়ার', 'Share Backup Summary')}
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={
+                    <Share2
+                      size={15}
+                      strokeWidth={1.5}
+                      color={colors.textPrimary}
+                    />
+                  }
+                  onPress={() => void handleExportBackup()}
+                  fullWidth
+                />
+
+                {permission.isOwnerOrAdmin ? (
                   <AppButton
-                    label={bi('ব্যাকআপ শেয়ার', 'Share Backup')}
+                    label={bi(
+                      'নিরাপত্তা ও অডিট লগ দেখুন',
+                      'View Security & Audit Logs'
+                    )}
                     variant="secondary"
                     size="sm"
                     leftIcon={
-                      <Share2
+                      <ShieldCheck
                         size={15}
                         strokeWidth={1.5}
                         color={colors.textPrimary}
                       />
                     }
-                    onPress={() => void handleExportBackup()}
-                    style={{ flex: 1 }}
+                    onPress={() => setAuditLogsOpen(true)}
+                    fullWidth
                   />
-                  <AppButton
-                    label={bi('রিস্টোর (ডেমো)', 'Restore (Demo)')}
-                    variant="secondary"
-                    size="sm"
-                    leftIcon={
-                      <Upload
-                        size={15}
-                        strokeWidth={1.5}
-                        color={colors.textPrimary}
-                      />
-                    }
-                    onPress={() =>
-                      showToast(
-                        bi(
-                          'ফ্রন্টএন্ড ডেমো মোডে স্থানীয় SQLite ব্যাকআপ প্রস্তুত রয়েছে',
-                          'Local SQLite backup snapshot is ready in demo mode'
-                        ),
-                        'info'
-                      )
-                    }
-                    style={{ flex: 1 }}
-                  />
-                </View>
+                ) : null}
 
                 {activeUser ? (
                   <AppButton
@@ -724,22 +670,6 @@ export function SettingsScreen() {
                   />
                 ) : null}
 
-                <AppButton
-                  label={bi('ডেমো ডেটা রিসেট করুন', 'Reset Demo Data')}
-                  variant="danger"
-                  size="sm"
-                  loading={resetDbMutation.isPending}
-                  leftIcon={
-                    <RefreshCw
-                      size={15}
-                      strokeWidth={1.5}
-                      color={colors.primaryActionText}
-                    />
-                  }
-                  onPress={() => setResetConfirmOpen(true)}
-                  fullWidth
-                />
-
                 <View style={[styles.rowStart, { gap: spacing.xs }]}>
                   <DatabaseBackup
                     size={14}
@@ -748,8 +678,8 @@ export function SettingsScreen() {
                   />
                   <AppText variant="caption" color="muted" style={{ flex: 1 }}>
                     {bi(
-                      'ক্লাউড সিঙ্ক ও রিয়েল সার্ভার অথেনটিকেশন ব্যাকএন্ড ধাপে যুক্ত হবে।',
-                      'Cloud sync and live server authentication will be added in the backend phase.'
+                      'দোকানের প্রোফাইল, সেটিংস, ক্রেডেনশিয়াল ও অডিট লগ সরাসরি ব্যাকএন্ড সার্ভারের সাথে সিঙ্ক করা।',
+                      'Shop profile, settings, credentials, and audit logs are synced directly with the backend server.'
                     )}
                   </AppText>
                 </View>
@@ -774,18 +704,9 @@ export function SettingsScreen() {
         />
       ) : null}
 
-      <ConfirmDialog
-        visible={resetConfirmOpen}
-        title={bi('সব ডেমো ডেটা রিসেট করবেন?', 'Reset All Demo Data?')}
-        description={bi(
-          'আপনার যুক্ত করা পরীক্ষামূলক এন্ট্রি মুছে গিয়ে প্রাথমিক বাংলাদেশি ডেমো তথ্য ফিরে আসবে।',
-          'Your test entries will be cleared and initial Bangladesh demo shop data will be restored.'
-        )}
-        confirmLabel={bi('হ্যাঁ, রিসেট করুন', 'Yes, Reset')}
-        cancelLabel={t('common.cancel')}
-        destructive
-        onCancel={() => setResetConfirmOpen(false)}
-        onConfirm={() => void handleConfirmReset()}
+      <AuditLogsSheet
+        visible={auditLogsOpen}
+        onClose={() => setAuditLogsOpen(false)}
       />
     </AppScreen>
   );
@@ -807,10 +728,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  rowBtns: {
-    flexDirection: 'row',
-    alignItems: 'center',
   },
   taxRow: {
     flexDirection: 'row',
