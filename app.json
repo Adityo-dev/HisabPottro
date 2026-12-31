@@ -34,7 +34,13 @@
         }
       ],
       "expo-sqlite",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "দোকানের বাংলা ভয়েস কমান্ড শোনার জন্য মাইক্রোফোনের অনুমতি প্রয়োজন।"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

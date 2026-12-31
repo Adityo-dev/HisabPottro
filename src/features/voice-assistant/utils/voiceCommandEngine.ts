@@ -3,6 +3,8 @@ import { dashboardRepository } from '@/features/dashboard/repository/dashboardRe
 import { expenseRepository } from '@/features/expenses/repository/expenseRepository';
 import { inventoryRepository } from '@/features/inventory/repository/inventoryRepository';
 import { salesRepository } from '@/features/sales/repository/salesRepository';
+import { supplierRepository } from '@/features/suppliers/repository/supplierRepository';
+import { tokenStorage } from '@/lib/api/tokenStorage';
 import { type AppLocale, useSessionStore } from '@/lib/stores/session.store';
 import { formatPaisa, parseInputToPaisa } from '@/lib/utils/currency';
 import {
@@ -12,7 +14,10 @@ import {
 } from '@/lib/utils/digits';
 import { formatQuantity } from '@/lib/utils/number';
 
+import { voiceRepository } from '../repository/voiceRepository';
 import type {
+  PendingVoiceAction,
+  VoiceConversationTurn,
   VoicePresetCommand,
   VoiceResolutionResult,
 } from '../types/voice.types';
@@ -23,6 +28,18 @@ export const VOICE_PRESET_COMMANDS: readonly VoicePresetCommand[] = [
     label: 'আজকের বিক্রি ও লাভ',
     commandText: 'আজকের মোট বিক্রি, ক্যাশ ও লাভ কত?',
     hint: 'দৈনিক বিক্রি এবং ক্যাশ ব্যালেন্স দেখবে',
+  },
+  {
+    id: 'top-selling',
+    label: 'বেশি বিক্রিত পণ্য',
+    commandText: 'কোন প্রোডাক্টটা এখন পর্যন্ত বেশি সেল হয়েছে?',
+    hint: 'সর্বোচ্চ বিক্রিত পণ্যের তালিকা',
+  },
+  {
+    id: 'custom-least-expense',
+    label: 'কম বিক্রি ও খরচ',
+    commandText: 'গত মাসের ১ তারিখ থেকে ১৫ তারিখের মধ্যে সবচেয়ে কম বিক্রি হওয়া ৩টা পণ্য আর ওই ১৫ দিনের মোট খরচ একসাথে বলো',
+    hint: 'কাস্টম তারিখ ও যৌথ বিশ্লেষণ',
   },
   {
     id: 'low-stock',
@@ -64,6 +81,18 @@ export const VOICE_PRESET_COMMANDS_EN: readonly VoicePresetCommand[] = [
     hint: 'Shows daily sales and cash balance',
   },
   {
+    id: 'top-selling',
+    label: 'Top Selling Item',
+    commandText: 'Which product sold the most so far?',
+    hint: 'Best selling products by quantity & revenue',
+  },
+  {
+    id: 'custom-least-expense',
+    label: 'Slow Items & Expense',
+    commandText: 'From the 1st to 15th of last month, tell me the 3 least sold products and total expenses together',
+    hint: 'Custom dates & multi-part analytics',
+  },
+  {
     id: 'low-stock',
     label: 'Low Stock Items',
     commandText: 'Show low stock products list',
@@ -102,12 +131,19 @@ export function getVoicePresetCommands(
   return active === 'en' ? VOICE_PRESET_COMMANDS_EN : VOICE_PRESET_COMMANDS;
 }
 
-export async function processBanglaVoiceCommand(
+async function hasAuthenticatedSession(): Promise<boolean> {
+  if (tokenStorage.getAccessToken()) {
+    return true;
+  }
+  const refresh = await tokenStorage.getRefreshToken();
+  return Boolean(refresh);
+}
+
+async function processCommandLocally(
   rawCommand: string,
   shopId: string,
-  localeOverride?: AppLocale
+  activeLocale: AppLocale
 ): Promise<VoiceResolutionResult> {
-  const activeLocale = localeOverride ?? useSessionStore.getState().locale;
   const isBn = activeLocale === 'bn';
   const recognizedText = rawCommand.trim();
   const normalized = normalizeDigitsToEnglish(recognizedText).toLowerCase();
@@ -162,6 +198,7 @@ export async function processBanglaVoiceCommand(
           kind: 'create_expense',
           title: cleanedTitle,
           amountPaisa,
+          paymentMethod: 'cash',
           summaryText: isBn
             ? `${cleanedTitle} — ${amountText} (নগদ ক্যাশ)`
             : `${cleanedTitle} — ${amountText} (Cash)`,
@@ -301,6 +338,111 @@ export async function processBanglaVoiceCommand(
   };
 }
 
+export function detectVoiceConfirmOrCancel(
+  rawText: string
+): 'confirm' | 'cancel' | null {
+  const cleaned = normalizeDigitsToEnglish(rawText)
+    .toLowerCase()
+    .replace(/[।.,!?'"`]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return null;
+
+  const words = cleaned.split(' ').filter(Boolean);
+  if (words.length > 6 || /\d/.test(cleaned)) {
+    return null;
+  }
+
+  const cancelPatterns = [
+    'না',
+    'নাহ',
+    'না ভাই',
+    'বাদ দাও',
+    'বাদ',
+    'বাতিল',
+    'বাতিল করো',
+    'বাতিল কর',
+    'থাক',
+    'লাগবে না',
+    'দরকার নেই',
+    'ক্যানসেল',
+    'no',
+    'nope',
+    'cancel',
+    'stop',
+    'discard',
+  ];
+  if (cancelPatterns.some((p) => cleaned === p || words.includes(p))) {
+    return 'cancel';
+  }
+
+  const confirmPatterns = [
+    'হ্যাঁ',
+    'হ্যা',
+    'জি',
+    'হুম',
+    'হবে',
+    'ঠিক আছে',
+    'লিখো',
+    'লিখ',
+    'লিখে রাখো',
+    'লিখে রাখ',
+    'রাখো',
+    'দাও',
+    'সংরক্ষণ',
+    'সংরক্ষণ করো',
+    'সেভ',
+    'সেভ করো',
+    'কনফার্ম',
+    'নিশ্চিত',
+    'ওকে',
+    'yes',
+    'yeah',
+    'yep',
+    'ok',
+    'okay',
+    'confirm',
+    'save',
+  ];
+  if (confirmPatterns.some((p) => cleaned === p || words.includes(p))) {
+    return 'confirm';
+  }
+
+  return null;
+}
+
+export async function processBanglaVoiceCommand(
+  rawCommand: string,
+  shopId: string,
+  localeOverride?: AppLocale,
+  recentTurns?: readonly VoiceConversationTurn[]
+): Promise<VoiceResolutionResult> {
+  const activeLocale = localeOverride ?? useSessionStore.getState().locale;
+  if (await hasAuthenticatedSession()) {
+    return voiceRepository.interpretCommand({
+      text: rawCommand,
+      locale: activeLocale,
+      recentTurns,
+    });
+  }
+  return processCommandLocally(rawCommand, shopId, activeLocale);
+}
+
+export async function processAudioVoiceCommand(params: {
+  readonly audioBase64: string;
+  readonly mimeType: string;
+  readonly locale?: AppLocale;
+  readonly recentTurns?: readonly VoiceConversationTurn[];
+}): Promise<VoiceResolutionResult> {
+  const activeLocale = params.locale ?? useSessionStore.getState().locale;
+  return voiceRepository.interpretCommand({
+    audioBase64: params.audioBase64,
+    mimeType: params.mimeType,
+    locale: activeLocale,
+    recentTurns: params.recentTurns,
+  });
+}
+
 export async function commitVoiceExpenseAction(
   shopId: string,
   userId: string,
@@ -324,4 +466,45 @@ export async function commitVoiceExpenseAction(
       ? 'বাংলা ভয়েস অ্যাসিস্ট্যান্ট থেকে সংরক্ষিত'
       : 'Recorded via Voice Assistant',
   });
+}
+
+export async function executeVoicePendingAction(
+  shopId: string,
+  userId: string,
+  action: PendingVoiceAction
+): Promise<string> {
+  if (await hasAuthenticatedSession()) {
+    const res = await voiceRepository.executeAction(action);
+    return res.entityId;
+  }
+
+  switch (action.kind) {
+    case 'create_expense':
+      return commitVoiceExpenseAction(
+        shopId,
+        userId,
+        action.title,
+        action.amountPaisa
+      );
+    case 'collect_due':
+      return customerRepository.collectDue(shopId, userId, {
+        customerId: action.customerId,
+        method: action.method,
+        amountPaisa: action.amountPaisa,
+        note: null,
+      });
+    case 'add_customer_due':
+      return customerRepository.addCustomerDue(shopId, {
+        customerId: action.customerId,
+        amountPaisa: action.amountPaisa,
+        note: null,
+      });
+    case 'pay_supplier':
+      return supplierRepository.paySupplier(shopId, userId, {
+        supplierId: action.supplierId,
+        method: action.method,
+        amountPaisa: action.amountPaisa,
+        note: null,
+      });
+  }
 }

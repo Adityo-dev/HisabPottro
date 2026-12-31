@@ -79,6 +79,9 @@ export function useUpdateShopConfigMutation() {
       void queryClient.invalidateQueries({
         queryKey: ['shop-checkout-settings', shopId],
       });
+      void queryClient.invalidateQueries({
+        queryKey: ['voice-capabilities', shopId],
+      });
       void queryClient.invalidateQueries({ queryKey: ['inventory'] });
       void queryClient.invalidateQueries({ queryKey: ['audit-logs', shopId] });
     },
