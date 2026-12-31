@@ -55,6 +55,8 @@ function usePurchaseInvalidate() {
     void qc.invalidateQueries({ queryKey: ['supplier'] });
     void qc.invalidateQueries({ queryKey: ['payments', shopId] });
     void qc.invalidateQueries({ queryKey: ['dashboard', shopId] });
+    void qc.invalidateQueries({ queryKey: ['reports', shopId] });
+    void qc.invalidateQueries({ queryKey: ['notifications', shopId] });
     void qc.invalidateQueries({ queryKey: ['cashbook', shopId] });
     if (purchaseId) {
       void qc.invalidateQueries({ queryKey: ['purchase', purchaseId] });

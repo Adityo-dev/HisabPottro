@@ -42,6 +42,7 @@ function useExpenseInvalidate() {
     void qc.invalidateQueries({ queryKey: ['cashbook', shopId] });
     void qc.invalidateQueries({ queryKey: ['dashboard', shopId] });
     void qc.invalidateQueries({ queryKey: ['reports', shopId] });
+    void qc.invalidateQueries({ queryKey: ['notifications', shopId] });
   };
 }
 

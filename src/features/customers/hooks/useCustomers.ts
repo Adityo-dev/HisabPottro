@@ -39,6 +39,8 @@ function useCustomerInvalidate() {
   return (customerId?: string) => {
     void qc.invalidateQueries({ queryKey: ['customers', shopId] });
     void qc.invalidateQueries({ queryKey: ['dashboard', shopId] });
+    void qc.invalidateQueries({ queryKey: ['reports', shopId] });
+    void qc.invalidateQueries({ queryKey: ['notifications', shopId] });
     void qc.invalidateQueries({ queryKey: ['cashbook', shopId] });
     void qc.invalidateQueries({ queryKey: ['payments', shopId] });
     if (customerId) {

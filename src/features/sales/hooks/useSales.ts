@@ -63,6 +63,8 @@ function useSalesInvalidate() {
     void qc.invalidateQueries({ queryKey: ['customer'] });
     void qc.invalidateQueries({ queryKey: ['payments', shopId] });
     void qc.invalidateQueries({ queryKey: ['dashboard', shopId] });
+    void qc.invalidateQueries({ queryKey: ['reports', shopId] });
+    void qc.invalidateQueries({ queryKey: ['notifications', shopId] });
     void qc.invalidateQueries({ queryKey: ['cashbook', shopId] });
     if (saleId) {
       void qc.invalidateQueries({ queryKey: queryKeys.saleDetail(saleId) });

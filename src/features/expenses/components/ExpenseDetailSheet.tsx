@@ -48,8 +48,13 @@ export function ExpenseDetailSheet({
       setConfirmDelete(false);
       onClose();
       showToast(bi('খরচটি মুছে ফেলা হয়েছে', 'Expense deleted'), 'info');
-    } catch {
-      showToast(bi('খরচ মুছা যায়নি', 'Could not delete expense'), 'error');
+    } catch (error) {
+      showToast(
+        error instanceof Error
+          ? error.message
+          : bi('খরচ মুছা যায়নি', 'Could not delete expense'),
+        'error'
+      );
     }
   };
 

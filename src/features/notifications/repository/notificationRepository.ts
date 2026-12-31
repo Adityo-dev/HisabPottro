@@ -2,12 +2,8 @@ import { addDays } from 'date-fns';
 
 import { customerRepository } from '@/features/customers/repository/customerRepository';
 import { inventoryRepository } from '@/features/inventory/repository/inventoryRepository';
-import {
-  getPaymentMethodLabel,
-  type PaymentMethodCode,
-} from '@/lib/constants/app';
-import { ensureShopDataSeeded } from '@/lib/db/seedShopData';
-import { getDatabase } from '@/lib/db/sqlite';
+import { paymentRepository } from '@/features/payments/repository/paymentRepository';
+import { getPaymentMethodLabel } from '@/lib/constants/app';
 import { biText } from '@/lib/i18n';
 import type { NotificationPreferences } from '@/lib/stores/notification.store';
 import { formatPaisa } from '@/lib/utils/currency';
@@ -22,23 +18,11 @@ import { formatQuantity } from '@/lib/utils/number';
 
 import type { AppNotificationItem } from '../types/notification.types';
 
-interface PaymentRow {
-  id: string;
-  direction: 'in' | 'out';
-  method: string;
-  amount_paisa: number;
-  reference_type: string;
-  note: string | null;
-  paid_at: string;
-}
-
 export const notificationRepository = {
   async getNotifications(
     shopId: string,
     prefs: NotificationPreferences
   ): Promise<readonly AppNotificationItem[]> {
-    await ensureShopDataSeeded();
-    const db = await getDatabase();
     const items: AppNotificationItem[] = [];
     const fallbackTs = nowIso();
     const expiringCutoff = formatIsoDateKey(addDays(new Date(), 30));
@@ -135,18 +119,10 @@ export const notificationRepository = {
     }
 
     if (prefs.paymentAlertEnabled) {
-      const paymentRows = await db.getAllAsync<PaymentRow>(
-        `SELECT id, direction, method, amount_paisa, reference_type, note, paid_at
-         FROM payments
-         WHERE shop_id = ? AND deleted_at IS NULL
-         ORDER BY paid_at DESC
-         LIMIT 12`,
-        [shopId]
-      );
-      for (const row of paymentRows) {
-        const methodLabel = getPaymentMethodLabel(
-          row.method as PaymentMethodCode
-        );
+      const paymentsOverview =
+        await paymentRepository.getPaymentsOverview(shopId);
+      for (const row of paymentsOverview.records.slice(0, 12)) {
+        const methodLabel = getPaymentMethodLabel(row.method);
         const isIncoming = row.direction === 'in';
         items.push({
           id: `notif-pay-${row.id}`,
@@ -155,20 +131,20 @@ export const notificationRepository = {
             ? biText('পেমেন্ট জমা', 'Payment Received')
             : biText('পেমেন্ট প্রদান', 'Payment Out'),
           title: biText(
-            `${methodLabel} মাধ্যমে ${formatPaisa(row.amount_paisa)}`,
-            `${formatPaisa(row.amount_paisa)} via ${methodLabel}`
+            `${methodLabel} মাধ্যমে ${formatPaisa(row.amountPaisa)}`,
+            `${formatPaisa(row.amountPaisa)} via ${methodLabel}`
           ),
           description: `${
             row.note?.trim() ||
             (isIncoming
               ? biText('নগদ/বাকি আদায়', 'Cash / Due Collection')
               : biText('সাপ্লায়ার/খরচ পরিশোধ', 'Supplier / Expense Payment'))
-          } · ${formatDateTimeBn(row.paid_at)}`,
+          } · ${formatDateTimeBn(row.paidAt)}`,
           severity: isIncoming ? 'positive' : 'neutral',
-          amountPaisa: row.amount_paisa,
+          amountPaisa: row.amountPaisa,
           routeKind: 'payments',
           entityId: row.id,
-          timestamp: row.paid_at,
+          timestamp: row.paidAt,
         });
       }
     }

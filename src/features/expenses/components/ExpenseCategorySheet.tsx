@@ -60,9 +60,11 @@ function ExpenseCategoryBody() {
         bi('নতুন খরচের খাত যোগ হয়েছে', 'Expense category added'),
         'success'
       );
-    } catch {
+    } catch (error) {
       showToast(
-        bi('খাত যোগ করা যায়নি', 'Could not add category'),
+        error instanceof Error
+          ? error.message
+          : bi('খাত যোগ করা যায়নি', 'Could not add category'),
         'error'
       );
     }
