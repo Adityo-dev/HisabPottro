@@ -47,6 +47,7 @@ export function useVoiceCapabilitiesQuery() {
       }
       return voiceRepository.getCapabilities();
     },
-    initialData: DEFAULT_CAPABILITIES,
+    placeholderData: DEFAULT_CAPABILITIES,
+    staleTime: 60_000,
   });
 }

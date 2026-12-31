@@ -301,6 +301,102 @@ export async function startWebSilenceMonitor(callbacks: {
   }
 }
 
+let cachedBnVoiceId: string | undefined;
+let cachedEnVoiceId: string | undefined;
+
+function scoreOsVoice(
+  v: { readonly identifier?: string; readonly name?: string; readonly language?: string },
+  targetLocale: AppLocale
+): number {
+  const lang = (v.language ?? '').toLowerCase();
+  const name = (v.name ?? '').toLowerCase();
+  const matchesLocale =
+    targetLocale === 'en'
+      ? lang.startsWith('en')
+      : lang.startsWith('bn');
+  if (!matchesLocale) return -1;
+
+  let score = targetLocale === 'bn' && lang === 'bn-bd' ? 20 : 10;
+  if (name.includes('natural') || name.includes('neural')) score += 40;
+  if (name.includes('online')) score += 20;
+  if (name.includes('google')) score += 25;
+  if (
+    name.includes('nabani') ||
+    name.includes('nabanita') ||
+    name.includes('tanishaa') ||
+    name.includes('bashkar') ||
+    name.includes('pradeep')
+  ) {
+    score += 30;
+  }
+  return score;
+}
+
+export async function warmUpSpeechVoices(): Promise<void> {
+  try {
+    const voices = await Speech.getAvailableVoicesAsync();
+    if (!Array.isArray(voices) || voices.length === 0) return;
+
+    const bestBn = [...voices]
+      .map((v) => ({ v, score: scoreOsVoice(v, 'bn') }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)[0]?.v;
+    if (bestBn?.identifier) {
+      cachedBnVoiceId = bestBn.identifier;
+    }
+
+    const bestEn = [...voices]
+      .map((v) => ({ v, score: scoreOsVoice(v, 'en') }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)[0]?.v;
+    if (bestEn?.identifier) {
+      cachedEnVoiceId = bestEn.identifier;
+    }
+  } catch {
+    // ignore OS voice discovery errors
+  }
+}
+
+let sharedWebAudioCtx: AudioContext | null = null;
+let activeWebBufferSource: AudioBufferSourceNode | null = null;
+
+function getOrCreateWebAudioCtx(): AudioContext | null {
+  if (Platform.OS !== 'web' || typeof globalThis === 'undefined') {
+    return null;
+  }
+  const win = globalThis as unknown as {
+    AudioContext?: typeof AudioContext;
+    webkitAudioContext?: typeof AudioContext;
+  };
+  const Ctor = win.AudioContext ?? win.webkitAudioContext;
+  if (!Ctor) return null;
+  if (!sharedWebAudioCtx || sharedWebAudioCtx.state === 'closed') {
+    sharedWebAudioCtx = new Ctor();
+  }
+  return sharedWebAudioCtx;
+}
+
+/**
+ * Unlocks Web Audio synchronously inside any tap/click handler so delayed
+ * server-synthesized Gemini neural WAV replies play without autoplay blocks.
+ */
+export function unlockWebAudioPlayback(): void {
+  try {
+    const ctx = getOrCreateWebAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => undefined);
+    }
+    const silentBuffer = ctx.createBuffer(1, 1, 22_050);
+    const src = ctx.createBufferSource();
+    src.buffer = silentBuffer;
+    src.connect(ctx.destination);
+    src.start(0);
+  } catch {
+    // ignore unlock failures on unsupported environments
+  }
+}
+
 export function speakVoiceReply(
   text: string,
   locale: AppLocale,
@@ -310,9 +406,11 @@ export function speakVoiceReply(
   }
 ): void {
   const spoken = formatClientTextForSpeech(text, locale);
+  const preferredVoice = locale === 'en' ? cachedEnVoiceId : cachedBnVoiceId;
   void Speech.stop();
   Speech.speak(spoken, {
     language: locale === 'en' ? 'en-US' : 'bn-BD',
+    ...(preferredVoice ? { voice: preferredVoice } : {}),
     rate: 0.96,
     pitch: 1.0,
     onDone: () => callbacks?.onFinish?.(),
@@ -332,6 +430,16 @@ const clientAudioCache = new Map<
 >();
 
 function cleanupActiveAudio(): void {
+  if (activeWebBufferSource) {
+    try {
+      activeWebBufferSource.onended = null;
+      activeWebBufferSource.stop();
+      activeWebBufferSource.disconnect();
+    } catch {
+      // ignore cleanup error
+    }
+    activeWebBufferSource = null;
+  }
   if (activeWebAudio) {
     activeWebAudio.onended = null;
     activeWebAudio.onerror = null;
@@ -375,6 +483,7 @@ export async function speakNaturalVoiceReply(params: {
   readonly locale: AppLocale;
   readonly useNeuralVoice: boolean;
   readonly onPlayingStart?: () => void;
+  readonly onQuotaExhausted?: () => void;
   readonly onFinish?: () => void;
   readonly onError?: () => void;
 }): Promise<void> {
@@ -406,7 +515,9 @@ export async function speakNaturalVoiceReply(params: {
     });
   };
 
-  const hasSession = Boolean(tokenStorage.getAccessToken());
+  const hasSession =
+    Boolean(tokenStorage.getAccessToken()) ||
+    Boolean(await tokenStorage.getRefreshToken());
   if (!params.useNeuralVoice || !hasSession) {
     fallbackOsSpeech();
     return;
@@ -421,6 +532,9 @@ export async function speakNaturalVoiceReply(params: {
         locale: params.locale,
       });
       if (gen !== activePlaybackGen) return;
+      if (synthesized.quotaExhausted && !synthesized.audioBase64) {
+        params.onQuotaExhausted?.();
+      }
       if (synthesized.audioBase64 && synthesized.mimeType) {
         audioPayload = {
           audioBase64: synthesized.audioBase64,
@@ -439,29 +553,60 @@ export async function speakNaturalVoiceReply(params: {
       return;
     }
 
-    if (Platform.OS === 'web' && typeof Audio !== 'undefined') {
+    if (Platform.OS === 'web') {
       const bytes = base64ToUint8Array(audioPayload.audioBase64);
-      const blob = new Blob([bytes.buffer as ArrayBuffer], {
-        type: audioPayload.mimeType,
-      });
-      const objectUrl = URL.createObjectURL(blob);
-      const audio = new Audio(objectUrl);
-      activeWebAudio = audio;
-      activeWebObjectUrl = objectUrl;
+      const webCtx = getOrCreateWebAudioCtx();
+      if (webCtx) {
+        try {
+          if (webCtx.state === 'suspended') {
+            await webCtx.resume();
+          }
+          const copyBuffer = bytes.buffer.slice(
+            bytes.byteOffset,
+            bytes.byteOffset + bytes.byteLength
+          ) as ArrayBuffer;
+          const decoded = await webCtx.decodeAudioData(copyBuffer);
+          if (gen !== activePlaybackGen) return;
+          const source = webCtx.createBufferSource();
+          source.buffer = decoded;
+          source.connect(webCtx.destination);
+          activeWebBufferSource = source;
+          source.onended = () => {
+            if (gen !== activePlaybackGen) return;
+            cleanupActiveAudio();
+            params.onFinish?.();
+          };
+          params.onPlayingStart?.();
+          source.start(0);
+          return;
+        } catch {
+          // Fall through to HTMLAudioElement if decodeAudioData fails
+        }
+      }
 
-      audio.onended = () => {
-        if (gen !== activePlaybackGen) return;
-        cleanupActiveAudio();
-        params.onFinish?.();
-      };
-      audio.onerror = () => {
-        cleanupActiveAudio();
-        fallbackOsSpeech();
-      };
+      if (typeof Audio !== 'undefined') {
+        const blob = new Blob([bytes.buffer as ArrayBuffer], {
+          type: audioPayload.mimeType,
+        });
+        const objectUrl = URL.createObjectURL(blob);
+        const audio = new Audio(objectUrl);
+        activeWebAudio = audio;
+        activeWebObjectUrl = objectUrl;
 
-      params.onPlayingStart?.();
-      await audio.play();
-      return;
+        audio.onended = () => {
+          if (gen !== activePlaybackGen) return;
+          cleanupActiveAudio();
+          params.onFinish?.();
+        };
+        audio.onerror = () => {
+          cleanupActiveAudio();
+          fallbackOsSpeech();
+        };
+
+        params.onPlayingStart?.();
+        await audio.play();
+        return;
+      }
     }
 
     const player = createAudioPlayer({

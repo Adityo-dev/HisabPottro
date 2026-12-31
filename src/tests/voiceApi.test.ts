@@ -9,6 +9,7 @@ import {
   formatClientTextForSpeech,
   speakVoiceReply,
   stopVoiceReply,
+  warmUpSpeechVoices,
 } from '@/features/voice-assistant/utils/voiceSpeech';
 import { tokenStorage } from '@/lib/api/tokenStorage';
 import { useSessionStore } from '@/lib/stores/session.store';
@@ -188,5 +189,19 @@ describe('Real Voice Assistant Backend Integration & Speech Engine', () => {
     });
     expect(tts.mimeType).toBe('audio/wav');
     expect(tts.audioBase64).toBe('UklGRg==');
+
+    (Speech.getAvailableVoicesAsync as jest.Mock).mockResolvedValueOnce([
+      { identifier: 'bn-in-robot', name: 'Basic Bangla', language: 'bn-IN', quality: 'Default' },
+      { identifier: 'bn-bd-nabanita', name: 'Microsoft Nabanita Online (Natural)', language: 'bn-BD', quality: 'Enhanced' },
+    ]);
+    await warmUpSpeechVoices();
+    speakVoiceReply('আজকের বিক্রি ৳ ৫০০.০০', 'bn');
+    expect(Speech.speak).toHaveBeenCalledWith(
+      'আজকের বিক্রি ৫০০ টাকা',
+      expect.objectContaining({
+        language: 'bn-BD',
+        voice: 'bn-bd-nabanita',
+      })
+    );
   });
 });

@@ -52,7 +52,7 @@ export const voiceRepository = {
         text: input.text,
         locale: input.locale,
       },
-      { timeoutMs: 18_000 }
+      { timeoutMs: 22_000 }
     );
   },
 

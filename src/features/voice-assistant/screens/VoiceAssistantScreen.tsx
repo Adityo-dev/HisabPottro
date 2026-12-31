@@ -74,6 +74,8 @@ import {
   startWebSilenceMonitor,
   startWebSpeechRecognition,
   stopVoiceReply,
+  unlockWebAudioPlayback,
+  warmUpSpeechVoices,
   type WebSilenceMonitorSession,
   type WebSpeechSession,
 } from '../utils/voiceSpeech';
@@ -99,10 +101,13 @@ export function VoiceAssistantScreen() {
 
   const capabilitiesQuery = useVoiceCapabilitiesQuery();
   const capabilities = capabilitiesQuery.data;
-  const voiceEnabled = capabilities.voiceAssistantEnabled;
-  const aiSpeechEnabled = capabilities.aiSpeechEnabled;
+  const voiceEnabled = capabilities?.voiceAssistantEnabled ?? true;
+  const aiSpeechEnabled = Boolean(capabilities?.aiSpeechEnabled);
   const neuralVoiceEnabled = Boolean(
-    capabilities.neuralVoiceEnabled ?? capabilities.aiSpeechEnabled
+    capabilities?.neuralVoiceEnabled ?? capabilities?.aiSpeechEnabled
+  );
+  const useNeuralSpeech = Boolean(
+    neuralVoiceEnabled || !capabilitiesQuery.isFetched
   );
   const webSpeechAvailable = isWebSpeechRecognitionSupported();
 
@@ -234,7 +239,16 @@ export function VoiceAssistantScreen() {
       text: replyText,
       spokenText,
       locale,
-      useNeuralVoice: neuralVoiceEnabled,
+      useNeuralVoice: useNeuralSpeech,
+      onQuotaExhausted: () => {
+        showToast(
+          bi(
+            'আজকের প্রিমিয়াম কণ্ঠের ফ্রি লিমিট শেষ — এখন সাধারণ কণ্ঠ বাজছে',
+            'Daily free neural voice limit reached — using standard device voice'
+          ),
+          'info'
+        );
+      },
       onFinish: handleSpeechDone,
       onError: () => {
         if (ttsSafetyTimeoutRef.current) {
@@ -252,11 +266,15 @@ export function VoiceAssistantScreen() {
   };
 
   useEffect(() => {
+    void warmUpSpeechVoices();
+  }, []);
+
+  useEffect(() => {
     if (phase !== 'listening') {
       Animated.timing(pulseScale, {
         toValue: 1,
         duration: 150,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }).start();
       return;
     }
@@ -266,12 +284,12 @@ export function VoiceAssistantScreen() {
         Animated.timing(pulseScale, {
           toValue: 1.12,
           duration: 420,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== 'web',
         }),
         Animated.timing(pulseScale, {
           toValue: 1.02,
           duration: 420,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== 'web',
         }),
       ])
     );
@@ -428,6 +446,7 @@ export function VoiceAssistantScreen() {
       }
     }
 
+    unlockWebAudioPlayback();
     stopSpeech();
     setPhase('processing');
     try {
@@ -721,6 +740,7 @@ export function VoiceAssistantScreen() {
   };
 
   const handleMicPressIn = () => {
+    unlockWebAudioPlayback();
     pressStartMsRef.current = Date.now();
     isPressHeldRef.current = true;
     if (phaseRef.current === 'idle') {
@@ -741,6 +761,7 @@ export function VoiceAssistantScreen() {
   };
 
   const handleToggleLiveTalk = () => {
+    unlockWebAudioPlayback();
     if (liveTalkMode) {
       setLiveTalkMode(false);
       stopSpeech();
@@ -756,6 +777,7 @@ export function VoiceAssistantScreen() {
   };
 
   const handlePlayVoiceGuide = () => {
+    unlockWebAudioPlayback();
     const guideText = bi(
       'আসসালামু আলাইকুম! আমি আপনার দোকানের হিসাবের সাথী। নিচের বড় মাইক বাটনে একবার চাপ দিয়ে অথবা চেপে ধরে আপনার দোকানের যেকোনো কথা বলুন। যেমন, আজকের বিক্রি কত, কোন পণ্য বেশি বিক্রি হয়েছে, বা নাস্তা খরচ ২০০ টাকা লিখ। কথা শেষ করে চুপ করলেই আমি সাথে সাথে উত্তর শুনিয়ে দেবো।',
       'Hello! I am your shop accounting assistant. Tap or hold the big microphone button and ask anything about your shop, such as today sales, best selling items, or record expense 200 taka. Simply pause when done and I will answer automatically.'
@@ -764,6 +786,7 @@ export function VoiceAssistantScreen() {
   };
 
   const handleSpeakToggle = () => {
+    unlockWebAudioPlayback();
     if (!activeResult) return;
     if (isSpeaking) {
       stopSpeech();

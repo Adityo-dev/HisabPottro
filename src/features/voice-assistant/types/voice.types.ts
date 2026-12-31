@@ -69,6 +69,7 @@ export interface VoiceSpeakResponse {
   readonly mimeType: string | null;
   readonly spokenText: string;
   readonly model: string | null;
+  readonly quotaExhausted?: boolean;
 }
 
 export interface VoiceResolutionResult {
