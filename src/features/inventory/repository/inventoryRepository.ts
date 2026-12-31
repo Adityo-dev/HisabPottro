@@ -1,7 +1,6 @@
 import { addDays } from 'date-fns';
 
 import { httpClient } from '@/lib/api/httpClient';
-import { getDatabase } from '@/lib/db/sqlite';
 import type { StockMovementType } from '@/lib/types/common.types';
 import { formatIsoDateKey } from '@/lib/utils/date';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
@@ -41,15 +40,12 @@ interface BackendMovementDto {
   readonly createdAt: string;
 }
 
-export async function isNegativeStockAllowed(shopId: string): Promise<boolean> {
+export async function isNegativeStockAllowed(_shopId: string): Promise<boolean> {
   try {
-    const db = await getDatabase();
-    const row = await db.getFirstAsync<{ allow_negative_stock: number }>(
-      `SELECT allow_negative_stock FROM shop_settings
-       WHERE shop_id = ? AND deleted_at IS NULL`,
-      [shopId]
-    );
-    return row?.allow_negative_stock === 1;
+    const shop = await httpClient.get<{
+      readonly settings?: { readonly allowNegativeStock?: boolean } | null;
+    }>('/api/v1/shop');
+    return Boolean(shop.settings?.allowNegativeStock);
   } catch {
     return false;
   }
