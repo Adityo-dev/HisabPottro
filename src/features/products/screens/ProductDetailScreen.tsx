@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import {
   Archive,
@@ -163,10 +164,19 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
                     backgroundColor: colors.surfaceRaised,
                     borderColor: colors.border,
                     borderRadius: radius.md,
+                    overflow: 'hidden',
                   },
                 ]}
               >
-                <Package size={24} strokeWidth={1.5} color={colors.accentText} />
+                {product.imageUrl ? (
+                  <Image
+                    source={{ uri: product.imageUrl }}
+                    style={{ width: 56, height: 56 }}
+                    contentFit="cover"
+                  />
+                ) : (
+                  <Package size={24} strokeWidth={1.5} color={colors.accentText} />
+                )}
               </View>
               <View style={styles.titleBlock}>
                 <AppText variant="title">{product.name}</AppText>

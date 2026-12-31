@@ -1,7 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Camera, ImagePlus, ScanBarcode } from 'lucide-react-native';
-import React, { useEffect, useMemo, useState } from 'react';
+import { Camera, ImagePlus, ScanBarcode, Trash2 } from 'lucide-react-native';
+import React, { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -20,6 +21,7 @@ import {
 } from '@/components';
 import { useBrandsQuery } from '@/features/brands/hooks/useBrands';
 import { useCategoriesQuery } from '@/features/categories/hooks/useCategories';
+import { pickAndUploadImage } from '@/lib/api/mediaUpload';
 import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
@@ -47,16 +49,6 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
   const { locale, bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
 
-  const imagePresetLabels = useMemo(
-    () => [
-      bi('সাধারণ পণ্য', 'General'),
-      bi('গ্রোসারি', 'Grocery'),
-      bi('কসমেটিকস', 'Cosmetics'),
-      bi('ইলেকট্রনিক্স', 'Electronics'),
-    ],
-    [bi]
-  );
-
   const categoriesQuery = useCategoriesQuery();
   const brandsQuery = useBrandsQuery();
   const detailQuery = useProductDetailQuery(productId ?? '');
@@ -64,7 +56,24 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
   const createMutation = useCreateProductMutation();
   const updateMutation = useUpdateProductMutation();
 
-  const [imageLabel, setImageLabel] = useState<string | null>(null);
+  const [uploadedImage, setUploadedImage] = useState<{
+    readonly url: string | null;
+    readonly publicId: string | null;
+  } | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  const imageUrl =
+    uploadedImage !== null
+      ? uploadedImage.url
+      : mode === 'edit'
+        ? (detailQuery.data?.imageUrl ?? null)
+        : null;
+  const imagePublicId =
+    uploadedImage !== null
+      ? uploadedImage.publicId
+      : mode === 'edit'
+        ? (detailQuery.data?.imagePublicId ?? null)
+        : null;
 
   const {
     control,
@@ -144,6 +153,33 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
     showToast(bi('নতুন বারকোড তৈরি হয়েছে', 'Barcode generated'), 'info');
   };
 
+  const handlePickImage = async () => {
+    if (uploadingImage) return;
+    setUploadingImage(true);
+    try {
+      const uploaded = await pickAndUploadImage('products');
+      if (uploaded) {
+        setUploadedImage({
+          url: uploaded.imageUrl,
+          publicId: uploaded.imagePublicId,
+        });
+        showToast(
+          bi('পণ্যের ছবি ক্লাউডে আপলোড হয়েছে', 'Product image uploaded'),
+          'success'
+        );
+      }
+    } catch (error) {
+      showToast(
+        error instanceof Error
+          ? error.message
+          : bi('ছবি আপলোড করা যায়নি', 'Could not upload image'),
+        'error'
+      );
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
   const onSubmit = handleSubmit(async (values) => {
     const payload = {
       name: values.name,
@@ -162,6 +198,8 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
       initialStock: parseBilingualNumber(values.initialStock) ?? 0,
       batchNumber: values.batchNumber || null,
       expiryDate: values.expiryDate || null,
+      imageUrl,
+      imagePublicId,
     };
 
     try {
@@ -177,9 +215,11 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
         );
         router.back();
       }
-    } catch {
+    } catch (error) {
       showToast(
-        bi('পণ্য সংরক্ষণ করা যায়নি', 'Could not save product'),
+        error instanceof Error
+          ? error.message
+          : bi('পণ্য সংরক্ষণ করা যায়নি', 'Could not save product'),
         'error'
       );
     }
@@ -208,48 +248,70 @@ export function ProductFormScreen({ mode, productId }: ProductFormScreenProps) {
         />
       }
     >
-      <FormSection title={bi('পণ্যের ছবি (ডেমো UI)', 'Product Image (Demo UI)')}>
+      <FormSection title={bi('পণ্যের ছবি (Cloudinary)', 'Product Image (Cloudinary)')}>
         <View style={[styles.imageRow, { gap: spacing.md }]}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => {
-              setImageLabel(bi('প্রোডাক্ট ফটো যুক্ত', 'Photo Selected'));
-              showToast(
-                bi('ডেমো পণ্যের ছবি নির্বাচিত হয়েছে', 'Demo product image selected'),
-                'info'
-              );
-            }}
+            onPress={() => void handlePickImage()}
             style={[
               styles.imageBox,
               {
                 backgroundColor: colors.surfaceRaised,
                 borderColor: colors.borderStrong,
                 borderRadius: radius.md,
+                overflow: 'hidden',
               },
             ]}
           >
-            <ImagePlus size={22} strokeWidth={1.5} color={colors.accentText} />
-            <AppText variant="caption" color="secondary" align="center">
-              {imageLabel ?? bi('ছবি নির্বাচন', 'Select Image')}
-            </AppText>
+            {imageUrl ? (
+              <Image
+                source={{ uri: imageUrl }}
+                style={{ width: 88, height: 88 }}
+                contentFit="cover"
+              />
+            ) : (
+              <>
+                <ImagePlus size={22} strokeWidth={1.5} color={colors.accentText} />
+                <AppText variant="caption" color="secondary" align="center">
+                  {uploadingImage
+                    ? bi('আপলোড...', 'Uploading...')
+                    : bi('ছবি নির্বাচন', 'Select Image')}
+                </AppText>
+              </>
+            )}
           </Pressable>
           <View style={[styles.presetWrap, { gap: spacing.xs }]}>
             <AppText variant="caption" color="muted">
               {bi(
-                'গ্যালারি বা ক্যামেরা থেকে ছবি যোগ করার ডেমো প্রিভিউ',
-                'Demo preview for attaching an image from gallery or camera'
+                'গ্যালারি থেকে পণ্যের ছবি বেছে নিয়ে Cloudinary-তে নিরাপদভাবে আপলোড করুন।',
+                'Pick a product photo from gallery and upload securely to Cloudinary.'
               )}
             </AppText>
             <View style={[styles.presetRow, { gap: spacing.xs }]}>
-              {imagePresetLabels.map((label) => (
+              <AppButton
+                label={
+                  uploadingImage
+                    ? bi('আপলোড হচ্ছে...', 'Uploading...')
+                    : bi('ছবি আপলোড করুন', 'Upload Photo')
+                }
+                variant="secondary"
+                size="sm"
+                loading={uploadingImage}
+                onPress={() => void handlePickImage()}
+              />
+              {imageUrl ? (
                 <AppButton
-                  key={label}
-                  label={label}
-                  variant={imageLabel === label ? 'primary' : 'secondary'}
+                  label={bi('ছবি সরান', 'Remove')}
+                  variant="ghost"
                   size="sm"
-                  onPress={() => setImageLabel(label)}
+                  leftIcon={
+                    <Trash2 size={14} strokeWidth={1.5} color={colors.negative} />
+                  }
+                  onPress={() => {
+                    setUploadedImage({ url: null, publicId: null });
+                  }}
                 />
-              ))}
+              ) : null}
             </View>
           </View>
         </View>

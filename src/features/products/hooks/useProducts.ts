@@ -50,6 +50,7 @@ function useProductMutationInvalidate() {
   const qc = useQueryClient();
   return (productId?: string) => {
     void qc.invalidateQueries({ queryKey: ['products', shopId] });
+    void qc.invalidateQueries({ queryKey: ['inventory'] });
     void qc.invalidateQueries({ queryKey: ['dashboard', shopId] });
     void qc.invalidateQueries({ queryKey: queryKeys.categories(shopId) });
     void qc.invalidateQueries({ queryKey: queryKeys.brands(shopId) });

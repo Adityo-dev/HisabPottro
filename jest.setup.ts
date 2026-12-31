@@ -48,6 +48,11 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: jest.fn(async () => undefined),
 }));
 
+jest.mock('expo-image-picker', () => ({
+  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: [] })),
+}));
+
 jest.mock('@expo-google-fonts/noto-sans-bengali', () => ({
   useFonts: jest.fn(() => [true, null]),
   NotoSansBengali_400Regular: 'NotoSansBengali_400Regular',

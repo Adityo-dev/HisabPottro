@@ -1,17 +1,27 @@
-import { ensureShopDataSeeded } from '@/lib/db/seedShopData';
-import { getDatabase } from '@/lib/db/sqlite';
-import { createUuid, nowIso } from '@/lib/utils/ids';
+import { httpClient } from '@/lib/api/httpClient';
 
 import type { Brand, BrandFormValues } from '../types/brand.types';
 
-interface BrandRow {
-  id: string;
-  shop_id: string;
-  name: string;
-  product_count: number;
-  created_at: string;
-  updated_at: string;
-  deleted_at: string | null;
+interface BackendBrandDto {
+  readonly id: string;
+  readonly shopId: string;
+  readonly name: string;
+  readonly productCount?: number;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly deletedAt?: string | null;
+}
+
+function mapBrand(dto: BackendBrandDto): Brand {
+  return {
+    id: dto.id,
+    shopId: dto.shopId,
+    name: dto.name,
+    productCount: Number(dto.productCount ?? 0),
+    createdAt: dto.createdAt,
+    updatedAt: dto.updatedAt,
+    deletedAt: dto.deletedAt ?? null,
+  };
 }
 
 export interface BrandRepository {
@@ -22,70 +32,28 @@ export interface BrandRepository {
 }
 
 export const brandRepository: BrandRepository = {
-  async list(shopId) {
-    await ensureShopDataSeeded();
-    const db = await getDatabase();
-    const rows = await db.getAllAsync<BrandRow>(
-      `SELECT
-        b.id,
-        b.shop_id,
-        b.name,
-        (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.deleted_at IS NULL) as product_count,
-        b.created_at,
-        b.updated_at,
-        b.deleted_at
-       FROM brands b
-       WHERE b.shop_id = ? AND b.deleted_at IS NULL
-       ORDER BY b.name ASC`,
-      [shopId]
+  async list(_shopId) {
+    const items = await httpClient.get<BackendBrandDto[]>(
+      '/api/v1/products/brands'
     );
-
-    return rows.map((r) => ({
-      id: r.id,
-      shopId: r.shop_id,
-      name: r.name,
-      productCount: Number(r.product_count ?? 0),
-      createdAt: r.created_at,
-      updatedAt: r.updated_at,
-      deletedAt: r.deleted_at,
-    }));
+    return items.map(mapBrand);
   },
 
-  async create(shopId, values) {
-    await ensureShopDataSeeded();
-    const db = await getDatabase();
-    const id = createUuid();
-    const ts = nowIso();
-    await db.runAsync(
-      `INSERT INTO brands (id, shop_id, name, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, NULL)`,
-      [id, shopId, values.name.trim(), ts, ts]
+  async create(_shopId, values) {
+    const created = await httpClient.post<BackendBrandDto>(
+      '/api/v1/products/brands',
+      { name: values.name.trim() }
     );
-    return {
-      id,
-      shopId,
-      name: values.name.trim(),
-      productCount: 0,
-      createdAt: ts,
-      updatedAt: ts,
-      deletedAt: null,
-    };
+    return mapBrand(created);
   },
 
   async update(brandId, values) {
-    const db = await getDatabase();
-    await db.runAsync(
-      `UPDATE brands SET name = ?, updated_at = ? WHERE id = ?`,
-      [values.name.trim(), nowIso(), brandId]
-    );
+    await httpClient.patch(`/api/v1/products/brands/${brandId}`, {
+      name: values.name.trim(),
+    });
   },
 
   async remove(brandId) {
-    const db = await getDatabase();
-    const ts = nowIso();
-    await db.runAsync(
-      `UPDATE brands SET deleted_at = ?, updated_at = ? WHERE id = ?`,
-      [ts, ts, brandId]
-    );
+    await httpClient.delete(`/api/v1/products/brands/${brandId}`);
   },
 };

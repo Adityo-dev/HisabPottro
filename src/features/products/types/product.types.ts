@@ -45,6 +45,8 @@ export interface ProductListItem {
   readonly status: ProductStatus;
   readonly currentStock: number;
   readonly variantCount: number;
+  readonly imageUrl?: string | null;
+  readonly imagePublicId?: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -105,6 +107,8 @@ export interface CreateProductInput {
   readonly initialStock?: number;
   readonly batchNumber?: string | null;
   readonly expiryDate?: string | null;
+  readonly imageUrl?: string | null;
+  readonly imagePublicId?: string | null;
 }
 
 export interface CreateVariantInput {
