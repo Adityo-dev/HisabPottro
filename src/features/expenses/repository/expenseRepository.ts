@@ -3,6 +3,7 @@ import type { PaymentMethodCode } from '@/lib/constants/app';
 import { biText } from '@/lib/i18n';
 import type { DashboardDatePreset } from '@/lib/stores/ui.store';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
+import { createUuid } from '@/lib/utils/ids';
 
 import type {
   ExpenseCategoryItem,
@@ -139,14 +140,18 @@ export const expenseRepository = {
       );
     }
 
-    const created = await httpClient.post<BackendExpenseDto>('/api/v1/expenses', {
-      categoryId: input.categoryId,
-      title: input.title.trim(),
-      amountPaisa: amount,
-      paymentMethod: input.paymentMethod,
-      note: input.note?.trim() || null,
-      ...(input.spentAt ? { spentAt: input.spentAt } : {}),
-    });
+    const created = await httpClient.post<BackendExpenseDto>(
+      '/api/v1/expenses',
+      {
+        categoryId: input.categoryId,
+        title: input.title.trim(),
+        amountPaisa: amount,
+        paymentMethod: input.paymentMethod,
+        note: input.note?.trim() || null,
+        ...(input.spentAt ? { spentAt: input.spentAt } : {}),
+      },
+      { idempotencyKey: createUuid() }
+    );
 
     return created.id;
   },

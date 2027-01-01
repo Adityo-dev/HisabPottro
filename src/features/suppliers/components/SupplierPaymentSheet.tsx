@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import React, { useEffect } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { View } from 'react-native';
 
 import {
@@ -43,6 +43,7 @@ export function SupplierPaymentSheet({
     control,
     handleSubmit,
     reset,
+    setError,
     setValue,
     formState: { errors },
   } = useForm<SupplierPaymentFormValues>({
@@ -67,14 +68,40 @@ export function SupplierPaymentSheet({
     }
   }, [visible, supplier, reset]);
 
+  const watchedAmountText = useWatch({ control, name: 'amountText' });
+
   if (!supplier) return null;
 
+  const maxPayablePaisa = Math.max(0, supplier.currentPayablePaisa);
+  const enteredPaisa = parseInputToPaisa(watchedAmountText ?? '');
+  const noPayableDue = maxPayablePaisa <= 0;
+  const exceedsPayable = enteredPaisa > maxPayablePaisa;
+  const liveError = noPayableDue
+    ? bi('এই সাপ্লায়ারের কোনো বকেয়া দেনা নেই', 'No payable due remaining for this supplier')
+    : exceedsPayable
+      ? bi(
+          `বর্তমান দেনা ৳ ${digits((maxPayablePaisa / 100).toFixed(2))}-এর বেশি পরিশোধ করা যাবে না`,
+          `Cannot pay more than current payable (৳ ${(maxPayablePaisa / 100).toFixed(2)})`
+        )
+      : errors.amountText?.message;
+
   const onSubmit = async (values: SupplierPaymentFormValues) => {
+    if (noPayableDue) return;
+    const amountPaisa = parseInputToPaisa(values.amountText);
+    if (amountPaisa > maxPayablePaisa) {
+      setError('amountText', {
+        message: bi(
+          `বর্তমান দেনা ৳ ${digits((maxPayablePaisa / 100).toFixed(2))}-এর বেশি পরিশোধ করা যাবে না`,
+          `Cannot pay more than current payable (৳ ${(maxPayablePaisa / 100).toFixed(2)})`
+        ),
+      });
+      return;
+    }
     try {
       await payMutation.mutateAsync({
         supplierId: supplier.id,
         method: values.method,
-        amountPaisa: parseInputToPaisa(values.amountText),
+        amountPaisa,
         note: values.note?.trim() || null,
       });
       showToast(bi('সাপ্লায়ারকে পরিশোধ সম্পন্ন হয়েছে', 'Supplier payment recorded'), 'success');
@@ -153,7 +180,15 @@ export function SupplierPaymentSheet({
               numericMode={{ allowDecimal: true }}
               keyboardType="decimal-pad"
               placeholder={digits('0.00')}
-              errorText={errors.amountText?.message}
+              helperText={
+                maxPayablePaisa > 0
+                  ? bi(
+                      `সর্বোচ্চ পরিশোধযোগ্য: ৳ ${digits((maxPayablePaisa / 100).toFixed(2))}`,
+                      `Max payable: ৳ ${(maxPayablePaisa / 100).toFixed(2)}`
+                    )
+                  : undefined
+              }
+              errorText={liveError}
             />
           )}
         />
@@ -184,6 +219,7 @@ export function SupplierPaymentSheet({
 
         <AppButton
           label={bi('পরিশোধ নিশ্চিত করুন', 'Confirm Payment')}
+          disabled={noPayableDue || exceedsPayable}
           loading={payMutation.isPending}
           onPress={handleSubmit(onSubmit)}
           fullWidth

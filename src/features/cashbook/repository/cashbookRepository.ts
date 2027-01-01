@@ -7,6 +7,7 @@ import { biText } from '@/lib/i18n';
 import type { DashboardDatePreset } from '@/lib/stores/ui.store';
 import type { CashbookEntryType } from '@/lib/types/common.types';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
+import { createUuid } from '@/lib/utils/ids';
 
 import type {
   CashbookAccountBalance,
@@ -136,7 +137,8 @@ export const cashbookRepository = {
         amountPaisa: amount,
         categoryLabel: input.categoryLabel.trim(),
         note: input.note?.trim() || null,
-      }
+      },
+      { idempotencyKey: createUuid() }
     );
 
     return created.id;

@@ -50,11 +50,13 @@ export interface PosCheckoutSheetProps {
 }
 
 function PosCheckoutBody({
+  allowNegativeStock,
   defaultTaxPercent,
   defaultRoundToTaka,
   onClose,
   onSaleCreated,
 }: {
+  readonly allowNegativeStock: boolean;
   readonly defaultTaxPercent: number;
   readonly defaultRoundToTaka: boolean;
   readonly onClose: () => void;
@@ -299,13 +301,31 @@ function PosCheckoutBody({
                       accessibilityLabel={bi('পরিমাণ বাড়ান', 'Increase quantity')}
                       variant="surface"
                       size={32}
-                      onPress={() =>
+                      onPress={() => {
+                        const factor =
+                          item.unitMode === 'pack'
+                            ? item.packConversionFactor
+                            : 1;
+                        const nextBase = (item.quantity + 1) * factor;
+                        if (
+                          !allowNegativeStock &&
+                          nextBase > item.availableBaseStock
+                        ) {
+                          showToast(
+                            bi(
+                              `${item.name}-এর পর্যাপ্ত স্টক নেই`,
+                              `Insufficient stock for ${item.name}`
+                            ),
+                            'error'
+                          );
+                          return;
+                        }
                         updateQuantity(
                           item.productId,
                           item.variantId,
                           item.quantity + 1
-                        )
-                      }
+                        );
+                      }}
                       icon={
                         <Plus
                           size={14}
@@ -329,9 +349,23 @@ function PosCheckoutBody({
                         }
                         variant="secondary"
                         size="sm"
-                        onPress={() =>
-                          toggleItemUnit(item.productId, item.variantId)
-                        }
+                        onPress={() => {
+                          if (item.unitMode === 'base' && !allowNegativeStock) {
+                            const nextPackBase =
+                              item.quantity * item.packConversionFactor;
+                            if (nextPackBase > item.availableBaseStock) {
+                              showToast(
+                                bi(
+                                  `${item.name}-এর প্যাক পরিমাণের জন্য পর্যাপ্ত স্টক নেই`,
+                                  `Insufficient stock for pack quantity of ${item.name}`
+                                ),
+                                'error'
+                              );
+                              return;
+                            }
+                          }
+                          toggleItemUnit(item.productId, item.variantId);
+                        }}
                       />
                     ) : null}
                   </View>
@@ -564,6 +598,7 @@ export function PosCheckoutSheet({
     >
       {visible ? (
         <PosCheckoutBody
+          allowNegativeStock={settingsQuery.data?.allowNegativeStock ?? false}
           defaultTaxPercent={settingsQuery.data?.defaultTaxPercent ?? 0}
           defaultRoundToTaka={settingsQuery.data?.roundToTaka ?? false}
           onClose={onClose}

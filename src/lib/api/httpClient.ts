@@ -56,10 +56,13 @@ export interface ApiRequestOptions {
   readonly query?: Record<string, string | number | boolean | undefined | null>;
   readonly requiresAuth?: boolean;
   readonly timeoutMs?: number;
+  readonly idempotencyKey?: string;
   readonly headers?: Record<string, string>;
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000;
+const SLOW_NETWORK_THRESHOLD_MS = 5_000;
+const IDEMPOTENT_RETRY_DELAY_MS = 900;
 
 const AUTH_NO_REFRESH_PATHS = new Set([
   '/api/v1/auth/login',
@@ -69,12 +72,20 @@ const AUTH_NO_REFRESH_PATHS = new Set([
 ]);
 
 type SessionExpiredHandler = () => void;
+type NetworkStatusHandler = (status: 'online' | 'slow' | 'offline') => void;
 let sessionExpiredHandler: SessionExpiredHandler | null = null;
+let networkStatusHandler: NetworkStatusHandler | null = null;
 
 export function registerSessionExpiredHandler(
   handler: SessionExpiredHandler | null
 ): void {
   sessionExpiredHandler = handler;
+}
+
+export function registerNetworkStatusHandler(
+  handler: NetworkStatusHandler | null
+): void {
+  networkStatusHandler = handler;
 }
 
 function buildUrl(
@@ -141,12 +152,21 @@ async function parseErrorResponse(res: Response): Promise<ApiClientError> {
   }
 
   const code = payload?.error?.code ?? `HTTP_${res.status}`;
-  const fallbackMessage =
-    res.status === 429
+  const retryAfterRaw = res.headers.get('retry-after');
+  const retryAfterSec = retryAfterRaw ? Number(retryAfterRaw) : NaN;
+  const rateLimitMessage =
+    Number.isFinite(retryAfterSec) && retryAfterSec > 0
       ? biText(
+          `অতিরিক্ত রিকোয়েস্ট পাঠানো হয়েছে — ${Math.ceil(retryAfterSec)} সেকেন্ড পর চেষ্টা করুন`,
+          `Too many requests — please wait ${Math.ceil(retryAfterSec)} seconds`
+        )
+      : biText(
           'অতিরিক্ত রিকোয়েস্ট পাঠানো হয়েছে — কিছুক্ষণ পর চেষ্টা করুন',
           'Too many requests — please try again shortly'
-        )
+        );
+  const fallbackMessage =
+    res.status === 429
+      ? rateLimitMessage
       : biText('সার্ভার রিকোয়েস্ট ব্যর্থ হয়েছে', 'Server request failed');
 
   return new ApiClientError({
@@ -231,7 +251,8 @@ export async function refreshAccessTokenSingleFlight(): Promise<string | null> {
 async function executeRequest<T>(
   path: string,
   options: ApiRequestOptions,
-  hasRetried = false
+  hasRetried = false,
+  idempotentRetriesLeft = 1
 ): Promise<ApiSuccessEnvelope<T>> {
   const {
     method = 'GET',
@@ -239,11 +260,13 @@ async function executeRequest<T>(
     query,
     requiresAuth = true,
     timeoutMs = DEFAULT_TIMEOUT_MS,
+    idempotencyKey,
     headers: extraHeaders,
   } = options;
 
   const headers: Record<string, string> = {
     'X-Request-Id': createUuid(),
+    ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
     ...extraHeaders,
   };
 
@@ -261,14 +284,43 @@ async function executeRequest<T>(
     }
   }
 
-  const res = await performFetchWithTimeout(
-    buildUrl(path, query),
-    {
-      method,
-      headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    },
-    timeoutMs
+  const startedAt = Date.now();
+  let res: Response;
+  try {
+    res = await performFetchWithTimeout(
+      buildUrl(path, query),
+      {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      },
+      timeoutMs
+    );
+  } catch (err) {
+    if (
+      err instanceof ApiClientError &&
+      (err.status === 0 || err.status === 408)
+    ) {
+      if (idempotencyKey && idempotentRetriesLeft > 0) {
+        networkStatusHandler?.('slow');
+        await new Promise((resolve) =>
+          setTimeout(resolve, IDEMPOTENT_RETRY_DELAY_MS)
+        );
+        return executeRequest<T>(
+          path,
+          options,
+          hasRetried,
+          idempotentRetriesLeft - 1
+        );
+      }
+      networkStatusHandler?.(err.status === 408 ? 'slow' : 'offline');
+    }
+    throw err;
+  }
+
+  const elapsedMs = Date.now() - startedAt;
+  networkStatusHandler?.(
+    elapsedMs > SLOW_NETWORK_THRESHOLD_MS ? 'slow' : 'online'
   );
 
   if (
@@ -279,7 +331,12 @@ async function executeRequest<T>(
   ) {
     const freshToken = await refreshAccessTokenSingleFlight();
     if (freshToken) {
-      return executeRequest<T>(path, options, true);
+      return executeRequest<T>(
+        path,
+        options,
+        true,
+        idempotentRetriesLeft
+      );
     }
   }
 

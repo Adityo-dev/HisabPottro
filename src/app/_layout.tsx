@@ -5,7 +5,7 @@ import {
   useFonts,
 } from '@expo-google-fonts/noto-sans-bengali';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -13,20 +13,37 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { AppToastHost } from '@/components';
+import {
+  AppToastHost,
+  ConfirmDialog,
+  NetworkStatusBanner,
+} from '@/components';
 import { authRepository } from '@/features/auth/repository/authRepository';
 import { settingsRepository } from '@/features/settings/repository/settingsRepository';
-import { registerSessionExpiredHandler } from '@/lib/api/httpClient';
+import {
+  registerNetworkStatusHandler,
+  registerSessionExpiredHandler,
+} from '@/lib/api/httpClient';
+import { ROUTES } from '@/lib/constants/routes';
 import { ensureShopDataSeeded } from '@/lib/db/seedShopData';
 import { getDatabase } from '@/lib/db/sqlite';
+import { biText } from '@/lib/i18n';
 import { queryClient } from '@/lib/query/queryClient';
 import { useSessionStore } from '@/lib/stores/session.store';
+import { useUiStore } from '@/lib/stores/ui.store';
 import { AppThemeProvider, useAppTheme } from '@/lib/theme';
 
 void SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
+  const router = useRouter();
   const { colors, resolvedScheme } = useAppTheme();
+  const sessionExpiredVisible = useUiStore(
+    (s) => s.sessionExpiredPromptVisible
+  );
+  const setSessionExpiredVisible = useUiStore(
+    (s) => s.setSessionExpiredPromptVisible
+  );
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') {
@@ -50,6 +67,7 @@ function RootNavigator() {
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <StatusBar style={resolvedScheme === 'dark' ? 'light' : 'dark'} />
+      <NetworkStatusBanner />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -75,6 +93,23 @@ function RootNavigator() {
         <Stack.Screen name="notifications" />
         <Stack.Screen name="settings" />
       </Stack>
+      <ConfirmDialog
+        visible={sessionExpiredVisible}
+        title={biText('সেশনের মেয়াদ শেষ হয়েছে', 'Session Expired')}
+        description={biText(
+          'নিরাপত্তার জন্য আপনার লগইন সেশন শেষ হয়েছে। কাজ চালিয়ে যেতে অনুগ্রহ করে আবার লগইন করুন।',
+          'Your login session expired for security. Please sign in again to continue.'
+        )}
+        confirmLabel={biText('আবার লগইন করুন', 'Sign In Again')}
+        cancelLabel={biText('পরে', 'Later')}
+        onConfirm={() => {
+          setSessionExpiredVisible(false);
+          router.replace(ROUTES.auth.login);
+        }}
+        onCancel={() => {
+          setSessionExpiredVisible(false);
+        }}
+      />
       <AppToastHost />
     </View>
   );
@@ -92,8 +127,26 @@ export default function RootLayout() {
     let active = true;
     registerSessionExpiredHandler(() => {
       useSessionStore.getState().clearSession();
+      useUiStore.getState().setSessionExpiredPromptVisible(true);
       queryClient.clear();
     });
+    registerNetworkStatusHandler((status) => {
+      useUiStore.getState().setNetworkStatus(status);
+    });
+
+    const handleOnline = () => {
+      useUiStore.getState().setNetworkStatus('online');
+    };
+    const handleOffline = () => {
+      useUiStore.getState().setNetworkStatus('offline');
+    };
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        useUiStore.getState().setNetworkStatus('offline');
+      }
+      window.addEventListener('online', handleOnline);
+      window.addEventListener('offline', handleOffline);
+    }
 
     getDatabase()
       .then(() => ensureShopDataSeeded())
@@ -116,6 +169,11 @@ export default function RootLayout() {
     return () => {
       active = false;
       registerSessionExpiredHandler(null);
+      registerNetworkStatusHandler(null);
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.removeEventListener('online', handleOnline);
+        window.removeEventListener('offline', handleOffline);
+      }
     };
   }, []);
 

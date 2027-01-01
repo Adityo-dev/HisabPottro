@@ -187,6 +187,19 @@ export function NewPurchaseScreen() {
       showToast(bi('কমপক্ষে একটি পণ্য যোগ করুন', 'Add at least one product'), 'error');
       return;
     }
+    const invalidCostLine = lines.find(
+      (l) => l.quantity <= 0 || l.unitCostPaisa <= 0
+    );
+    if (invalidCostLine) {
+      showToast(
+        bi(
+          `${invalidCostLine.product.name}-এর পরিমাণ ও ক্রয় দর ০-এর বেশি হতে হবে`,
+          `Quantity and unit cost must be greater than 0 for ${invalidCostLine.product.name}`
+        ),
+        'error'
+      );
+      return;
+    }
 
     try {
       const purchaseId = await createPurchaseMutation.mutateAsync({

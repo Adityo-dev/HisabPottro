@@ -48,9 +48,15 @@ export function PurchaseDetailScreen() {
   const [payOpen, setPayOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [payAmountText, setPayAmountText] = useState('');
+  const [payAmountError, setPayAmountError] = useState<string | undefined>(
+    undefined
+  );
   const [payMethod, setPayMethod] = useState<PaymentMethodCode>('cash');
 
   const purchase = detailQuery.data;
+  const maxPayablePaisa = Math.max(0, purchase?.payablePaisa ?? 0);
+  const enteredPayPaisa = parseInputToPaisa(payAmountText);
+  const payExceedsDue = Boolean(purchase) && enteredPayPaisa > maxPayablePaisa;
   const canReturnAny =
     purchase?.items.some(
       (item) => item.displayQuantity - item.returnedDisplayQuantity > 0
@@ -59,6 +65,7 @@ export function PurchaseDetailScreen() {
   const handleOpenPay = () => {
     if (!purchase) return;
     setPayAmountText((purchase.payablePaisa / 100).toString());
+    setPayAmountError(undefined);
     setPayMethod('cash');
     setPayOpen(true);
   };
@@ -67,9 +74,19 @@ export function PurchaseDetailScreen() {
     if (!purchase) return;
     const amountPaisa = parseInputToPaisa(payAmountText);
     if (amountPaisa <= 0) {
-      showToast(bi('সঠিক পরিমাণ লিখুন', 'Enter a valid amount'), 'error');
+      setPayAmountError(bi('সঠিক পরিমাণ লিখুন', 'Enter a valid amount'));
       return;
     }
+    if (amountPaisa > maxPayablePaisa) {
+      setPayAmountError(
+        bi(
+          `বকেয়া দেনা ৳ ${digits((maxPayablePaisa / 100).toFixed(2))}-এর বেশি পরিশোধ করা যাবে না`,
+          `Cannot pay more than invoice payable (৳ ${(maxPayablePaisa / 100).toFixed(2)})`
+        )
+      );
+      return;
+    }
+    setPayAmountError(undefined);
 
     try {
       await payDueMutation.mutateAsync({
@@ -393,13 +410,29 @@ export function PurchaseDetailScreen() {
           <AppInput
             label={bi('পরিশোধের পরিমাণ (টাকা)', 'Payment Amount (৳)')}
             value={payAmountText}
-            onChangeText={setPayAmountText}
+            onChangeText={(txt) => {
+              setPayAmountText(txt);
+              setPayAmountError(undefined);
+            }}
             numericMode={{ allowDecimal: true }}
             keyboardType="decimal-pad"
+            helperText={bi(
+              `সর্বোচ্চ পরিশোধযোগ্য দেনা: ৳ ${digits((maxPayablePaisa / 100).toFixed(2))}`,
+              `Max payable due: ৳ ${(maxPayablePaisa / 100).toFixed(2)}`
+            )}
+            errorText={
+              payExceedsDue
+                ? bi(
+                    `বকেয়া দেনা ৳ ${digits((maxPayablePaisa / 100).toFixed(2))}-এর বেশি পরিশোধ করা যাবে না`,
+                    `Cannot pay more than invoice payable (৳ ${(maxPayablePaisa / 100).toFixed(2)})`
+                  )
+                : payAmountError
+            }
           />
           <PaymentMethodSelector value={payMethod} onChange={setPayMethod} />
           <AppButton
             label={bi('পরিশোধ নিশ্চিত করুন', 'Confirm Payment')}
+            disabled={payExceedsDue}
             loading={payDueMutation.isPending}
             onPress={() => void handleConfirmPay()}
             fullWidth

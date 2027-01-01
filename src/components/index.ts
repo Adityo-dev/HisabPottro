@@ -21,6 +21,7 @@ export * from './ui/ConfirmDialog';
 export * from './ui/EmptyState';
 export * from './ui/ErrorState';
 export * from './ui/LoadingState';
+export * from './ui/NetworkStatusBanner';
 
 export * from './layout/AppHeader';
 export * from './layout/AppScreen';

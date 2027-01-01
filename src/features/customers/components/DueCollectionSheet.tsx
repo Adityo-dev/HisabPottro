@@ -70,9 +70,24 @@ function KhataSheetBody({
 
   const isCollect = mode === 'collect';
   const enteredPaisa = parseInputToPaisa(amountText);
+  const maxCollectiblePaisa = Math.max(0, customer.currentDuePaisa);
+  const exceedsDue = isCollect && enteredPaisa > maxCollectiblePaisa;
+  const noDueToCollect = isCollect && maxCollectiblePaisa <= 0;
   const projectedBalancePaisa = isCollect
-    ? customer.currentDuePaisa - Math.max(0, enteredPaisa)
+    ? Math.max(0, customer.currentDuePaisa - Math.max(0, enteredPaisa))
     : customer.currentDuePaisa + Math.max(0, enteredPaisa);
+
+  const liveAmountError = noDueToCollect
+    ? bi(
+        'এই কাস্টমারের কোনো বকেয়া নেই — নতুন বাকি দিতে চাইলে পাশের ট্যাব ব্যবহার করুন',
+        'This customer has no due — switch tab to add new due'
+      )
+    : exceedsDue
+      ? bi(
+          `বর্তমান বকেয়া ৳ ${digits((maxCollectiblePaisa / 100).toFixed(2))}-এর বেশি আদায় করা যাবে না`,
+          `Cannot collect more than current due (৳ ${(maxCollectiblePaisa / 100).toFixed(2)})`
+        )
+      : amountError;
 
   const handleModeSwitch = (nextMode: CustomerKhataActionMode) => {
     setMode(nextMode);
@@ -86,6 +101,12 @@ function KhataSheetBody({
 
   const handleSubmit = async () => {
     if (isCollect) {
+      if (maxCollectiblePaisa <= 0) {
+        setAmountError(
+          bi('এই কাস্টমারের কোনো বকেয়া নেই', 'This customer has no due')
+        );
+        return;
+      }
       const parsed = dueCollectionFormSchema.safeParse({
         method,
         amountText,
@@ -95,12 +116,22 @@ function KhataSheetBody({
         setAmountError(parsed.error.issues[0]?.message ?? 'সঠিক তথ্য দিন');
         return;
       }
+      const parsedPaisa = parseInputToPaisa(parsed.data.amountText);
+      if (parsedPaisa > maxCollectiblePaisa) {
+        setAmountError(
+          bi(
+            `বর্তমান বকেয়া ৳ ${digits((maxCollectiblePaisa / 100).toFixed(2))}-এর বেশি আদায় করা যাবে না`,
+            `Cannot collect more than current due (৳ ${(maxCollectiblePaisa / 100).toFixed(2)})`
+          )
+        );
+        return;
+      }
       setAmountError(undefined);
       try {
         await collectMutation.mutateAsync({
           customerId: customer.id,
           method: parsed.data.method,
-          amountPaisa: parseInputToPaisa(parsed.data.amountText),
+          amountPaisa: parsedPaisa,
           note: parsed.data.note?.trim() || null,
         });
         showToast(
@@ -227,7 +258,15 @@ function KhataSheetBody({
         numericMode={{ allowDecimal: true }}
         keyboardType="decimal-pad"
         placeholder={digits('0.00')}
-        errorText={amountError}
+        helperText={
+          isCollect && maxCollectiblePaisa > 0
+            ? bi(
+                `সর্বোচ্চ আদায়যোগ্য: ৳ ${digits((maxCollectiblePaisa / 100).toFixed(2))}`,
+                `Max collectible: ৳ ${(maxCollectiblePaisa / 100).toFixed(2)}`
+              )
+            : undefined
+        }
+        errorText={liveAmountError}
       />
 
       {isCollect ? (
@@ -282,6 +321,7 @@ function KhataSheetBody({
             ? bi('আদায় নিশ্চিত করুন', 'Confirm Payment')
             : bi('বাকি খাতায় তুলুন', 'Save New Due')
         }
+        disabled={noDueToCollect || exceedsDue}
         loading={collectMutation.isPending || addDueMutation.isPending}
         onPress={() => void handleSubmit()}
         fullWidth

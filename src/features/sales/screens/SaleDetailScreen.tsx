@@ -55,9 +55,15 @@ export function SaleDetailScreen() {
   const [returnOpen, setReturnOpen] = useState(false);
   const [collectOpen, setCollectOpen] = useState(false);
   const [payAmountText, setPayAmountText] = useState('');
+  const [payAmountError, setPayAmountError] = useState<string | undefined>(
+    undefined
+  );
   const [payMethod, setPayMethod] = useState<PaymentMethodCode>('cash');
 
   const sale = detailQuery.data;
+  const maxCollectiblePaisa = Math.max(0, sale?.duePaisa ?? 0);
+  const enteredCollectPaisa = parseInputToPaisa(payAmountText);
+  const collectExceedsDue = Boolean(sale) && enteredCollectPaisa > maxCollectiblePaisa;
 
   const canReturnAny =
     sale?.items.some(
@@ -67,6 +73,7 @@ export function SaleDetailScreen() {
   const handleOpenCollect = () => {
     if (!sale) return;
     setPayAmountText((sale.duePaisa / 100).toString());
+    setPayAmountError(undefined);
     setPayMethod('cash');
     setCollectOpen(true);
   };
@@ -75,9 +82,19 @@ export function SaleDetailScreen() {
     if (!sale) return;
     const amountPaisa = parseInputToPaisa(payAmountText);
     if (amountPaisa <= 0) {
-      showToast(bi('সঠিক পরিমাণ লিখুন', 'Enter a valid amount'), 'error');
+      setPayAmountError(bi('সঠিক পরিমাণ লিখুন', 'Enter a valid amount'));
       return;
     }
+    if (amountPaisa > maxCollectiblePaisa) {
+      setPayAmountError(
+        bi(
+          `চালানের বকেয়া ৳ ${digits((maxCollectiblePaisa / 100).toFixed(2))}-এর বেশি আদায় করা যাবে না`,
+          `Cannot collect more than invoice due (৳ ${(maxCollectiblePaisa / 100).toFixed(2)})`
+        )
+      );
+      return;
+    }
+    setPayAmountError(undefined);
 
     try {
       await collectDueMutation.mutateAsync({
@@ -419,13 +436,29 @@ export function SaleDetailScreen() {
           <AppInput
             label={bi('আদায়ের পরিমাণ (টাকা)', 'Amount (BDT)')}
             value={payAmountText}
-            onChangeText={setPayAmountText}
+            onChangeText={(txt) => {
+              setPayAmountText(txt);
+              setPayAmountError(undefined);
+            }}
             numericMode={{ allowDecimal: true }}
             keyboardType="decimal-pad"
+            helperText={bi(
+              `সর্বোচ্চ আদায়যোগ্য বাকি: ৳ ${digits((maxCollectiblePaisa / 100).toFixed(2))}`,
+              `Max collectible due: ৳ ${(maxCollectiblePaisa / 100).toFixed(2)}`
+            )}
+            errorText={
+              collectExceedsDue
+                ? bi(
+                    `চালানের বকেয়া ৳ ${digits((maxCollectiblePaisa / 100).toFixed(2))}-এর বেশি আদায় করা যাবে না`,
+                    `Cannot collect more than invoice due (৳ ${(maxCollectiblePaisa / 100).toFixed(2)})`
+                  )
+                : payAmountError
+            }
           />
           <PaymentMethodSelector value={payMethod} onChange={setPayMethod} />
           <AppButton
             label={bi('জমা নিশ্চিত করুন', 'Confirm Payment')}
+            disabled={collectExceedsDue}
             loading={collectDueMutation.isPending}
             onPress={() => void handleConfirmCollect()}
             fullWidth

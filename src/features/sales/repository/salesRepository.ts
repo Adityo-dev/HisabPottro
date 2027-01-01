@@ -8,6 +8,7 @@ import {
   calculatePaidAmountPaisa,
 } from '@/lib/utils/calculations/payment.calculation';
 import { calculateInvoiceTotals } from '@/lib/utils/calculations/sales.calculation';
+import { createUuid } from '@/lib/utils/ids';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
 
 import type {
@@ -222,7 +223,8 @@ export const salesRepository = {
         method: positivePayments[0]?.method ?? 'cash',
         payments: positivePayments,
         note: input.note?.trim() || null,
-      }
+      },
+      { idempotencyKey: createUuid() }
     );
 
     return created.id;
@@ -352,11 +354,15 @@ export const salesRepository = {
       );
     }
 
-    await httpClient.post(`/api/v1/sales/${params.saleId}/payments`, {
-      method: params.method,
-      amountPaisa: amount,
-      note: params.note?.trim() || null,
-    });
+    await httpClient.post(
+      `/api/v1/sales/${params.saleId}/payments`,
+      {
+        method: params.method,
+        amountPaisa: amount,
+        note: params.note?.trim() || null,
+      },
+      { idempotencyKey: createUuid() }
+    );
   },
 
   async returnSale(
@@ -384,7 +390,8 @@ export const salesRepository = {
         refundPaisa: Math.max(0, Math.round(input.cashRefundPaisa)),
         method: input.refundMethod,
         note: input.note?.trim() || null,
-      }
+      },
+      { idempotencyKey: createUuid() }
     );
 
     return Math.round(res.totalReturnValuePaisa ?? 0);

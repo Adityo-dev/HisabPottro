@@ -1,6 +1,7 @@
 import {
   ApiClientError,
   httpClient,
+  registerNetworkStatusHandler,
   registerSessionExpiredHandler,
 } from '@/lib/api/httpClient';
 import { tokenStorage } from '@/lib/api/tokenStorage';
@@ -10,12 +11,19 @@ import {
 } from '@/features/auth/repository/authRepository';
 import { useSessionStore } from '@/lib/stores/session.store';
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  extraHeaders: Record<string, string> = {}
+): Response {
+  const normalized = Object.fromEntries(
+    Object.entries(extraHeaders).map(([k, v]) => [k.toLowerCase(), v])
+  );
   return {
     ok: status >= 200 && status < 300,
     status,
     headers: {
-      get: () => null,
+      get: (name: string) => normalized[name.toLowerCase()] ?? null,
     },
     json: async () => body,
   } as unknown as Response;
@@ -28,6 +36,7 @@ describe('Phase 1 API Client & Auth Repository', () => {
     await tokenStorage.clearAll();
     useSessionStore.getState().clearSession();
     registerSessionExpiredHandler(null);
+    registerNetworkStatusHandler(null);
   });
 
   afterEach(() => {
@@ -210,5 +219,106 @@ describe('Phase 1 API Client & Auth Repository', () => {
       status: 423,
       code: 'ACCOUNT_LOCKED',
     } satisfies Partial<ApiClientError>);
+  });
+
+  it('retries once with the same Idempotency-Key after transient network failure', async () => {
+    await tokenStorage.setTokens({
+      accessToken: 'acc-valid',
+      refreshToken: 'ref-valid',
+    });
+
+    const sentKeys: string[] = [];
+    let attempt = 0;
+
+    globalThis.fetch = jest.fn(async (_url, init) => {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      sentKeys.push(headers['Idempotency-Key'] ?? '');
+      attempt += 1;
+      if (attempt === 1) {
+        throw new Error('Network request failed');
+      }
+      return jsonResponse({ success: true, data: { id: 'sale-99' } }, 201);
+    }) as typeof fetch;
+
+    const result = await httpClient.post<{ readonly id: string }>(
+      '/api/v1/sales',
+      { paidPaisa: 5000 },
+      { idempotencyKey: 'idem-sale-uuid-0001' }
+    );
+
+    expect(result).toEqual({ id: 'sale-99' });
+    expect(attempt).toBe(2);
+    expect(sentKeys).toEqual(['idem-sale-uuid-0001', 'idem-sale-uuid-0001']);
+  });
+
+  it('parses 429 Retry-After header and reports network/session transitions', async () => {
+    await tokenStorage.setTokens({
+      accessToken: 'acc-expired',
+      refreshToken: 'ref-revoked',
+    });
+
+    const networkTransitions: string[] = [];
+    let sessionExpiredCount = 0;
+    registerNetworkStatusHandler((status) => {
+      networkTransitions.push(status);
+    });
+    registerSessionExpiredHandler(() => {
+      sessionExpiredCount += 1;
+    });
+
+    let callCount = 0;
+    globalThis.fetch = jest.fn(async (url) => {
+      callCount += 1;
+      const target = String(url);
+      if (target.endsWith('/api/v1/auth/refresh')) {
+        return jsonResponse(
+          { success: false, error: { code: 'UNAUTHORIZED' } },
+          401
+        );
+      }
+      if (callCount === 1) {
+        throw new Error('Offline drop');
+      }
+      if (callCount === 2) {
+        return jsonResponse(
+          { success: false, error: { code: 'UNAUTHORIZED' } },
+          401
+        );
+      }
+      return jsonResponse({}, 429, { 'Retry-After': '30' });
+    }) as typeof fetch;
+
+    await expect(httpClient.get('/api/v1/products')).rejects.toMatchObject({
+      name: 'ApiClientError',
+      status: 0,
+      code: 'NETWORK_ERROR',
+    } satisfies Partial<ApiClientError>);
+
+    expect(networkTransitions).toEqual(['offline']);
+
+    await expect(
+      httpClient.get('/api/v1/products', { requiresAuth: true })
+    ).rejects.toMatchObject({
+      name: 'ApiClientError',
+      status: 401,
+      code: 'UNAUTHORIZED',
+    } satisfies Partial<ApiClientError>);
+
+    expect(sessionExpiredCount).toBe(1);
+    expect(await tokenStorage.getRefreshToken()).toBeNull();
+
+    try {
+      await httpClient.get('/api/v1/products', { requiresAuth: false });
+      throw new Error('Expected 429 error to be thrown');
+    } catch (err) {
+      expect(err).toMatchObject({
+        name: 'ApiClientError',
+        status: 429,
+        code: 'HTTP_429',
+      } satisfies Partial<ApiClientError>);
+      expect((err as ApiClientError).message).toContain('30');
+    }
+
+    expect(networkTransitions).toEqual(['offline', 'online', 'online']);
   });
 });

@@ -1,5 +1,6 @@
 import { httpClient } from '@/lib/api/httpClient';
 import type { AppLocale } from '@/lib/stores/session.store';
+import { createUuid } from '@/lib/utils/ids';
 
 import type {
   PendingVoiceAction,
@@ -57,41 +58,58 @@ export const voiceRepository = {
   },
 
   executeAction(action: PendingVoiceAction): Promise<ExecuteVoiceResponse> {
+    const idempotencyKey = createUuid();
     switch (action.kind) {
       case 'create_expense':
         if (!action.categoryId) {
           throw new Error('খরচের খাত নির্ধারিত নেই');
         }
-        return httpClient.post<ExecuteVoiceResponse>('/api/v1/voice/execute', {
-          kind: 'create_expense',
-          categoryId: action.categoryId,
-          title: action.title,
-          amountPaisa: action.amountPaisa,
-          paymentMethod: action.paymentMethod,
-        });
+        return httpClient.post<ExecuteVoiceResponse>(
+          '/api/v1/voice/execute',
+          {
+            kind: 'create_expense',
+            categoryId: action.categoryId,
+            title: action.title,
+            amountPaisa: action.amountPaisa,
+            paymentMethod: action.paymentMethod,
+          },
+          { idempotencyKey }
+        );
 
       case 'collect_due':
-        return httpClient.post<ExecuteVoiceResponse>('/api/v1/voice/execute', {
-          kind: 'collect_due',
-          customerId: action.customerId,
-          amountPaisa: action.amountPaisa,
-          method: action.method,
-        });
+        return httpClient.post<ExecuteVoiceResponse>(
+          '/api/v1/voice/execute',
+          {
+            kind: 'collect_due',
+            customerId: action.customerId,
+            amountPaisa: action.amountPaisa,
+            method: action.method,
+          },
+          { idempotencyKey }
+        );
 
       case 'add_customer_due':
-        return httpClient.post<ExecuteVoiceResponse>('/api/v1/voice/execute', {
-          kind: 'add_customer_due',
-          customerId: action.customerId,
-          amountPaisa: action.amountPaisa,
-        });
+        return httpClient.post<ExecuteVoiceResponse>(
+          '/api/v1/voice/execute',
+          {
+            kind: 'add_customer_due',
+            customerId: action.customerId,
+            amountPaisa: action.amountPaisa,
+          },
+          { idempotencyKey }
+        );
 
       case 'pay_supplier':
-        return httpClient.post<ExecuteVoiceResponse>('/api/v1/voice/execute', {
-          kind: 'pay_supplier',
-          supplierId: action.supplierId,
-          amountPaisa: action.amountPaisa,
-          method: action.method,
-        });
+        return httpClient.post<ExecuteVoiceResponse>(
+          '/api/v1/voice/execute',
+          {
+            kind: 'pay_supplier',
+            supplierId: action.supplierId,
+            amountPaisa: action.amountPaisa,
+            method: action.method,
+          },
+          { idempotencyKey }
+        );
     }
   },
 };

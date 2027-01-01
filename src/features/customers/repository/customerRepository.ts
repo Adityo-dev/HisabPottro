@@ -3,6 +3,7 @@ import type { PaymentMethodCode } from '@/lib/constants/app';
 import { biText } from '@/lib/i18n';
 import type { LedgerEntryType } from '@/lib/types/common.types';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
+import { createUuid } from '@/lib/utils/ids';
 
 import type {
   AddCustomerDueInput,
@@ -217,12 +218,16 @@ export const customerRepository = {
 
     const result = await httpClient.post<{
       readonly payment: { readonly id: string };
-    }>(`/api/v1/customers/${input.customerId}/khata`, {
-      mode: 'collection',
-      amountPaisa: amount,
-      method: input.method,
-      note: input.note?.trim() || null,
-    });
+    }>(
+      `/api/v1/customers/${input.customerId}/khata`,
+      {
+        mode: 'collection',
+        amountPaisa: amount,
+        method: input.method,
+        note: input.note?.trim() || null,
+      },
+      { idempotencyKey: createUuid() }
+    );
 
     return result.payment.id;
   },
@@ -247,7 +252,8 @@ export const customerRepository = {
         mode: 'due',
         amountPaisa: amount,
         note: input.note?.trim() || null,
-      }
+      },
+      { idempotencyKey: createUuid() }
     );
 
     return entry.id;

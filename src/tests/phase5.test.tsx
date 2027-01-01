@@ -15,7 +15,9 @@ import {
   dueCollectionFormSchema,
 } from '@/features/customers/schemas/customer.schema';
 import { customerRepository } from '@/features/customers/repository/customerRepository';
+import { DueCollectionSheet } from '@/features/customers/components/DueCollectionSheet';
 import { CustomerDetailScreen } from '@/features/customers/screens/CustomerDetailScreen';
+import { SupplierPaymentSheet } from '@/features/suppliers/components/SupplierPaymentSheet';
 import { PartiesScreen } from '@/features/customers/screens/PartiesScreen';
 import { inventoryRepository } from '@/features/inventory/repository/inventoryRepository';
 import {
@@ -554,5 +556,74 @@ describe('Unified Customer Khata (CustomerDetailScreen)', () => {
     });
 
     client.clear();
+  });
+
+  it('blocks over-collection on DueCollectionSheet and over-payment on SupplierPaymentSheet when amount exceeds balance', async () => {
+    const collectSpy = jest
+      .spyOn(customerRepository, 'collectDue')
+      .mockResolvedValue('pay-x');
+    const paySupplierSpy = jest
+      .spyOn(supplierRepository, 'paySupplier')
+      .mockResolvedValue('spay-x');
+
+    const customerUi = renderWithProviders(
+      <DueCollectionSheet
+        visible
+        initialMode="collect"
+        customer={{
+          id: 'c-500',
+          shopId: 's-1',
+          name: 'মো. রফিক',
+          phone: '01711111111',
+          address: 'মিরপুর',
+          notes: null,
+          totalPurchasePaisa: 100000,
+          totalPaidPaisa: 50000,
+          currentDuePaisa: 50000, // 500 Tk due
+          saleCount: 2,
+          createdAt: '2026-12-01T00:00:00.000Z',
+        }}
+        onClose={() => undefined}
+      />
+    );
+
+    const custScreen = await customerUi.renderPromise;
+    await fireEvent.changeText(custScreen.getByPlaceholderText('০.০০'), '1000');
+    expect(
+      await custScreen.findByText(/বর্তমান বকেয়া .*বেশি আদায় করা যাবে না/)
+    ).toBeTruthy();
+    await fireEvent.press(custScreen.getByText('আদায় নিশ্চিত করুন'));
+    expect(collectSpy).not.toHaveBeenCalled();
+    customerUi.client.clear();
+
+    const supplierUi = renderWithProviders(
+      <SupplierPaymentSheet
+        visible
+        supplier={{
+          id: 'sup-500',
+          shopId: 's-1',
+          name: 'করিম',
+          companyName: 'করিম ট্রেডার্স',
+          phone: '01811111111',
+          address: 'চকবাজার',
+          notes: null,
+          totalPurchasePaisa: 100000,
+          totalPaidPaisa: 50000,
+          currentPayablePaisa: 50000, // 500 Tk payable
+          purchaseCount: 2,
+          createdAt: '2026-12-01T00:00:00.000Z',
+        }}
+        onClose={() => undefined}
+      />
+    );
+
+    const supScreen = await supplierUi.renderPromise;
+    await fireEvent.changeText(supScreen.getByPlaceholderText('০.০০'), '1000');
+    expect(
+      await supScreen.findByText(/বর্তমান দেনা .*বেশি পরিশোধ করা যাবে না/)
+    ).toBeTruthy();
+    await fireEvent.press(supScreen.getByText('পরিশোধ নিশ্চিত করুন'));
+    expect(paySupplierSpy).not.toHaveBeenCalled();
+    supplierUi.client.clear();
   });
 });

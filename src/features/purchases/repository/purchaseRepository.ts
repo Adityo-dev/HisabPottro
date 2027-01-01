@@ -4,6 +4,7 @@ import { biText } from '@/lib/i18n';
 import type { DocumentStatus, PaymentStatus } from '@/lib/types/common.types';
 import { calculatePaidAmountPaisa } from '@/lib/utils/calculations/payment.calculation';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
+import { createUuid } from '@/lib/utils/ids';
 
 import type {
   CreatePurchaseInput,
@@ -162,7 +163,8 @@ export const purchaseRepository = {
         method: positivePayments[0]?.method ?? 'cash',
         payments: positivePayments,
         note: input.note?.trim() || null,
-      }
+      },
+      { idempotencyKey: createUuid() }
     );
 
     return created.id;
@@ -293,11 +295,15 @@ export const purchaseRepository = {
       );
     }
 
-    await httpClient.post(`/api/v1/purchases/${params.purchaseId}/payments`, {
-      method: params.method,
-      amountPaisa: amount,
-      note: params.note?.trim() || null,
-    });
+    await httpClient.post(
+      `/api/v1/purchases/${params.purchaseId}/payments`,
+      {
+        method: params.method,
+        amountPaisa: amount,
+        note: params.note?.trim() || null,
+      },
+      { idempotencyKey: createUuid() }
+    );
   },
 
   async returnPurchase(
@@ -328,7 +334,8 @@ export const purchaseRepository = {
         ),
         method: input.refundMethod,
         note: input.note?.trim() || null,
-      }
+      },
+      { idempotencyKey: createUuid() }
     );
 
     return Math.round(res.totalReturnValuePaisa ?? 0);

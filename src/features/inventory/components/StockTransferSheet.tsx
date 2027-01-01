@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import React, { useMemo, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { View } from 'react-native';
 
 import {
@@ -11,6 +11,7 @@ import {
   AppSelect,
   AppText,
 } from '@/components';
+import { useShopCheckoutSettingsQuery } from '@/features/sales/hooks/useSales';
 import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
@@ -45,6 +46,8 @@ function StockTransferFormBody({
   const { spacing } = useAppTheme();
   const { locale, bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
+  const settingsQuery = useShopCheckoutSettingsQuery();
+  const allowNegativeStock = settingsQuery.data?.allowNegativeStock ?? false;
   const transferMutation = useStockTransferMutation();
   const [targetType, setTargetType] = useState<'branch_shop' | 'internal_location'>(
     otherShops.length > 0 ? 'branch_shop' : 'internal_location'
@@ -64,6 +67,7 @@ function StockTransferFormBody({
   const {
     control,
     handleSubmit,
+    setError,
     setValue,
     formState: { errors },
   } = useForm<StockTransferFormValues>({
@@ -78,6 +82,22 @@ function StockTransferFormBody({
       note: '',
     },
   });
+
+  const watchedQtyText = useWatch({ control, name: 'quantityText' });
+  const watchedUnitMode = useWatch({ control, name: 'unitMode' });
+  const factor =
+    watchedUnitMode === 'pack'
+      ? Math.max(1, product.packConversionFactor)
+      : 1;
+  const enteredBaseQty = (parseBilingualNumber(watchedQtyText ?? '') ?? 0) * factor;
+  const exceedsAvailable =
+    !allowNegativeStock && enteredBaseQty > product.currentStock;
+  const transferQtyError = exceedsAvailable
+    ? bi(
+        `বর্তমান স্টক ${formatQuantity(product.currentStock, product.baseUnit)}-এর বেশি ট্রান্সফার করা যাবে না`,
+        `Cannot transfer more than available stock (${formatQuantity(product.currentStock, product.baseUnit)})`
+      )
+    : errors.quantityText?.message;
 
   const shopOptions = useMemo(
     () =>
@@ -107,6 +127,19 @@ function StockTransferFormBody({
 
   const onSubmit = async (values: StockTransferFormValues) => {
     const qty = parseBilingualNumber(values.quantityText) ?? 0;
+    const submitFactor =
+      values.unitMode === 'pack'
+        ? Math.max(1, product.packConversionFactor)
+        : 1;
+    if (!allowNegativeStock && qty * submitFactor > product.currentStock) {
+      setError('quantityText', {
+        message: bi(
+          `বর্তমান স্টক ${formatQuantity(product.currentStock, product.baseUnit)}-এর বেশি ট্রান্সফার করা যাবে না`,
+          `Cannot transfer more than available stock (${formatQuantity(product.currentStock, product.baseUnit)})`
+        ),
+      });
+      return;
+    }
     try {
       await transferMutation.mutateAsync({
         productId: product.id,
@@ -229,7 +262,7 @@ function StockTransferFormBody({
             numericMode={{ allowDecimal: true }}
             keyboardType="decimal-pad"
             placeholder={bi('যেমন: ২', 'e.g. 2')}
-            errorText={errors.quantityText?.message}
+            errorText={transferQtyError}
           />
         )}
       />
@@ -249,6 +282,7 @@ function StockTransferFormBody({
 
       <AppButton
         label={bi('স্টক ট্রান্সফার নিশ্চিত করুন', 'Confirm Stock Transfer')}
+        disabled={exceedsAvailable}
         loading={transferMutation.isPending}
         onPress={handleSubmit(onSubmit)}
         fullWidth

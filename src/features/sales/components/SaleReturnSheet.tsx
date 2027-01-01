@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Minus, Plus } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -59,6 +59,7 @@ function SaleReturnBody({
   const {
     control,
     handleSubmit,
+    setError,
     setValue,
     formState: { errors },
   } = useForm<SaleReturnFormValues>({
@@ -69,6 +70,8 @@ function SaleReturnBody({
       note: '',
     },
   });
+
+  const cashRefundText = useWatch({ control, name: 'cashRefundText' });
 
   const totalRefundPaisa = useMemo(() => {
     return sale.items.reduce((sum, item) => {
@@ -86,6 +89,18 @@ function SaleReturnBody({
       );
     }, 0);
   }, [sale, returnQuantities]);
+
+  const maxCashRefundPaisa = Math.max(0, totalRefundPaisa - sale.duePaisa);
+  const enteredCashRefundPaisa = parseInputToPaisa(cashRefundText ?? '');
+  const cashRefundExceedsMax = enteredCashRefundPaisa > maxCashRefundPaisa;
+  const cashRefundLiveError = cashRefundExceedsMax
+    ? bi(
+        sale.duePaisa > 0
+          ? `বকেয়া সমন্বয়ের পর সর্বোচ্চ ৳ ${digits((maxCashRefundPaisa / 100).toFixed(2))} নগদ ফেরত দেওয়া যাবে`
+          : `রিটার্ন মূল্য ৳ ${digits((maxCashRefundPaisa / 100).toFixed(2))}-এর বেশি নগদ ফেরত দেওয়া যাবে না`,
+        `Max refundable cash is ৳ ${(maxCashRefundPaisa / 100).toFixed(2)}`
+      )
+    : errors.cashRefundText?.message;
 
   const adjustItemQty = (itemId: string, maxAllowed: number, delta: number) => {
     setReturnQuantities((prev) => {
@@ -137,11 +152,22 @@ function SaleReturnBody({
       return;
     }
 
+    const cashRefundPaisa = parseInputToPaisa(values.cashRefundText);
+    if (cashRefundPaisa > maxCashRefundPaisa) {
+      setError('cashRefundText', {
+        message: bi(
+          `সর্বোচ্চ নগদ ফেরত: ৳ ${digits((maxCashRefundPaisa / 100).toFixed(2))}`,
+          `Max cash refund: ৳ ${(maxCashRefundPaisa / 100).toFixed(2)}`
+        ),
+      });
+      return;
+    }
+
     try {
       await returnMutation.mutateAsync({
         saleId: sale.id,
         items,
-        cashRefundPaisa: parseInputToPaisa(values.cashRefundText),
+        cashRefundPaisa,
         refundMethod: values.refundMethod,
         note: values.note,
       });
@@ -244,14 +270,14 @@ function SaleReturnBody({
           <AppInput
             label={bi('নগদ ফেরত পরিমাণ (টাকা)', 'Cash Refund Amount (৳)')}
             helperText={bi(
-              'বাকি থাকলে তা সমন্বয় হয়ে অতিরিক্ত অংশ নগদ ফেরত হবে',
-              'Outstanding due will be adjusted first and excess refunded'
+              `বকেয়া থাকলে তা আগে সমন্বয় হবে · সর্বোচ্চ নগদ ফেরত: ৳ ${digits((maxCashRefundPaisa / 100).toFixed(2))}`,
+              `Due adjusted first · Max cash refund: ৳ ${(maxCashRefundPaisa / 100).toFixed(2)}`
             )}
             value={field.value}
             onChangeText={field.onChange}
             numericMode={{ allowDecimal: true }}
             keyboardType="decimal-pad"
-            errorText={errors.cashRefundText?.message}
+            errorText={cashRefundLiveError}
           />
         )}
       />
@@ -288,6 +314,7 @@ function SaleReturnBody({
       <AppButton
         label={bi('রিটার্ন নিশ্চিত করুন', 'Confirm Return')}
         variant="danger"
+        disabled={cashRefundExceedsMax || totalRefundPaisa <= 0}
         loading={returnMutation.isPending}
         onPress={handleSubmit(onSubmit)}
         fullWidth

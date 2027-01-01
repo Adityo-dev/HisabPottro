@@ -3,6 +3,7 @@ import type { PaymentMethodCode } from '@/lib/constants/app';
 import { biText } from '@/lib/i18n';
 import type { LedgerEntryType } from '@/lib/types/common.types';
 import { normalizeDigitsToEnglish } from '@/lib/utils/digits';
+import { createUuid } from '@/lib/utils/ids';
 
 import type {
   PaySupplierInput,
@@ -214,11 +215,15 @@ export const supplierRepository = {
 
     const result = await httpClient.post<{
       readonly payment: { readonly id: string };
-    }>(`/api/v1/suppliers/${input.supplierId}/payments`, {
-      method: input.method,
-      amountPaisa: amount,
-      note: input.note?.trim() || null,
-    });
+    }>(
+      `/api/v1/suppliers/${input.supplierId}/payments`,
+      {
+        method: input.method,
+        amountPaisa: amount,
+        note: input.note?.trim() || null,
+      },
+      { idempotencyKey: createUuid() }
+    );
 
     return result.payment.id;
   },

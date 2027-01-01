@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import React, { useMemo, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { View } from 'react-native';
 
 import {
@@ -10,6 +10,7 @@ import {
   AppSegmentedTabs,
   AppText,
 } from '@/components';
+import { useShopCheckoutSettingsQuery } from '@/features/sales/hooks/useSales';
 import { useTranslation } from '@/lib/i18n';
 import { useUiStore } from '@/lib/stores/ui.store';
 import { useAppTheme } from '@/lib/theme';
@@ -40,6 +41,8 @@ function StockAdjustmentFormBody({
   const { spacing } = useAppTheme();
   const { locale, bi, digits } = useTranslation();
   const showToast = useUiStore((s) => s.showToast);
+  const settingsQuery = useShopCheckoutSettingsQuery();
+  const allowNegativeStock = settingsQuery.data?.allowNegativeStock ?? false;
   const adjustMutation = useStockAdjustmentMutation();
   const [direction, setDirection] = useState<'in' | 'out'>('in');
 
@@ -54,6 +57,7 @@ function StockAdjustmentFormBody({
   const {
     control,
     handleSubmit,
+    setError,
     setValue,
     formState: { errors },
   } = useForm<StockAdjustmentFormValues>({
@@ -68,6 +72,24 @@ function StockAdjustmentFormBody({
       note: '',
     },
   });
+
+  const watchedQtyText = useWatch({ control, name: 'quantityText' });
+  const watchedUnitMode = useWatch({ control, name: 'unitMode' });
+  const factor =
+    watchedUnitMode === 'pack'
+      ? Math.max(1, product.packConversionFactor)
+      : 1;
+  const enteredBaseQty = (parseBilingualNumber(watchedQtyText ?? '') ?? 0) * factor;
+  const exceedsStockOut =
+    direction === 'out' &&
+    !allowNegativeStock &&
+    enteredBaseQty > product.currentStock;
+  const stockOutError = exceedsStockOut
+    ? bi(
+        `বর্তমান স্টক ${formatQuantity(product.currentStock, product.baseUnit)}-এর বেশি কমানো যাবে না`,
+        `Cannot reduce more than current stock (${formatQuantity(product.currentStock, product.baseUnit)})`
+      )
+    : errors.quantityText?.message;
 
   const unitTabs =
     product.packUnit && product.packConversionFactor > 1
@@ -87,6 +109,23 @@ function StockAdjustmentFormBody({
 
   const onSubmit = async (values: StockAdjustmentFormValues) => {
     const qty = parseBilingualNumber(values.quantityText) ?? 0;
+    const submitFactor =
+      values.unitMode === 'pack'
+        ? Math.max(1, product.packConversionFactor)
+        : 1;
+    if (
+      values.direction === 'out' &&
+      !allowNegativeStock &&
+      qty * submitFactor > product.currentStock
+    ) {
+      setError('quantityText', {
+        message: bi(
+          `বর্তমান স্টক ${formatQuantity(product.currentStock, product.baseUnit)}-এর বেশি কমানো যাবে না`,
+          `Cannot reduce more than current stock (${formatQuantity(product.currentStock, product.baseUnit)})`
+        ),
+      });
+      return;
+    }
     const unitCostPaisa = values.unitCostText.trim()
       ? parseInputToPaisa(values.unitCostText)
       : product.purchasePricePaisa;
@@ -163,7 +202,7 @@ function StockAdjustmentFormBody({
             numericMode={{ allowDecimal: true }}
             keyboardType="decimal-pad"
             placeholder={bi('যেমন: ৫', 'e.g. 5')}
-            errorText={errors.quantityText?.message}
+            errorText={stockOutError}
           />
         )}
       />
@@ -245,6 +284,7 @@ function StockAdjustmentFormBody({
             : bi('স্টক সমন্বয় করুন', 'Adjust Stock')
         }
         variant={direction === 'in' ? 'primary' : 'danger'}
+        disabled={exceedsStockOut}
         loading={adjustMutation.isPending}
         onPress={handleSubmit(onSubmit)}
         fullWidth
